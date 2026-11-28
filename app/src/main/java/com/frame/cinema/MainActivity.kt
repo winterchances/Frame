@@ -2701,7 +2701,6 @@ private fun FrameNativeApp(
                                                 }
                                             }
                                         }
-                                        }
                                     }
                                 }
                             }
