@@ -2532,6 +2532,7 @@ private fun FrameNativeApp(
                             val showTips = videoDetailsEditing || details.tips.isNotBlank()
                             val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
                             val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 18.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Column(Modifier.fillMaxSize()) {
                                 Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
                                     Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(rememberScrollState())) {
@@ -2600,9 +2601,10 @@ private fun FrameNativeApp(
                                             fontWeight = FontWeight.Medium,
                                             maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 24.sp, englishSpacing = 2.dp)
 
-                                        visibleFields.forEach { field ->
+                                        visibleFields.forEachIndexed { index, field ->
+                                            if (index > 0) Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text(field.first, Modifier.width(66.dp), color = MutedText, fontSize = 13.sp)
+                                                Text(field.first, Modifier.width(66.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = field.second,
@@ -2630,9 +2632,9 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTags) {
-                                            Spacer(Modifier.height(18.dp))
+                                            Spacer(Modifier.height(16.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("标签", Modifier.width(66.dp).padding(top = 5.dp), color = MutedText, fontSize = 13.sp)
+                                                Text("标签", Modifier.width(66.dp).padding(top = 7.dp), style = detailLabelStyle)
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2678,9 +2680,9 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTips) {
-                                            Spacer(Modifier.height(18.dp))
+                                            Spacer(Modifier.height(16.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("Tips", Modifier.width(66.dp).padding(top = 2.dp), color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                Text("Tips", Modifier.width(66.dp).padding(top = 7.dp), style = detailLabelStyle.copy(fontWeight = FontWeight.Medium))
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
