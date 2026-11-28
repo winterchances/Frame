@@ -2633,10 +2633,10 @@ private fun FrameNativeApp(
 
                                         if (showTags) {
                                             Spacer(Modifier.height(16.dp))
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("标签", Modifier.width(66.dp).padding(top = 7.dp), style = detailLabelStyle)
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                Text("标签", Modifier.width(66.dp), style = detailLabelStyle)
                                                 FlowRow(
-                                                    modifier = Modifier.weight(1f),
+                                                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
@@ -2655,24 +2655,27 @@ private fun FrameNativeApp(
                                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                                             BasicTextField(
                                                                 value = videoDetailsTagInput,
-                                                                onValueChange = { videoDetailsTagInput = it },
-                                                                modifier = Modifier.widthIn(min = 64.dp, max = 120.dp).heightIn(min = 32.dp).padding(vertical = 8.dp),
+                                                                onValueChange = { value ->
+                                                                    if (value.any { it.isWhitespace() }) {
+                                                                        val tag = value.trim().removePrefix("#")
+                                                                        if (tag.isNotEmpty() && tag !in videoDetailsDraft.tags.orEmpty()) {
+                                                                            videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() + tag)
+                                                                        }
+                                                                        videoDetailsTagInput = ""
+                                                                    } else {
+                                                                        videoDetailsTagInput = value
+                                                                    }
+                                                                },
+                                                                modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(40.dp),
                                                                 singleLine = true,
                                                                 decorationBox = { inner ->
-                                                                    Box {
+                                                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                                                                         if (videoDetailsTagInput.isEmpty()) Text("输入标签", color = MutedText.copy(alpha = .65f), fontSize = 13.sp)
                                                                         inner()
                                                                     }
                                                                 },
                                                                 textStyle = detailTextStyle.copy(fontSize = 13.sp)
                                                             )
-                                                            Text("添加", color = ActiveAccent, fontSize = 13.sp, modifier = Modifier.noRippleClickable {
-                                                                val tag = videoDetailsTagInput.trim().removePrefix("#")
-                                                                if (tag.isNotEmpty() && tag !in videoDetailsDraft.tags.orEmpty()) {
-                                                                    videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() + tag)
-                                                                }
-                                                                videoDetailsTagInput = ""
-                                                            }.padding(start = 8.dp, top = 6.dp, bottom = 6.dp))
                                                         }
                                                     }
                                                 }
@@ -2682,7 +2685,7 @@ private fun FrameNativeApp(
                                         if (showTips) {
                                             Spacer(Modifier.height(16.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("Tips", Modifier.width(66.dp).padding(top = 7.dp), style = detailLabelStyle.copy(fontWeight = FontWeight.Medium))
+                                                Text("Tips", Modifier.width(66.dp), style = detailLabelStyle.copy(lineHeight = 22.sp, fontWeight = FontWeight.Medium))
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
