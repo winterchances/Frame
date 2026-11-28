@@ -2596,10 +2596,12 @@ private fun FrameNativeApp(
                                         }
                                     }
                                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
-                                        VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                                            fontSize = 18.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
+                                        VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                            fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
-                                            maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 24.sp, englishSpacing = 2.dp)
+                                            maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
+                                        Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider.copy(alpha = 0.65f)))
+                                        Spacer(Modifier.height(14.dp))
 
                                         visibleFields.forEachIndexed { index, field ->
                                             if (index > 0) Spacer(Modifier.height(8.dp))
