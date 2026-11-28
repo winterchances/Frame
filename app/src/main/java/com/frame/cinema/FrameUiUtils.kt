@@ -219,7 +219,7 @@ internal fun VideoCardTitle(
                 lineHeight = lineHeight,
                 textAlign = textAlign,
                 maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
+                overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = FontFamily.SansSerif, platformStyle = PlatformTextStyle(includeFontPadding = false))
             )
         }
@@ -232,8 +232,8 @@ internal fun VideoCardTitle(
                 fontWeight = englishFontWeight,
                 lineHeight = lineHeight,
                 textAlign = textAlign,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = maxLines,
+                overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = FontFamily.Serif, platformStyle = PlatformTextStyle(includeFontPadding = false))
             )
         }
