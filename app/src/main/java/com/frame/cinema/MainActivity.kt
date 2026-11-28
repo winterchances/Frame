@@ -2601,7 +2601,7 @@ private fun FrameNativeApp(
                                             fontWeight = FontWeight.Medium,
                                             maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
                                         Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider.copy(alpha = 0.65f)))
-                                        Spacer(Modifier.height(14.dp))
+                                        Spacer(Modifier.height(12.dp))
 
                                         visibleFields.forEachIndexed { index, field ->
                                             if (index > 0) Spacer(Modifier.height(8.dp))
