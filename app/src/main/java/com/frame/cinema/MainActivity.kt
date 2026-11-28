@@ -2685,7 +2685,7 @@ private fun FrameNativeApp(
                                         if (showTips) {
                                             Spacer(Modifier.height(16.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("Tips", Modifier.width(66.dp), style = detailLabelStyle.copy(lineHeight = 22.sp, fontWeight = FontWeight.Medium))
+                                                Text("附记", Modifier.width(66.dp), style = detailLabelStyle.copy(lineHeight = 22.sp, fontWeight = FontWeight.Medium))
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
