@@ -2596,12 +2596,12 @@ private fun FrameNativeApp(
                                     }
                                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                                            fontSize = 16.sp, color = MainText, englishFontSize = 14.sp, englishColor = MutedText,
+                                            fontSize = 18.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
-                                            maxLines = 2, showEnglish = true, lineHeight = 22.sp, englishSpacing = 2.dp)
+                                            maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 24.sp, englishSpacing = 2.dp)
 
-                                        visibleFields.forEachIndexed { index, field ->
-                                            Row(Modifier.fillMaxWidth().height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        visibleFields.forEach { field ->
+                                            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(field.first, Modifier.width(66.dp), color = MutedText, fontSize = 13.sp)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
@@ -2612,6 +2612,93 @@ private fun FrameNativeApp(
                                                                 "制作组" -> videoDetailsDraft.copy(production = value)
                                                                 else -> videoDetailsDraft.copy(platform = value)
                                                             }
+                                                        },
+                                                        modifier = Modifier.weight(1f).onFocusChanged { sheetKeyboardUp = it.isFocused },
+                                                        singleLine = true,
+                                                        decorationBox = { inner ->
+                                                            Box {
+                                                                if (field.second.isEmpty()) Text("填写" + field.first, style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
+                                                                inner()
+                                                            }
+                                                        },
+                                                        textStyle = detailTextStyle
+                                                    )
+                                                } else {
+                                                    Text(field.second, Modifier.weight(1f), style = detailTextStyle)
+                                                }
+                                            }
+                                        }
+
+                                        if (showTags) {
+                                            Spacer(Modifier.height(18.dp))
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                                Text("标签", Modifier.width(66.dp).padding(top = 5.dp), color = MutedText, fontSize = 13.sp)
+                                                FlowRow(
+                                                    modifier = Modifier.weight(1f),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    details.tags.orEmpty().forEach { tag ->
+                                                        Box(
+                                                            Modifier.clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
+                                                                .then(if (videoDetailsEditing) Modifier.noRippleClickable {
+                                                                    videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
+                                                                } else Modifier)
+                                                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                                                        ) {
+                                                            Text(tag, color = MutedText, fontSize = 12.sp, softWrap = true)
+                                                        }
+                                                    }
+                                                    if (videoDetailsEditing) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                            BasicTextField(
+                                                                value = videoDetailsTagInput,
+                                                                onValueChange = { videoDetailsTagInput = it },
+                                                                modifier = Modifier.widthIn(min = 64.dp, max = 120.dp).heightIn(min = 32.dp).padding(vertical = 8.dp),
+                                                                singleLine = true,
+                                                                decorationBox = { inner ->
+                                                                    Box {
+                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", color = MutedText.copy(alpha = .65f), fontSize = 13.sp)
+                                                                        inner()
+                                                                    }
+                                                                },
+                                                                textStyle = detailTextStyle.copy(fontSize = 13.sp)
+                                                            )
+                                                            Text("添加", color = ActiveAccent, fontSize = 13.sp, modifier = Modifier.noRippleClickable {
+                                                                val tag = videoDetailsTagInput.trim().removePrefix("#")
+                                                                if (tag.isNotEmpty() && tag !in videoDetailsDraft.tags.orEmpty()) {
+                                                                    videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() + tag)
+                                                                }
+                                                                videoDetailsTagInput = ""
+                                                            }.padding(start = 8.dp, top = 6.dp, bottom = 6.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (showTips) {
+                                            Spacer(Modifier.height(18.dp))
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                                Text("Tips", Modifier.width(66.dp).padding(top = 2.dp), color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                if (videoDetailsEditing) {
+                                                    BasicTextField(
+                                                        value = details.tips,
+                                                        onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
+                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).onFocusChanged { sheetKeyboardUp = it.isFocused },
+                                                        decorationBox = { inner ->
+                                                            Box {
+                                                                if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 22.sp))
+                                                                inner()
+                                                            }
+                                                        },
+                                                        textStyle = detailTextStyle.copy(lineHeight = 22.sp)
+                                                    )
+                                                } else {
+                                                    Text(details.tips, modifier = Modifier.weight(1f), style = detailTextStyle.copy(lineHeight = 22.sp))
+                                                }
+                                            }
+                                        }
                                                         },
                                                         modifier = Modifier.weight(1f).onFocusChanged { sheetKeyboardUp = it.isFocused },
                                                         singleLine = true,
