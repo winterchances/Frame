@@ -718,6 +718,7 @@ private fun FrameNativeApp(
         if (sheet != SheetType.NONE && !contextMenuOpen && contextMenuVideo != null) {
             // A sheet opened from the context menu replaces its floating card immediately.
             contextMenuVideo = null
+            contextMenuStandaloneEntry = null
             contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
             contextMenuBounds = null
@@ -882,6 +883,7 @@ private fun FrameNativeApp(
         selected = video
         contextMenuOpen = false
         contextMenuVideo = null
+        contextMenuStandaloneEntry = null
         contextMenuFromRecords = false
         contextMenuBounds = null
         contextMenuStartBounds = null
@@ -1114,6 +1116,7 @@ private fun FrameNativeApp(
                 sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
                 contextMenuOpen = false
                 contextMenuVideo = null
+                contextMenuStandaloneEntry = null
                 contextMenuGroupVideos = emptyList()
                 contextMenuFromRecords = false
                 contextMenuBounds = null
@@ -1273,7 +1276,7 @@ private fun FrameNativeApp(
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { showCategoryDrawer = true },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
                                 onPlay = { selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
