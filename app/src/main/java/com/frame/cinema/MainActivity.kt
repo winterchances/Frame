@@ -2835,7 +2835,7 @@ private fun FrameNativeApp(
                                                                 } else Modifier)
                                                                 .padding(horizontal = 11.dp, vertical = 6.dp)
                                                         ) {
-                                                            Text(tag, modifier = if (!videoDetailsEditing) Modifier.offset(y = (-4).dp) else Modifier, style = detailTextStyle.copy(color = MutedText), softWrap = true)
+                                                            Text(tag, style = detailTextStyle.copy(color = MutedText), softWrap = true)
                                                         }
                                                     }
                                                     if (videoDetailsEditing) {
