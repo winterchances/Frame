@@ -1284,7 +1284,7 @@ private fun FrameNativeApp(
                                 val standaloneReviewRoot = reviewEntries.firstOrNull {
                                     it.id == movieReviewStandaloneId && it.videoId == null && it.standaloneGroupId == null
                                 }
-                                val reviewVideo = videos.firstOrNull { it.id == movieReviewVideoId } ?: standaloneReviewRoot?.let { root ->
+                                val reviewVideo = recordVideos.firstOrNull { it.id == movieReviewVideoId } ?: standaloneReviewRoot?.let { root ->
                                     VideoItem(
                                         id = root.id,
                                         uri = "",
