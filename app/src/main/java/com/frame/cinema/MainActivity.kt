@@ -537,6 +537,7 @@ private fun FrameNativeApp(
     var contextMenuFabBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuOpen by remember { mutableStateOf(false) }
     var videos by remember { mutableStateOf(repository.videos()) }
+    var recordVideos by remember { mutableStateOf(repository.backupVideos()) }
     var reviewEntries by remember { mutableStateOf(repository.reviews()) }
     var movieReviewEntries by remember { mutableStateOf(repository.movieReviews()) }
     var movieReviewScreen by rememberSaveable { mutableStateOf<MovieReviewScreen?>(null) }
@@ -712,6 +713,7 @@ private fun FrameNativeApp(
 
     fun refresh() {
         videos = repository.videos()
+        recordVideos = repository.backupVideos()
         reviewEntries = repository.reviews()
         movieReviewEntries = repository.movieReviews()
         categories = repository.categories()
@@ -1299,7 +1301,7 @@ private fun FrameNativeApp(
                                     null -> RecordsPage(
                                         hazeState = hazeState,
                                         listState = recordsListState,
-                                        videos = videos,
+                                        videos = recordVideos,
                                         hiddenVideoIds = hiddenRecordCardVideoIds,
                                         reviews = reviewEntries,
                                         movieReviews = movieReviewEntries,
