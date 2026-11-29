@@ -208,7 +208,9 @@ internal fun RecordsPage(
     onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
     onLongStandaloneRecordCard: (ReviewEntry, androidx.compose.ui.geometry.Rect) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
-    onTargetHandled: () -> Unit
+    onTargetHandled: () -> Unit,
+    onViewportBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit,
+    onStickyHeaderBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit
 ) {
     val softListFlingBehavior = rememberSoftListFlingBehavior()
     var showRecordSortMenu by remember { mutableStateOf(false) }
@@ -455,7 +457,7 @@ internal fun RecordsPage(
         reviews.count { it.videoId == null && it.standaloneGroupId == null }
     val noteCount = reviews.size
     val movieReviewCount = movieReviews.size
-    Box(Modifier.fillMaxSize().clipToBounds()) {
+    Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { onViewportBoundsChanged(it.boundsInRoot()) }) {
         AnimatedVisibility(
             visible = showTopBar,
             enter = fadeIn(tween(200)),
@@ -1181,6 +1183,7 @@ internal fun RecordsPage(
         Box(
             Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
+                .onGloballyPositioned { onStickyHeaderBoundsChanged(it.boundsInRoot()) }
                 .noRippleClickable { }
                 .background(
                     if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) PageBg
@@ -1333,3 +1336,133 @@ internal fun RecordCardContextPreview(
         }
     }
 }
+
+@Composable
+internal fun StandaloneRecordCardContextPreview(
+    entry: ReviewEntry,
+    childEntries: List<ReviewEntry>,
+    hasMovieReview: Boolean,
+    expanded: Boolean,
+    targetReviewId: Long? = null
+) {
+    val title = entry.title.ifBlank { "未命名" }
+    val coverBitmap = remember(entry.coverPath) {
+        entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
+    }
+    val timelineEntries = listOf(entry) + childEntries
+    val entryTextColor = if (entry.id == targetReviewId) ActiveAccent else MainText.copy(alpha = 0.78f)
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 16.dp)
+            .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
+            Box(
+                Modifier.size(80.dp, 106.dp)
+                    .shadow(2.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(LocalFramePalette.current.secondarySurface),
+                contentAlignment = Alignment.Center
+            ) {
+                if (coverBitmap != null) {
+                    Image(coverBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Icon(Icons.Outlined.Image, null, tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(25.dp))
+                }
+            }
+            Column(Modifier.weight(1f).height(106.dp)) {
+                VideoCardTitle(
+                    title,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 16.sp,
+                    color = if (entry.title.isBlank()) MutedText else MainText,
+                    englishFontSize = 14.sp,
+                    englishColor = MutedText,
+                    lineHeight = 22.sp,
+                    englishSpacing = 2.dp,
+                    maxLines = 1,
+                    showEnglish = true
+                )
+                Spacer(Modifier.weight(1f))
+                RatingStars(entry.rating, 14.dp, onRate = null, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
+                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
+                        color = MutedText,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                    Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                    Text(
+                        if (hasMovieReview) "影评" else "写影评",
+                        color = ActiveAccent,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("随记", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+            Spacer(Modifier.width(6.dp))
+            Text("${timelineEntries.size} 条", color = MutedText, fontSize = 13.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+            Spacer(Modifier.weight(1f))
+            Text("导出", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text("添加", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(if (expanded) "关闭" else "展开", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+        }
+        if (expanded) {
+            Spacer(Modifier.height(16.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                timelineEntries.forEach { timelineEntry ->
+                    Row(
+                        Modifier.fillMaxWidth().drawBehind {
+                            drawCircle(
+                                color = ActiveAccent.copy(alpha = 0.48f),
+                                radius = 3.dp.toPx(),
+                                center = Offset(7.dp.toPx(), 8.dp.toPx())
+                            )
+                        }
+                    ) {
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f).padding(start = 10.dp, top = 1.dp, bottom = 8.dp)) {
+                            Text(
+                                SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(timelineEntry.createdAt)),
+                                color = MutedText.copy(alpha = 0.8f),
+                                fontSize = 10.sp,
+                                lineHeight = 14.sp,
+                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            )
+                            Text(
+                                timelineEntry.content,
+                                color = entryTextColor,
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp,
+                                modifier = Modifier.padding(top = 7.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
