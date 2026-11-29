@@ -2565,6 +2565,14 @@ private fun FrameNativeApp(
                             val detailScrollScope = rememberCoroutineScope()
                             val tagInputBringIntoViewRequester = remember { BringIntoViewRequester() }
                             val tipsBringIntoViewRequester = remember { BringIntoViewRequester() }
+                            var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
+                            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                            LaunchedEffect(imeVisible, focusedDetailBringIntoViewRequester) {
+                                if (imeVisible && focusedDetailBringIntoViewRequester != null) {
+                                    delay(250)
+                                    focusedDetailBringIntoViewRequester?.bringIntoView()
+                                }
+                            }
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Column(Modifier.fillMaxSize()) {
                                 Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
@@ -2653,10 +2661,8 @@ private fun FrameNativeApp(
                                                         },
                                                         modifier = Modifier.weight(1f).bringIntoViewRequester(fieldBringIntoViewRequester).onFocusChanged {
                                                             sheetKeyboardUp = it.isFocused
-                                                            if (it.isFocused) detailScrollScope.launch {
-                                                                delay(250)
-                                                                fieldBringIntoViewRequester.bringIntoView()
-                                                            }
+                                                            if (it.isFocused) focusedDetailBringIntoViewRequester = fieldBringIntoViewRequester
+                                                            else if (focusedDetailBringIntoViewRequester === fieldBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
                                                         },
                                                         singleLine = true,
                                                         decorationBox = { inner ->
@@ -2710,10 +2716,8 @@ private fun FrameNativeApp(
                                                                 },
                                                                 modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(40.dp).bringIntoViewRequester(tagInputBringIntoViewRequester).onFocusChanged {
                                                                     sheetKeyboardUp = it.isFocused
-                                                                    if (it.isFocused) detailScrollScope.launch {
-                                                                        delay(250)
-                                                                        tagInputBringIntoViewRequester.bringIntoView()
-                                                                    }
+                                                                    if (it.isFocused) focusedDetailBringIntoViewRequester = tagInputBringIntoViewRequester
+                                                                    else if (focusedDetailBringIntoViewRequester === tagInputBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
                                                                 },
                                                                 singleLine = true,
                                                                 decorationBox = { inner ->
@@ -2740,10 +2744,8 @@ private fun FrameNativeApp(
                                                         onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
                                                         modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
                                                             sheetKeyboardUp = it.isFocused
-                                                            if (it.isFocused) detailScrollScope.launch {
-                                                                delay(250)
-                                                                tipsBringIntoViewRequester.bringIntoView()
-                                                            }
+                                                            if (it.isFocused) focusedDetailBringIntoViewRequester = tipsBringIntoViewRequester
+                                                            else if (focusedDetailBringIntoViewRequester === tipsBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
                                                         },
                                                         decorationBox = { inner ->
                                                             Box {
