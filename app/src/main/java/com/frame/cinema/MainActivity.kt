@@ -1277,7 +1277,7 @@ private fun FrameNativeApp(
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { showCategoryDrawer = true },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
                                 onPlay = { selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
@@ -1392,6 +1392,7 @@ private fun FrameNativeApp(
                                         onPlayVideo = { video -> playVideo(video) },
                                         onLongRecordCard = { video, bounds, expanded, groupVideos ->
                                             selected = video
+                                            pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = null
                                             contextMenuFromRecords = true
                                             contextMenuGroupVideos = groupVideos
@@ -1403,6 +1404,7 @@ private fun FrameNativeApp(
                                             showFab = false
                                         },
                                         onLongStandaloneRecordCard = { entry, bounds ->
+                                            pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = entry
                                             contextMenuFromRecords = true
                                             contextMenuGroupVideos = emptyList()
