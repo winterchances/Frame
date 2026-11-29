@@ -182,6 +182,13 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
+    fun deleteVideoRecords(videoId: Long) {
+        store.allReviews().filter { it.videoId == videoId }
+            .mapNotNull { it.coverPath }
+            .forEach { path -> runCatching { File(path).delete() } }
+        store.deleteRecordData(videoId)
+    }
+
     fun deleteReview(id: Long) {
         val entry = store.allReviews().firstOrNull { it.id == id } ?: return
         if (entry.standaloneGroupId == null && entry.videoId == null) {
