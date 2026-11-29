@@ -132,6 +132,14 @@ class NativeLibraryRepository(context: Context) {
         return true
     }
 
+    fun updateStandaloneReviewDetails(standaloneReviewId: Long, detailsJson: String?): Boolean {
+        val parent = store.allReviews().firstOrNull {
+            it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
+        } ?: return false
+        store.updateStandaloneReviewDetails(parent.id, detailsJson)
+        return true
+    }
+
     fun updateStandaloneReviewRating(standaloneReviewId: Long, rating: Float): Boolean {
         val parent = store.allReviews().firstOrNull {
             it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
