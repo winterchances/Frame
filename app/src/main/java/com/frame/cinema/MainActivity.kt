@@ -3082,7 +3082,7 @@ private fun FrameNativeApp(
                             sheet = SheetType.HIDE_RECORD_CARD
                         }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteForever, "彻底删除记录", danger = true) {
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true) {
                             pendingRecordCardHideId = video.id
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_RECORD_DATA
