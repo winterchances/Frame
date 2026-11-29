@@ -564,6 +564,15 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         return writableDatabase.insert("movie_reviews", null, values)
     }
 
+    @Synchronized fun updateMovieReviewCover(id: Long, coverPath: String?) {
+        writableDatabase.update(
+            "movie_reviews",
+            ContentValues().apply { if (coverPath == null) putNull("cover_path") else put("cover_path", coverPath) },
+            "id=?",
+            arrayOf(id.toString())
+        )
+    }
+
     @Synchronized fun updateMovieReviewRating(videoId: Long, rating: Float) {
         writableDatabase.update(
             "movie_reviews",
