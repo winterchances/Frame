@@ -646,7 +646,7 @@ private fun FrameNativeApp(
     )
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
-        tween(if (contextMenuOpen) 200 else 260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "library-context-backdrop"
     )
     val contextMenuReturnProgress by animateFloatAsState(
@@ -656,7 +656,11 @@ private fun FrameNativeApp(
     )
     val contextMenuBackdropProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
-        tween(if (contextMenuOpen) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        tween(
+            if (contextMenuOpen) 200 else 240,
+            easing = if (contextMenuOpen) androidx.compose.animation.core.FastOutSlowInEasing
+            else androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f)
+        ),
         label = "library-context-backdrop-blur"
     )
     val categoryDrawerProgress by animateFloatAsState(
