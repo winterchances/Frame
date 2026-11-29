@@ -63,6 +63,13 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
+        store.allMovieReviews().forEach { review ->
+            review.coverPath?.let { path ->
+                runCatching { File(path).takeIf { it.isFile }?.readBytes() }.getOrNull()?.let { bytes ->
+                    add(BackupAsset("movie_review_cover", review.id, Base64.encodeToString(bytes, Base64.NO_WRAP)))
+                }
+            }
+        }
     }
 
     fun addMovieReview(videoId: Long, title: String, content: String): Long? {
@@ -400,14 +407,15 @@ class NativeLibraryRepository(context: Context) {
         movieReviews: List<MovieReviewEntry>? = null
     ) {
         val oldThumbnails = store.allVideos().mapNotNull { it.thumbPath }.toSet()
-        val oldReviewCovers = store.allReviews().mapNotNull { it.coverPath }.toSet()
+        val oldReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
+            store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
         val restoredAssetPaths = mutableMapOf<Pair<String, Long>, String>()
         assets.forEach { asset ->
             runCatching {
                 val bytes = Base64.decode(asset.dataBase64, Base64.DEFAULT)
                 val directory = when (asset.kind) {
                     "video_thumbnail" -> File(app.filesDir, "video-thumbnails")
-                    "review_cover" -> File(app.filesDir, "review_covers")
+                    "review_cover", "movie_review_cover" -> File(app.filesDir, "review_covers")
                     else -> return@runCatching
                 }.apply { mkdirs() }
                 val target = File(directory, "backup_${asset.ownerId}.jpg")
@@ -428,6 +436,12 @@ class NativeLibraryRepository(context: Context) {
                     ?: review.coverPath?.takeIf { path -> File(path).isFile }
             )
         }
+        val restoredMovieReviews = movieReviews?.map { review ->
+            review.copy(
+                coverPath = restoredAssetPaths["movie_review_cover" to review.id]
+                    ?: review.coverPath?.takeIf { path -> File(path).isFile }
+            )
+        }
         val restoredCategories = (categories?.takeIf { it.isNotEmpty() }
             ?: (listOf("我的最爱") + restored.map { it.category } + "全部分类")).let { names ->
             listOf("我的最爱") +
@@ -436,10 +450,11 @@ class NativeLibraryRepository(context: Context) {
         }
         store.replaceAll(
             restored, restoredCategories, restoredReviews,
-            watchTimes, folderSources, subtitlePreferences, subtitleTracks, movieReviews
+            watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews
         )
         (oldThumbnails - restored.mapNotNull { it.thumbPath }.toSet()).forEach { ThumbnailStore.delete(app, it) }
-        (oldReviewCovers - restoredReviews.orEmpty().mapNotNull { it.coverPath }.toSet()).forEach { File(it).delete() }
+        (oldReviewCovers - (restoredReviews.orEmpty().mapNotNull { it.coverPath } +
+            restoredMovieReviews.orEmpty().mapNotNull { it.coverPath }).toSet()).forEach { File(it).delete() }
     }
 
     fun rename(id: Long, name: String) {
