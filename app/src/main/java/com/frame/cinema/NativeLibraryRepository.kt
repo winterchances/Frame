@@ -121,6 +121,17 @@ class NativeLibraryRepository(context: Context) {
         ).takeIf { it > 0L }
     }
 
+    fun renameStandaloneReview(standaloneReviewId: Long, title: String): Boolean {
+        val entry = store.allReviews().firstOrNull {
+            it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
+        } ?: return false
+        val cleanTitle = title.trim()
+        if (cleanTitle.isEmpty()) return false
+        store.updateReview(entry.id, null, entry.content, entry.rating, cleanTitle, entry.coverPath)
+        store.updateStandaloneMovieReviewTitle(entry.id, cleanTitle)
+        return true
+    }
+
     fun updateStandaloneReviewRating(standaloneReviewId: Long, rating: Float): Boolean {
         val parent = store.allReviews().firstOrNull {
             it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
