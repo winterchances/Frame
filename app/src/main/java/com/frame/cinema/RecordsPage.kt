@@ -710,14 +710,31 @@ internal fun RecordsPage(
                             label = "record-timeline-spacing-${video.id}"
                         )
                         Spacer(Modifier.height(timelineTopSpacing))
-                        entries.forEachIndexed { index, entry ->
+                        AnimatedVisibility(
+                            visible = expanded,
+                            enter = expandVertically(
+                                animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                            ) + fadeIn(tween(220)) +
+                                slideInVertically(
+                                    initialOffsetY = { it / 8 },
+                                    animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                ),
+                            exit = shrinkVertically(
+                                animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                            ) + fadeOut(tween(220)) +
+                                slideOutVertically(
+                                    targetOffsetY = { it / 8 },
+                                    animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+                                ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                entries.forEachIndexed { index, entry ->
                             val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
                             val entryHighlight = entry.id == targetReviewId || reviews.any { it.id == targetReviewId && it.standaloneGroupId == entry.id }
-                            val expandDelay = index * 60
-                            val collapseDelay = (entries.size - index - 1) * 60
                             LaunchedEffect(targetReviewId, expanded) {
                                 if (entryHighlight && expanded) {
-                                    delay(360 + expandDelay.toLong())
+                                    delay(360)
                                     entryBringIntoView.bringIntoView()
                                     delay(1500)
                                     onTargetHandled()
@@ -728,94 +745,77 @@ internal fun RecordsPage(
                                 animationSpec = tween(420),
                                 label = "record-review-highlight-${entry.id}"
                             )
-                            AnimatedVisibility(
-                                visible = expanded,
-                                enter = expandVertically(
-                                    animationSpec = tween(300, delayMillis = expandDelay, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                ) + fadeIn(tween(220, delayMillis = expandDelay)) +
-                                    slideInVertically(
-                                        initialOffsetY = { it / 8 },
-                                        animationSpec = tween(300, delayMillis = expandDelay, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                    ),
-                                exit = shrinkVertically(
-                                    animationSpec = tween(300, delayMillis = collapseDelay, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                ) + fadeOut(tween(220, delayMillis = collapseDelay)) +
-                                    slideOutVertically(
-                                        targetOffsetY = { it / 8 },
-                                        animationSpec = tween(300, delayMillis = collapseDelay, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                    ),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                val timelineAccent = ActiveAccent
-                                Row(
-                                    Modifier.fillMaxWidth().drawBehind {
-                                        val axisX = 7.dp.toPx()
-                                        val dotCenterY = 8.dp.toPx()
-                                        val lineWidth = 0.8.dp.toPx()
-                                        val lineColor = timelineAccent.copy(alpha = 0.32f)
-                                        val dotColor = timelineAccent.copy(alpha = 0.48f)
-                                        if (entries.size > 1) {
-                                            val dotRadius = 3.dp.toPx()
-                                            if (index > 0) {
-                                                drawLine(
-                                                    lineColor,
-                                                    Offset(axisX, 0f),
-                                                    Offset(axisX, dotCenterY - dotRadius),
-                                                    strokeWidth = lineWidth
-                                                )
+                                    val timelineAccent = ActiveAccent
+                                    Row(
+                                        Modifier.fillMaxWidth().drawBehind {
+                                            val axisX = 7.dp.toPx()
+                                            val dotCenterY = 8.dp.toPx()
+                                            val lineWidth = 0.8.dp.toPx()
+                                            val lineColor = timelineAccent.copy(alpha = 0.32f)
+                                            val dotColor = timelineAccent.copy(alpha = 0.48f)
+                                            if (entries.size > 1) {
+                                                val dotRadius = 3.dp.toPx()
+                                                if (index > 0) {
+                                                    drawLine(
+                                                        lineColor,
+                                                        Offset(axisX, 0f),
+                                                        Offset(axisX, dotCenterY - dotRadius),
+                                                        strokeWidth = lineWidth
+                                                    )
+                                                }
+                                                if (index < entries.lastIndex) {
+                                                    drawLine(
+                                                        lineColor,
+                                                        Offset(axisX, dotCenterY + dotRadius),
+                                                        Offset(axisX, size.height),
+                                                        strokeWidth = lineWidth
+                                                    )
+                                                }
                                             }
-                                            if (index < entries.lastIndex) {
-                                                drawLine(
-                                                    lineColor,
-                                                    Offset(axisX, dotCenterY + dotRadius),
-                                                    Offset(axisX, size.height),
-                                                    strokeWidth = lineWidth
-                                                )
-                                            }
-                                        }
-                                        drawCircle(
-                                            color = dotColor,
-                                            radius = 3.dp.toPx(),
-                                            center = Offset(axisX, dotCenterY)
-                                        )
-                                    }
-                                ) {
-                                    Spacer(Modifier.width(14.dp))
-                                    Column(
-                                        Modifier.weight(1f).padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                                            .bringIntoViewRequester(entryBringIntoView)
-                                            .noRippleClickable { onEdit(entry) }
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text(
-                                                SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
-                                                color = MutedText.copy(alpha = 0.8f),
-                                                fontSize = 10.sp,
-                                                lineHeight = 14.sp,
-                                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                            drawCircle(
+                                                color = dotColor,
+                                                radius = 3.dp.toPx(),
+                                                center = Offset(axisX, dotCenterY)
                                             )
-                                            entry.playbackPositionMs?.let { positionMs ->
-                                                Text(
-                                                    "|",
-                                                    color = MutedText,
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 14.sp,
-                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                                )
-                                                Text(
-                                                    formatTime(positionMs),
-                                                    modifier = Modifier.noRippleClickable { onSeekToTimestamp(video, positionMs) },
-                                                    color = ActiveAccent,
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 14.sp,
-                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                                )
-                                            }
                                         }
-                                        Text(entry.content, color = entryTextColor, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 7.dp))
+                                    ) {
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(
+                                            Modifier.weight(1f).padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
+                                                .bringIntoViewRequester(entryBringIntoView)
+                                                .noRippleClickable { onEdit(entry) }
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Text(
+                                                    SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
+                                                    color = MutedText.copy(alpha = 0.8f),
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 14.sp,
+                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                                )
+                                                entry.playbackPositionMs?.let { positionMs ->
+                                                    Text(
+                                                        "|",
+                                                        color = MutedText,
+                                                        fontSize = 10.sp,
+                                                        lineHeight = 14.sp,
+                                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                                    )
+                                                    Text(
+                                                        formatTime(positionMs),
+                                                        modifier = Modifier.noRippleClickable { onSeekToTimestamp(video, positionMs) },
+                                                        color = ActiveAccent,
+                                                        fontSize = 10.sp,
+                                                        lineHeight = 14.sp,
+                                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                                    )
+                                                }
+                                            }
+                                            Text(entry.content, color = entryTextColor, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 7.dp))
+                                        }
                                     }
                                 }
                             }
