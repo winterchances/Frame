@@ -2571,11 +2571,6 @@ private fun FrameNativeApp(
                                 if (imeVisible && focusedRequester != null) {
                                     delay(250)
                                     focusedRequester.bringIntoView()
-                                    if (focusedRequester === tagInputBringIntoViewRequester ||
-                                        focusedRequester === tipsBringIntoViewRequester
-                                    ) {
-                                        detailScrollState.animateScrollTo(detailScrollState.maxValue)
-                                    }
                                 }
                             }
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
