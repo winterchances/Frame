@@ -730,21 +730,21 @@ internal fun RecordsPage(
                         ) {
                             Column(Modifier.fillMaxWidth()) {
                                 entries.forEachIndexed { index, entry ->
-                            val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
-                            val entryHighlight = entry.id == targetReviewId || reviews.any { it.id == targetReviewId && it.standaloneGroupId == entry.id }
-                            LaunchedEffect(targetReviewId, expanded) {
-                                if (entryHighlight && expanded) {
-                                    delay(360)
-                                    entryBringIntoView.bringIntoView()
-                                    delay(1500)
-                                    onTargetHandled()
-                                }
-                            }
-                            val entryTextColor by androidx.compose.animation.animateColorAsState(
-                                if (entryHighlight) ActiveAccent else MainText.copy(alpha = 0.78f),
-                                animationSpec = tween(420),
-                                label = "record-review-highlight-${entry.id}"
-                            )
+                                    val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
+                                    val entryHighlight = entry.id == targetReviewId || reviews.any { it.id == targetReviewId && it.standaloneGroupId == entry.id }
+                                    LaunchedEffect(targetReviewId, expanded) {
+                                        if (entryHighlight && expanded) {
+                                            delay(360)
+                                            entryBringIntoView.bringIntoView()
+                                            delay(1500)
+                                            onTargetHandled()
+                                        }
+                                    }
+                                    val entryTextColor by androidx.compose.animation.animateColorAsState(
+                                        if (entryHighlight) ActiveAccent else MainText.copy(alpha = 0.78f),
+                                        animationSpec = tween(420),
+                                        label = "record-review-highlight-${entry.id}"
+                                    )
                                     val timelineAccent = ActiveAccent
                                     Row(
                                         Modifier.fillMaxWidth().drawBehind {
