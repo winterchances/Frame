@@ -76,8 +76,15 @@ class NativeLibraryRepository(context: Context) {
         val cleanContent = content.trim()
         val video = store.allVideos().firstOrNull { it.id == videoId } ?: return null
         if (cleanContent.isEmpty()) return null
+        val reviewCoverPath = video.thumbPath?.let { sourcePath ->
+            runCatching {
+                val source = File(sourcePath).takeIf { it.isFile } ?: return@runCatching null
+                val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
+                source.copyTo(File(directory, "movie_review_${UUID.randomUUID()}.jpg"), overwrite = true).absolutePath
+            }.getOrNull()
+        } ?: video.thumbPath
         return store.addMovieReview(
-            videoId, title.trim(), cleanContent, System.currentTimeMillis(), video.thumbPath, video.rating
+            videoId, title.trim(), cleanContent, System.currentTimeMillis(), reviewCoverPath, video.rating
         ).takeIf { it > 0L }
     }
 
@@ -418,7 +425,7 @@ class NativeLibraryRepository(context: Context) {
                     "review_cover", "movie_review_cover" -> File(app.filesDir, "review_covers")
                     else -> return@runCatching
                 }.apply { mkdirs() }
-                val target = File(directory, "backup_${asset.ownerId}.jpg")
+                val target = File(directory, "backup_${asset.kind}_${asset.ownerId}.jpg")
                 target.writeBytes(bytes)
                 restoredAssetPaths[asset.kind to asset.ownerId] = target.absolutePath
             }
