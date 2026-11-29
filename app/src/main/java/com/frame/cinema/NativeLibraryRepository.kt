@@ -37,8 +37,22 @@ class NativeLibraryRepository(context: Context) {
     fun videos(): List<VideoItem> = store.libraryVideos()
     fun backupVideos(): List<VideoItem> = store.allVideos()
     fun reviews(): List<ReviewEntry> = store.allReviews()
-    fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
-    fun backupMovieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
+    fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews().map { review ->
+        val snapshotPath = review.coverPath?.let { path ->
+            runCatching {
+                val source = File(path).takeIf { it.isFile } ?: return@runCatching null
+                val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
+                if (source.parentFile?.canonicalFile == directory.canonicalFile) {
+                    source.absolutePath
+                } else {
+                    source.copyTo(File(directory, "movie_review_${UUID.randomUUID()}.jpg"), overwrite = true).absolutePath
+                }
+            }.getOrNull()
+        }
+        if (snapshotPath != review.coverPath) store.updateMovieReviewCover(review.id, snapshotPath)
+        review.copy(coverPath = snapshotPath)
+    }
+    fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
     fun categories(): List<String> = store.categories()
     fun backupWatchTimes(): List<BackupWatchTime> {
         flushWatchTime()
@@ -63,7 +77,7 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
-        store.allMovieReviews().forEach { review ->
+        movieReviews().forEach { review ->
             review.coverPath?.let { path ->
                 runCatching { File(path).takeIf { it.isFile }?.readBytes() }.getOrNull()?.let { bytes ->
                     add(BackupAsset("movie_review_cover", review.id, Base64.encodeToString(bytes, Base64.NO_WRAP)))
