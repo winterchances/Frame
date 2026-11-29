@@ -679,6 +679,19 @@ private fun FrameNativeApp(
             contextMenuFabBounds = null
         }
     }
+    LaunchedEffect(sheet) {
+        if (sheet != SheetType.NONE && !contextMenuOpen && contextMenuVideo != null) {
+            // A sheet opened from the context menu replaces its floating card immediately.
+            contextMenuVideo = null
+            contextMenuFromRecords = false
+            contextMenuBounds = null
+            contextMenuStartBounds = null
+            contextMenuViewportBounds = null
+            contextMenuStickyHeaderBounds = null
+            contextMenuNavigationBounds = null
+            contextMenuFabBounds = null
+        }
+    }
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
 
