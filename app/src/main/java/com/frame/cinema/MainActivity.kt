@@ -1658,9 +1658,13 @@ private fun FrameNativeApp(
                                     Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
                             }
                         )
-                        .shadow(12.dp, if (displayedSheet == SheetType.VIDEO_DETAILS) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), ambientColor = Color.Black.copy(alpha = .12f), spotColor = Color.Black.copy(alpha = .12f))
-                        .clip(if (displayedSheet == SheetType.VIDEO_DETAILS) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
-                        .background(PageBg)
+                        .then(
+                            if (displayedSheet == SheetType.VIDEO_DETAILS) Modifier
+                            else Modifier
+                                .shadow(12.dp, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), ambientColor = Color.Black.copy(alpha = .12f), spotColor = Color.Black.copy(alpha = .12f))
+                                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                                .background(PageBg)
+                        )
                         .then(
                             if (displayedSheet == SheetType.SETTINGS ||
                                 displayedSheet == SheetType.RECORD_SEARCH ||
@@ -2647,7 +2651,7 @@ private fun FrameNativeApp(
                             }
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Box(
-                                Modifier.fillMaxSize().clipToBounds()
+                                Modifier.fillMaxSize()
                                     .onGloballyPositioned { videoDetailsCardBottomPx = it.positionInWindow().y + it.size.height }
                                     .onSizeChanged { videoDetailsSwipeWidthPx = it.width.toFloat() }
                                     .pointerInput(detailVideo.id, videoDetailsEditing, videoDetailsSwipeSettling, detailGroup, videoDetailsSwipeWidthPx) {
