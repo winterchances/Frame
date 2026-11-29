@@ -2035,12 +2035,6 @@ private fun FrameNativeApp(
                                                             overflow = TextOverflow.Ellipsis
                                                         )
                                                     }
-                                                    Text(
-                                                        SimpleDateFormat("M/d HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
-                                                        color = MutedText,
-                                                        fontSize = 11.sp,
-                                                        modifier = Modifier.padding(top = 2.dp)
-                                                    )
                                                 }
                                                 if (entry.content.isNotBlank()) {
                                                     Text(
