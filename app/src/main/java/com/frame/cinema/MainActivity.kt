@@ -1133,8 +1133,10 @@ private fun FrameNativeApp(
         Box(Modifier.fillMaxSize().background(PageBg)) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    scaleX = if (displayedSheet == SheetType.VIDEO_DETAILS) 1f else 1f - .02f * sheetProgress
-                    scaleY = if (displayedSheet == SheetType.VIDEO_DETAILS) 1f else 1f - .02f * sheetProgress
+                    val keepBackgroundScale = displayedSheet == SheetType.VIDEO_DETAILS ||
+                        (displayedSheet == SheetType.NEW_CATEGORY && showCategoryDrawer)
+                    scaleX = if (keepBackgroundScale) 1f else 1f - .02f * sheetProgress
+                    scaleY = if (keepBackgroundScale) 1f else 1f - .02f * sheetProgress
                 }
             ) {
         androidx.compose.animation.AnimatedContent(
