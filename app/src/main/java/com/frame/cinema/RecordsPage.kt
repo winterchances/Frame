@@ -1180,10 +1180,17 @@ internal fun RecordsPage(
         val showStickyTitle = showTopBar && recordsTitleAlphaState.value <= 0f
         val stickyTitleVisibility = remember { MutableTransitionState(false) }
         stickyTitleVisibility.targetState = showStickyTitle
+        var recordsStickyHeaderBounds by remember { mutableStateOf(Rect.Zero) }
+        LaunchedEffect(stickyTitleVisibility.currentState, stickyTitleVisibility.targetState, recordsStickyHeaderBounds) {
+            onStickyHeaderBoundsChanged(
+                if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) recordsStickyHeaderBounds
+                else Rect.Zero
+            )
+        }
         Box(
             Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .onGloballyPositioned { onStickyHeaderBoundsChanged(it.boundsInRoot()) }
+                .onGloballyPositioned { recordsStickyHeaderBounds = it.boundsInRoot() }
                 .noRippleClickable { }
                 .background(
                     if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) PageBg
