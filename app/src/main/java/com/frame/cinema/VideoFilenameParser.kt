@@ -190,3 +190,22 @@ fun matchesVideoFilenameSearch(video: VideoItem, query: String): Boolean {
         video.originalFileName.orEmpty().contains(normalized, ignoreCase = true) ||
         video.filenameMetadataJson.orEmpty().contains(normalized, ignoreCase = true)
 }
+
+fun matchesVideoLibrarySearch(video: VideoItem, query: String): Boolean {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return true
+    if (matchesVideoFilenameSearch(video, normalized)) return true
+
+    val details = runCatching {
+        com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
+    }.getOrNull() ?: return false
+
+    val genreMatches = (details["genre"] as? String)
+        ?.contains(normalized, ignoreCase = true) == true
+    val tagMatches = (details["tags"] as? List<*>)
+        .orEmpty()
+        .filterIsInstance<String>()
+        .any { it.contains(normalized, ignoreCase = true) }
+
+    return genreMatches || tagMatches
+}
