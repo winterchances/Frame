@@ -180,7 +180,7 @@ import kotlin.math.roundToInt
 
 
 internal enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片库"), RECENT("最近"), RECORDS("记录") }
-private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, DELETE_RECORD_CARD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
+private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
 private data class VideoDetailsDraft(
     val genre: String = "",
     val production: String = "",
@@ -524,7 +524,7 @@ private fun FrameNativeApp(
                 .orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
         )
     }
-    var pendingRecordCardDeleteId by remember { mutableStateOf<Long?>(null) }
+    var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
@@ -2528,18 +2528,50 @@ private fun FrameNativeApp(
                     SheetType.DELETE_RECENT -> SheetContent("删除这条播放记录？") {
                         SheetAction("删除播放记录", danger = true, bottomPadding = 0.dp) { selected?.let { repository.deleteRecent(it.id) }; refresh(); sheet = SheetType.NONE }
                     }
-                    SheetType.DELETE_RECORD_CARD -> SheetContent("删除这张卡片？") {
-                        SheetAction("删除卡片", danger = true, bottomPadding = 0.dp) {
-                            pendingRecordCardDeleteId?.let { videoId ->
+                    SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这张记录卡片？") {
+                        SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
+                            pendingRecordCardHideId?.let { videoId ->
                                 val updatedIds = hiddenRecordCardVideoIds + videoId
                                 hiddenRecordCardVideoIds = updatedIds
                                 recordCardVisibilityPreferences.edit()
                                     .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
                                     .apply()
                             }
-                            pendingRecordCardDeleteId = null
+                            pendingRecordCardHideId = null
                             sheet = SheetType.NONE
                         }
+                    }
+                    SheetType.DELETE_RECORD_DATA -> SheetContent("彻底删除这张记录卡片？") {
+                        Text(
+                            "将永久删除该影片的评分、随记和影评，且无法恢复。影片详情、原视频文件和观看进度会保留。",
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            color = MutedText,
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                        SheetActionPair(
+                            confirmText = "彻底删除",
+                            cancelText = "取消",
+                            confirmDanger = true,
+                            confirmOnRight = true,
+                            onConfirm = {
+                                pendingRecordCardHideId?.let { videoId ->
+                                    val updatedIds = hiddenRecordCardVideoIds + videoId
+                                    hiddenRecordCardVideoIds = updatedIds
+                                    recordCardVisibilityPreferences.edit()
+                                        .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
+                                        .apply()
+                                    repository.deleteVideoRecords(videoId)
+                                }
+                                pendingRecordCardHideId = null
+                                refresh()
+                                sheet = SheetType.NONE
+                            },
+                            onCancel = {
+                                pendingRecordCardHideId = null
+                                sheet = SheetType.NONE
+                            }
+                        )
                     }
                     SheetType.DELETE_MOVIE_REVIEW -> SheetContent("删除这篇影评？") {
                         Text("删除后无法恢复，但不会影响作品评分和随记。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(bottom = 16.dp))
@@ -3044,11 +3076,16 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题") { selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
-                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "删除记录卡片", danger = true) {
-                            pendingRecordCardDeleteId = video.id
+                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
+                            pendingRecordCardHideId = video.id
                             contextMenuOpen = false
-                            sheet = SheetType.DELETE_RECORD_CARD
+                            sheet = SheetType.HIDE_RECORD_CARD
+                        }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                        ContextMenuAction(Icons.Outlined.DeleteForever, "彻底删除记录", danger = true) {
+                            pendingRecordCardHideId = video.id
+                            contextMenuOpen = false
+                            sheet = SheetType.DELETE_RECORD_DATA
                         }
                     } else {
                         ContextMenuAction(Icons.Outlined.RateReview, "记录感想") { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
