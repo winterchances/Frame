@@ -2556,12 +2556,12 @@ private fun FrameNativeApp(
                             confirmOnRight = true,
                             onConfirm = {
                                 pendingRecordCardHideId?.let { videoId ->
+                                    repository.deleteVideoRecords(videoId)
                                     val updatedIds = hiddenRecordCardVideoIds + videoId
                                     hiddenRecordCardVideoIds = updatedIds
                                     recordCardVisibilityPreferences.edit()
                                         .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
                                         .apply()
-                                    repository.deleteVideoRecords(videoId)
                                 }
                                 pendingRecordCardHideId = null
                                 refresh()
