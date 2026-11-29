@@ -180,7 +180,7 @@ import kotlin.math.roundToInt
 
 
 internal enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片库"), RECENT("最近"), RECORDS("记录") }
-private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
+private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
 private data class VideoDetailsDraft(
     val genre: String = "",
     val production: String = "",
@@ -525,6 +525,9 @@ private fun FrameNativeApp(
         )
     }
     var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
+    var pendingStandaloneRecordId by remember { mutableStateOf<Long?>(null) }
+    var pendingStandaloneCoverId by remember { mutableStateOf<Long?>(null) }
+    var contextMenuStandaloneEntry by remember { mutableStateOf<ReviewEntry?>(null) }
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
@@ -654,6 +657,16 @@ private fun FrameNativeApp(
         animationSpec = tween(if (showImportDataDialog) 300 else 240, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f)),
         label = "import-data-backdrop-progress"
     )
+    val movieReviewNavigationOffset by animateDpAsState(
+        targetValue = if (movieReviewScreen != null) -LocalConfiguration.current.screenWidthDp.dp / 12f else 0.dp,
+        animationSpec = tween(
+            if (movieReviewScreen != null) 260 else 300,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
+        ),
+        label = "movie-review-navigation-follow"
+    )
+    val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
+    val showMovieReviewNavigation = movieReviewScreen == null || movieReviewNavigationOffset > movieReviewNavigationExitOffset
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
         tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -684,6 +697,7 @@ private fun FrameNativeApp(
             // Fade the backdrop while the crisp floating card returns to its original position.
             delay(260)
             contextMenuVideo = null
+            contextMenuStandaloneEntry = null
             contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
             contextMenuBounds = null
@@ -927,10 +941,21 @@ private fun FrameNativeApp(
         sheet = SheetType.NONE
     }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        val item = selected
-        if (uri != null && item != null && repository.updateCover(item.id, uri)) {
-            refresh(); notify("封面已更新")
+        val standaloneId = pendingStandaloneCoverId
+        if (uri != null && standaloneId != null) {
+            reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
+                if (repository.updateStandaloneReview(entry.id, entry.title, entry.content, entry.rating, uri, entry.coverPath)) {
+                    refresh()
+                    notify("封面已更新")
+                }
+            }
+        } else {
+            val item = selected
+            if (uri != null && item != null && repository.updateCover(item.id, uri)) {
+                refresh(); notify("封面已更新")
+            }
         }
+        pendingStandaloneCoverId = null
         sheet = SheetType.NONE
     }
     val reviewCoverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -1356,10 +1381,31 @@ private fun FrameNativeApp(
                                         onPlayVideo = { video -> playVideo(video) },
                                         onLongRecordCard = { video, bounds, expanded, groupVideos ->
                                             selected = video
+                                            contextMenuStandaloneEntry = null
                                             contextMenuFromRecords = true
-                                             contextMenuGroupVideos = groupVideos
+                                            contextMenuGroupVideos = groupVideos
                                             contextMenuRecordExpanded = expanded
                                             contextMenuVideo = video
+                                            contextMenuBounds = bounds
+                                            contextMenuStartBounds = bounds
+                                            contextMenuOpen = true
+                                            showFab = false
+                                        },
+                                        onLongStandaloneRecordCard = { entry, bounds ->
+                                            contextMenuStandaloneEntry = entry
+                                            contextMenuFromRecords = true
+                                            contextMenuGroupVideos = emptyList()
+                                            contextMenuRecordExpanded = true
+                                            contextMenuVideo = VideoItem(
+                                                id = entry.id,
+                                                uri = "",
+                                                name = entry.title.ifBlank { "未命名" },
+                                                size = "",
+                                                date = "",
+                                                addedAt = entry.createdAt,
+                                                rating = entry.rating,
+                                                thumbPath = entry.coverPath
+                                            )
                                             contextMenuBounds = bounds
                                             contextMenuStartBounds = bounds
                                             contextMenuOpen = true
@@ -2616,6 +2662,31 @@ private fun FrameNativeApp(
                             }
                         )
                     }
+                    SheetType.DELETE_STANDALONE_RECORD -> SheetContent("删除这张独立感想卡片？") {
+                        Text(
+                            "将永久删除这张卡片、卡片内的随记和关联影评，且无法恢复。",
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            color = MutedText,
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                        SheetActionPair(
+                            confirmText = "删除",
+                            cancelText = "取消",
+                            confirmDanger = true,
+                            confirmOnRight = true,
+                            onConfirm = {
+                                pendingStandaloneRecordId?.let(repository::deleteReview)
+                                pendingStandaloneRecordId = null
+                                refresh()
+                                sheet = SheetType.NONE
+                            },
+                            onCancel = {
+                                pendingStandaloneRecordId = null
+                                sheet = SheetType.NONE
+                            }
+                        )
+                    }
                     SheetType.DELETE_MOVIE_REVIEW -> SheetContent("删除这篇影评？") {
                         Text("删除后无法恢复，但不会影响作品评分和随记。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(bottom = 16.dp))
                         SheetActionPair(
@@ -3015,7 +3086,11 @@ private fun FrameNativeApp(
                 val menuAnchorWidth = with(density) { startBounds.width.toDp() }
                 val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
                 val menuWidth = minOf(196.dp, maxWidth - 32.dp)
-                val menuHeight = if (contextMenuFromRecords) 42.dp * 4 + 12.dp else 42.dp * 7 + 8.dp
+                val menuHeight = when {
+                    contextMenuStandaloneEntry != null -> 42.dp * 3 + 12.dp
+                    contextMenuFromRecords -> 42.dp * 4 + 12.dp
+                    else -> 42.dp * 7 + 8.dp
+                }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
                 val safeTop = 60.dp
@@ -3081,7 +3156,7 @@ private fun FrameNativeApp(
                             },
                         content = { PosterCardVisual(video, compact) }
                     )
-                } else {
+                } else if (contextMenuStandaloneEntry == null) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
@@ -3115,7 +3190,24 @@ private fun FrameNativeApp(
                         .padding(vertical = 4.dp)
                         .zIndex(2f)
                 ) {
-                    if (contextMenuFromRecords) {
+                    if (contextMenuStandaloneEntry != null) {
+                        val entry = contextMenuStandaloneEntry!!
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面") {
+                            pendingStandaloneCoverId = entry.id
+                            contextMenuOpen = false
+                            coverPicker.launch("image/*")
+                        }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题") {
+                            contextMenuOpen = false
+                            openReviewEditor(entry)
+                        }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "删除记录卡片", danger = true) {
+                            pendingStandaloneRecordId = entry.id
+                            contextMenuOpen = false
+                            sheet = SheetType.DELETE_STANDALONE_RECORD
+                        }
+                    } else if (contextMenuFromRecords) {
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题") { selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
