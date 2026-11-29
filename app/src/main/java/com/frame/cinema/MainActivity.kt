@@ -2537,6 +2537,10 @@ private fun FrameNativeApp(
                             val showTips = videoDetailsEditing || details.tips.isNotBlank()
                             val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
                             val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            val detailScrollState = rememberScrollState()
+                            val detailScrollScope = rememberCoroutineScope()
+                            val tagInputBringIntoViewRequester = remember { BringIntoViewRequester() }
+                            val tipsBringIntoViewRequester = remember { BringIntoViewRequester() }
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Column(Modifier.fillMaxSize()) {
                                 Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
@@ -2600,7 +2604,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
@@ -2609,6 +2613,7 @@ private fun FrameNativeApp(
                                         Spacer(Modifier.height(12.dp))
 
                                         visibleFields.forEachIndexed { index, field ->
+                                            val fieldBringIntoViewRequester = remember(field.first) { BringIntoViewRequester() }
                                             if (index > 0) Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(field.first, Modifier.width(58.dp), style = detailLabelStyle)
@@ -2622,7 +2627,13 @@ private fun FrameNativeApp(
                                                                 else -> videoDetailsDraft.copy(platform = value)
                                                             }
                                                         },
-                                                        modifier = Modifier.weight(1f).onFocusChanged { sheetKeyboardUp = it.isFocused },
+                                                        modifier = Modifier.weight(1f).bringIntoViewRequester(fieldBringIntoViewRequester).onFocusChanged {
+                                                            sheetKeyboardUp = it.isFocused
+                                                            if (it.isFocused) detailScrollScope.launch {
+                                                                delay(250)
+                                                                fieldBringIntoViewRequester.bringIntoView()
+                                                            }
+                                                        },
                                                         singleLine = true,
                                                         decorationBox = { inner ->
                                                             Box {
@@ -2673,7 +2684,13 @@ private fun FrameNativeApp(
                                                                         videoDetailsTagInput = value
                                                                     }
                                                                 },
-                                                                modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(40.dp),
+                                                                modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(40.dp).bringIntoViewRequester(tagInputBringIntoViewRequester).onFocusChanged {
+                                                                    sheetKeyboardUp = it.isFocused
+                                                                    if (it.isFocused) detailScrollScope.launch {
+                                                                        delay(250)
+                                                                        tagInputBringIntoViewRequester.bringIntoView()
+                                                                    }
+                                                                },
                                                                 singleLine = true,
                                                                 decorationBox = { inner ->
                                                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
@@ -2697,7 +2714,13 @@ private fun FrameNativeApp(
                                                     BasicTextField(
                                                         value = details.tips,
                                                         onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
-                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).onFocusChanged { sheetKeyboardUp = it.isFocused },
+                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
+                                                            sheetKeyboardUp = it.isFocused
+                                                            if (it.isFocused) detailScrollScope.launch {
+                                                                delay(250)
+                                                                tipsBringIntoViewRequester.bringIntoView()
+                                                            }
+                                                        },
                                                         decorationBox = { inner ->
                                                             Box {
                                                                 if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 22.sp))
