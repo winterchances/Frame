@@ -1462,6 +1462,8 @@ private fun FrameNativeApp(
                                             contextMenuOpen = true
                                             showFab = false
                                         },
+                                        onViewportBoundsChanged = { viewport -> contextMenuViewportBounds = viewport },
+                                        onStickyHeaderBoundsChanged = { header -> contextMenuStickyHeaderBounds = header },
                                         onSeekToTimestamp = { video, positionMs -> playVideoAt(video, positionMs) },
                                         onTargetHandled = { targetReviewId = null; targetRecordVideoId = null }
                                     )
@@ -3006,7 +3008,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = detailImeBottomPadding).verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = detailImeBottomPadding).verticalScroll(detailScrollState).padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
@@ -3051,7 +3053,7 @@ private fun FrameNativeApp(
 
                                         if (showTips) {
                                             Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                                                 Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
@@ -3088,13 +3090,13 @@ private fun FrameNativeApp(
                                                     details.tags.orEmpty().forEach { tag ->
                                                         Box(
                                                             Modifier.align(Alignment.CenterVertically)
-                                                                .then(if (!videoDetailsEditing) Modifier.offset(y = 4.dp) else Modifier)
+                                                                .offset(y = 4.dp)
                                                                 .clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
                                                                 .then(if (videoDetailsEditing) Modifier.noRippleClickable {
                                                                     videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
                                                                 } else Modifier)
                                                                 .padding(horizontal = 11.dp, vertical = 6.dp),
-                                                            contentAlignment = if (videoDetailsEditing) Alignment.TopStart else Alignment.CenterStart
+                                                            contentAlignment = Alignment.CenterStart
                                                         ) {
                                                             Text(tag, style = detailTextStyle.copy(color = MutedText), softWrap = true)
                                                         }
@@ -3240,7 +3242,7 @@ private fun FrameNativeApp(
                             },
                         content = { PosterCardVisual(video, compact) }
                     )
-                } else if (contextMenuStandaloneEntry == null) {
+                } else {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
@@ -3248,15 +3250,68 @@ private fun FrameNativeApp(
                                 alpha = if (contextMenuOpen) contextMenuProgress else 1f
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
+                            .drawWithContent {
+                                drawContent()
+                                fun clearRootRect(rect: Rect) {
+                                    val left = maxOf(rect.left, bounds.left)
+                                    val top = maxOf(rect.top, bounds.top)
+                                    val right = minOf(rect.right, bounds.right)
+                                    val bottom = minOf(rect.bottom, bounds.bottom)
+                                    if (right > left && bottom > top) {
+                                        drawRect(
+                                            color = Color.Transparent,
+                                            topLeft = Offset(left - bounds.left, top - bounds.top),
+                                            size = Size(right - left, bottom - top),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                }
+                                fun clearRootRoundRect(rect: Rect, radius: Float) {
+                                    drawRoundRect(
+                                        color = Color.Transparent,
+                                        topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
+                                        size = Size(rect.width, rect.height),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                    )
+                                }
+                                fun clearRootCircle(rect: Rect) {
+                                    drawCircle(
+                                        color = Color.Transparent,
+                                        radius = minOf(rect.width, rect.height) / 2f,
+                                        center = Offset(rect.center.x - bounds.left, rect.center.y - bounds.top),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                    )
+                                }
+                                contextMenuViewportBounds?.let { viewport ->
+                                    if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
+                                    if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
+                                    if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
+                                    if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
+                                }
+                                contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
+                                contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
+                                contextMenuFabBounds?.let { clearRootCircle(it) }
+                            }
                             .zIndex(1f)
                     ) {
-                        RecordCardContextPreview(
-                            video = video,
-                            entries = reviewEntries.filter { it.videoId == video.id }.sortedByDescending { it.createdAt },
-                            movieReviewCount = movieReviewEntries.count { it.videoId == video.id },
-                            expanded = contextMenuRecordExpanded,
-                            targetReviewId = targetReviewId
-                        )
+                        val standaloneEntry = contextMenuStandaloneEntry
+                        if (standaloneEntry != null) {
+                            StandaloneRecordCardContextPreview(
+                                entry = standaloneEntry,
+                                childEntries = reviewEntries.filter { it.standaloneGroupId == standaloneEntry.id }.sortedByDescending { it.createdAt },
+                                hasMovieReview = movieReviewEntries.any { it.standaloneReviewId == standaloneEntry.id },
+                                expanded = contextMenuRecordExpanded
+                            )
+                        } else {
+                            RecordCardContextPreview(
+                                video = video,
+                                entries = reviewEntries.filter { it.videoId == video.id }.sortedByDescending { it.createdAt },
+                                movieReviewCount = movieReviewEntries.count { it.videoId == video.id },
+                                expanded = contextMenuRecordExpanded,
+                                targetReviewId = targetReviewId
+                            )
+                        }
                     }
                 }
                 Column(
