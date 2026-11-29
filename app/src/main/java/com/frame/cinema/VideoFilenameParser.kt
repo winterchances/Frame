@@ -198,6 +198,18 @@ internal fun matchingVideoDetailSearchValues(video: VideoItem, query: String): L
         com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
     }.getOrNull() ?: return emptyList()
 
+    return listOf("production", "platform")
+        .mapNotNull { key -> (details[key] as? String)?.trim()?.takeIf { it.isNotEmpty() } }
+        .filter { it.contains(normalized, ignoreCase = true) }
+}
+
+internal fun matchingVideoLibraryDetailSearchValues(video: VideoItem, query: String): List<String> {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return emptyList()
+    val details = runCatching {
+        com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
+    }.getOrNull() ?: return emptyList()
+
     val values = mutableListOf<String>()
     (details["genre"] as? String)?.let(values::add)
     (details["tags"] as? List<*>)?.filterIsInstance<String>()?.forEach(values::add)
