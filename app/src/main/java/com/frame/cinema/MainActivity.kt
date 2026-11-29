@@ -649,6 +649,11 @@ private fun FrameNativeApp(
         tween(if (contextMenuOpen) 200 else 260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "library-context-backdrop"
     )
+    val contextMenuReturnProgress by animateFloatAsState(
+        targetValue = if (contextMenuVideo != null && !contextMenuOpen) 1f else 0f,
+        animationSpec = tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "library-context-card-return"
+    )
     val contextMenuBackdropProgress by animateFloatAsState(
         if (contextMenuOpen || (contextMenuVideo != null && contextMenuReturnProgress < 1f)) 1f else 0f,
         tween(if (contextMenuOpen || (contextMenuVideo != null && contextMenuReturnProgress < 1f)) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -660,11 +665,6 @@ private fun FrameNativeApp(
         label = "category-drawer-backdrop-progress"
     )
     SideEffect { onCategoryDrawerOverlay(categoryDrawerProgress) }
-    val contextMenuReturnProgress by animateFloatAsState(
-        targetValue = if (contextMenuVideo != null && !contextMenuOpen) 1f else 0f,
-        animationSpec = tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-        label = "library-context-card-return"
-    )
     LaunchedEffect(contextMenuOpen) {
         if (!contextMenuOpen && contextMenuVideo != null) {
             delay(260)
