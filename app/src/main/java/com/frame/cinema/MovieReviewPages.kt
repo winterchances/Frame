@@ -137,7 +137,6 @@ internal fun MovieReviewDetailPage(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(bodyScrollState)
             ) {
                 MovieReviewWorkHeader(video, onRate)
-                Spacer(Modifier.height(14.dp))
                 Text(
                     formatMovieReviewDate(entry?.createdAt ?: System.currentTimeMillis()),
                     modifier = Modifier.fillMaxWidth(),
