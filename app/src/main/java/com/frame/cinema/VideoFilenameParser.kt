@@ -203,9 +203,7 @@ internal fun matchingVideoDetailSearchValues(video: VideoItem, query: String): L
         .filter { it.contains(normalized, ignoreCase = true) }
 }
 
-internal fun matchingVideoLibraryDetailSearchValues(video: VideoItem, query: String): List<String> {
-    val normalized = query.trim()
-    if (normalized.isEmpty()) return emptyList()
+internal fun videoLibraryDetailDisplayValues(video: VideoItem): List<String> {
     val details = runCatching {
         com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
     }.getOrNull() ?: return emptyList()
@@ -217,7 +215,7 @@ internal fun matchingVideoLibraryDetailSearchValues(video: VideoItem, query: Str
     (details["platform"] as? String)?.let(values::add)
 
     return values.map(String::trim)
-        .filter { it.isNotEmpty() && it.contains(normalized, ignoreCase = true) }
+        .filter { it.isNotEmpty() }
         .distinct()
 }
 
