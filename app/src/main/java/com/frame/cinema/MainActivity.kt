@@ -1579,7 +1579,7 @@ private fun FrameNativeApp(
           }
         }
 
-        if (playing == null) {
+            val bottomFadePageBg = PageBg
             Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
                 if (page == MainPage.LIBRARY && libraryMultiSelectMode && movieReviewScreen == null) {
                     CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
@@ -1609,43 +1609,8 @@ private fun FrameNativeApp(
                         )
                     }
                 }
-        }
-            }
-        }
-        }
-
-        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
-            val bottomFadePageBg = PageBg
-            Box(
-                Modifier.fillMaxSize()
-                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
-            ) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(145.dp)
-                        .drawWithCache {
-                            val verticalFade = Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.20f to Color.Transparent,
-                                0.48f to bottomFadePageBg.copy(alpha = 0.04f),
-                                0.76f to bottomFadePageBg.copy(alpha = 0.18f),
-                                1f to bottomFadePageBg.copy(alpha = 0.42f),
-                                startY = 0f,
-                                endY = size.height
-                            )
-                            onDrawWithContent {
-                                drawContent()
-                                drawRect(verticalFade)
-                            }
-                        }
-                )
-            }
-        }
-
-                if (playing == null && !(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) Column(
-                    Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp)
-                        .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress)),
+                if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) Column(
+                    Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -1691,6 +1656,38 @@ private fun FrameNativeApp(
                     }
                 }
                 }
+        }
+        }
+        }
+
+        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
+            val bottomFadePageBg = PageBg
+            Box(
+                Modifier.fillMaxSize()
+                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+            ) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(145.dp)
+                        .drawWithCache {
+                            val verticalFade = Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.20f to Color.Transparent,
+                                0.48f to bottomFadePageBg.copy(alpha = 0.04f),
+                                0.76f to bottomFadePageBg.copy(alpha = 0.18f),
+                                1f to bottomFadePageBg.copy(alpha = 0.42f),
+                                startY = 0f,
+                                endY = size.height
+                            )
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(verticalFade)
+                            }
+                        }
+                )
+            }
+        }
 
         if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
