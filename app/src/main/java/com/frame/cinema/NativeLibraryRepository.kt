@@ -67,8 +67,11 @@ class NativeLibraryRepository(context: Context) {
 
     fun addMovieReview(videoId: Long, title: String, content: String): Long? {
         val cleanContent = content.trim()
-        if (cleanContent.isEmpty() || store.allVideos().none { it.id == videoId }) return null
-        return store.addMovieReview(videoId, title.trim(), cleanContent, System.currentTimeMillis()).takeIf { it > 0L }
+        val video = store.allVideos().firstOrNull { it.id == videoId } ?: return null
+        if (cleanContent.isEmpty()) return null
+        return store.addMovieReview(
+            videoId, title.trim(), cleanContent, System.currentTimeMillis(), video.thumbPath, video.rating
+        ).takeIf { it > 0L }
     }
 
     fun addStandaloneMovieReview(standaloneReviewId: Long, content: String): Long? {
@@ -177,9 +180,11 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun updateVideoRating(id: Long, rating: Float) {
+        val normalizedRating = rating.coerceIn(0f, 5f)
         store.allVideos().firstOrNull { it.id == id }?.let { video ->
-            store.upsert(video.copy(rating = rating.coerceIn(0f, 5f)))
+            store.upsert(video.copy(rating = normalizedRating))
         }
+        store.updateMovieReviewRating(id, normalizedRating)
     }
 
     fun deleteVideoRecords(videoId: Long) {
@@ -487,7 +492,8 @@ class NativeLibraryRepository(context: Context) {
                 val retainedThumbnails = store.allVideos().mapNotNull { it.thumbPath }
                     .mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
                     .toSet()
-                val retainedReviewCovers = store.allReviews().mapNotNull { it.coverPath }
+                val retainedReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
+                    store.allMovieReviews().mapNotNull { it.coverPath })
                     .mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
                     .toSet()
                 var deletedFiles = 0
