@@ -439,9 +439,17 @@ internal fun RecordsPage(
             } else onTargetHandled()
         }
     }
-    val watchedCount = completedVideos.size
-    val totalHours = completedVideos.sumOf { it.durationMs } / 3600000
-    val reviewedCount = reviews.size
+    val recordedVideoIds = remember(videos, reviews, movieReviews) {
+        buildSet {
+            videos.filter { it.rating > 0f }.forEach { add(it.id) }
+            reviews.mapNotNullTo(this) { it.videoId }
+            movieReviews.filter { it.standaloneReviewId == null }.mapTo(this) { it.videoId }
+        }
+    }
+    val recordedWorksCount = recordedVideoIds.size +
+        reviews.count { it.videoId == null && it.standaloneGroupId == null }
+    val noteCount = reviews.size
+    val movieReviewCount = movieReviews.size
     Box(Modifier.fillMaxSize().clipToBounds()) {
         AnimatedVisibility(
             visible = showTopBar,
@@ -497,11 +505,11 @@ internal fun RecordsPage(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Stat("已看完", watchedCount.toString(), "个", Modifier.weight(1f))
+                        Stat("记录作品", recordedWorksCount.toString(), "个", Modifier.weight(1f))
                         Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
-                        Stat("累计时长", totalHours.toString(), "h", Modifier.weight(1f))
+                        Stat("随记", noteCount.toString(), "条", Modifier.weight(1f))
                         Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
-                        Stat("写下感想", reviewedCount.toString(), "篇", Modifier.weight(1f))
+                        Stat("影评", movieReviewCount.toString(), "篇", Modifier.weight(1f))
                     }
                 }
             }
@@ -1144,11 +1152,11 @@ internal fun RecordsPage(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Stat("已看完", watchedCount.toString(), "个", Modifier.weight(1f))
+                    Stat("记录作品", recordedWorksCount.toString(), "个", Modifier.weight(1f))
                     Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
-                    Stat("累计时长", totalHours.toString(), "h", Modifier.weight(1f))
+                    Stat("随记", noteCount.toString(), "条", Modifier.weight(1f))
                     Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
-                    Stat("写下感想", reviewedCount.toString(), "篇", Modifier.weight(1f))
+                    Stat("影评", movieReviewCount.toString(), "篇", Modifier.weight(1f))
                 }
             }
         }
