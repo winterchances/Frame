@@ -304,6 +304,11 @@ internal fun RecordsPage(
     val sortedReviewsByVideo = remember(reviewsByVideo) {
         reviewsByVideo.mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
     }
+    val targetReviewStandaloneGroupId = remember(reviews, targetReviewId) {
+        targetReviewId?.let { targetId ->
+            reviews.firstOrNull { it.id == targetId }?.standaloneGroupId
+        }
+    }
     val displayVideos = remember(videos, hiddenVideoIds, reviewsByVideo, movieReviewsByVideo, sortMode, sortDirection) {
         videos.filter { video ->
             if (video.id in hiddenVideoIds) return@filter false
@@ -731,7 +736,7 @@ internal fun RecordsPage(
                             Column(Modifier.fillMaxWidth()) {
                                 entries.forEachIndexed { index, entry ->
                                     val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
-                                    val entryHighlight = entry.id == targetReviewId || reviews.any { it.id == targetReviewId && it.standaloneGroupId == entry.id }
+                                    val entryHighlight = entry.id == targetReviewId || targetReviewStandaloneGroupId == entry.id
                                     LaunchedEffect(targetReviewId, expanded) {
                                         if (entryHighlight && expanded) {
                                             delay(360)
