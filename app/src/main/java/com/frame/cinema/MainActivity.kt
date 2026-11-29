@@ -532,6 +532,7 @@ private fun FrameNativeApp(
     }
     var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRecordId by remember { mutableStateOf<Long?>(null) }
+    var pendingStandaloneRenameId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneCoverId by remember { mutableStateOf<Long?>(null) }
     var contextMenuStandaloneEntry by remember { mutableStateOf<ReviewEntry?>(null) }
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
@@ -2241,8 +2242,14 @@ private fun FrameNativeApp(
                                 .background(MaterialTheme.colorScheme.surface)
                                 .noRippleClickable {
                                     val newName = editName.trim()
-                                    if (newName.isEmpty()) notify("视频名称不能为空")
-                                    else { selected?.let { repository.rename(it.id, newName) }; refresh(); sheet = SheetType.NONE }
+                                    if (newName.isEmpty()) notify("名称不能为空")
+                                    else {
+                                        pendingStandaloneRenameId?.let(repository::renameStandaloneReview)
+                                            ?: selected?.let { repository.rename(it.id, newName) }
+                                        pendingStandaloneRenameId = null
+                                        refresh()
+                                        sheet = SheetType.NONE
+                                    }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
@@ -3219,8 +3226,11 @@ private fun FrameNativeApp(
                             coverPicker.launch("image/*")
                         }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题") {
+                            pendingStandaloneRenameId = entry.id
+                            editName = entry.title
+                            parentSheet = SheetType.NONE
                             contextMenuOpen = false
-                            openReviewEditor(entry)
+                            sheet = SheetType.RENAME
                         }
                         ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
                             pendingStandaloneRecordId = entry.id
@@ -3235,7 +3245,7 @@ private fun FrameNativeApp(
                         }
                     } else if (contextMenuFromRecords) {
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题") { selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题") { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
                         ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
                             pendingRecordCardHideId = video.id
@@ -3252,7 +3262,7 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.RateReview, "记录感想") { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏") { repository.favorite(video.id); refresh(); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类") { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
-                        ContextMenuAction(Icons.Outlined.Edit, "重命名") { selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Edit, "重命名") { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", danger = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
