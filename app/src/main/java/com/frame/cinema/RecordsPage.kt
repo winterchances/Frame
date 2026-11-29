@@ -848,19 +848,21 @@ internal fun RecordsPage(
                     Column(
                         Modifier.fillMaxWidth()
                             .onGloballyPositioned { standaloneCardBounds = it.boundsInRoot() }
-                            .pointerInput(entry.id) {
-                                detectTapGestures(onLongPress = {
-                                    if (standaloneCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                                        onLongStandaloneRecordCard(entry, standaloneCardBounds)
-                                    }
-                                })
-                            }
                             .padding(horizontal = 20.dp)
                             .padding(bottom = 16.dp)
                             .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                             .clip(RoundedCornerShape(16.dp))
                             .background(MaterialTheme.colorScheme.surface)
-                            .noRippleClickable { onEdit(entry) }
+                            .combinedClickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { onEdit(entry) },
+                                onLongClick = {
+                                    if (standaloneCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
+                                        onLongStandaloneRecordCard(entry, standaloneCardBounds)
+                                    }
+                                }
+                            )
                             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
                     ) {
                         Row(
