@@ -1881,7 +1881,7 @@ private fun FrameNativeApp(
                                                         color = MutedText,
                                                         fontSize = 13.sp,
                                                         lineHeight = 19.sp,
-                                                        maxLines = 2,
+                                                        maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.padding(top = 3.dp)
                                                     )
@@ -2645,7 +2645,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScrollState).imePadding().padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
@@ -2690,8 +2690,8 @@ private fun FrameNativeApp(
 
                                         if (showTags) {
                                             Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("标签", Modifier.width(58.dp), style = detailLabelStyle)
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                                                Text("标签", Modifier.width(58.dp).padding(top = 6.dp), style = detailLabelStyle)
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
