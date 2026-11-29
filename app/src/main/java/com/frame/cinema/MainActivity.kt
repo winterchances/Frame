@@ -1607,7 +1607,7 @@ private fun FrameNativeApp(
             ) {
                 Box(
                     Modifier.fillMaxSize().blur(5.dp * maxOf(clearDialogProgress, clearCacheDialogProgress, importDialogProgress))
-                        .background(Color.Black.copy(alpha = .28f * (1f - maxOf(clearDialogProgress, importDialogProgress))))
+                        .background(Color.Black.copy(alpha = .28f * (1f - maxOf(clearDialogProgress, clearCacheDialogProgress, importDialogProgress))))
                         .clickable(
                             indication = null,
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
@@ -2944,10 +2944,11 @@ private fun FrameNativeApp(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showClearCacheDialog = false }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
                             Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(ActiveAccent).noRippleClickable {
-                                val result = repository.clearUnusedCache()
                                 showClearCacheDialog = false
-                                val size = android.text.format.Formatter.formatShortFileSize(context, result.freedBytes)
-                                notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
+                                repository.clearUnusedCache { result ->
+                                    val size = android.text.format.Formatter.formatShortFileSize(context, result.freedBytes)
+                                    notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
+                                }
                             }, contentAlignment = Alignment.Center) { Text("确认清理", color = Color.White, fontWeight = FontWeight.SemiBold) }
                         }
                     }
