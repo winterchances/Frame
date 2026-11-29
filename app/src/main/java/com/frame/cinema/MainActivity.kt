@@ -627,7 +627,7 @@ private fun FrameNativeApp(
         onSystemBarsVisible(playing == null || (controlsVisible && !locked))
     }
     var showClearDataDialog by remember { mutableStateOf(false) }
-    var showClearCacheDialog by remember { mutableStateOf(false) }
+    var clearCacheConfirmation by remember { mutableStateOf(false) }
     var showImportDataDialog by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     val sheetProgress by animateFloatAsState(
@@ -639,11 +639,6 @@ private fun FrameNativeApp(
         targetValue = if (showClearDataDialog) 1f else 0f,
         animationSpec = tween(if (showClearDataDialog) 300 else 240, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f)),
         label = "clear-data-backdrop-progress"
-    )
-    val clearCacheDialogProgress by animateFloatAsState(
-        targetValue = if (showClearCacheDialog) 1f else 0f,
-        animationSpec = tween(if (showClearCacheDialog) 300 else 240, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f)),
-        label = "clear-cache-backdrop-progress"
     )
     val importDialogProgress by animateFloatAsState(
         targetValue = if (showImportDataDialog) 1f else 0f,
@@ -702,7 +697,7 @@ private fun FrameNativeApp(
             contextMenuFabBounds = null
         }
     }
-    val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, clearCacheDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuBackdropProgress)
+    val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
 
     fun refresh() {
@@ -1091,13 +1086,12 @@ private fun FrameNativeApp(
         sheetVisibility.targetState = sheet != SheetType.NONE && !showNestedCategorySheet
         if (sheet == SheetType.NONE) { sheetKeyboardUp = false; parentSheet = SheetType.NONE } else displayedSheet = sheet
     }
-    BackHandler(enabled = movieReviewScreen != null || showCategoryDrawer || contextMenuOpen || showClearDataDialog || showClearCacheDialog || showImportDataDialog || clearDialogProgress > 0f || clearCacheDialogProgress > 0f || sheet != SheetType.NONE || sheetVisibility.currentState || sheetVisibility.targetState || playing != null || showFab) {
+    BackHandler(enabled = movieReviewScreen != null || showCategoryDrawer || contextMenuOpen || showClearDataDialog || showImportDataDialog || clearDialogProgress > 0f || sheet != SheetType.NONE || sheetVisibility.currentState || sheetVisibility.targetState || playing != null || showFab) {
         when {
             playing != null -> closePlayer()
             showNestedCategorySheet -> sheet = SheetType.NONE
             showCategoryDrawer -> { showCategoryDrawer = false; categoryEditMode = false }
             contextMenuOpen -> { contextMenuOpen = false }
-            showClearCacheDialog || clearCacheDialogProgress > 0f -> showClearCacheDialog = false
             showClearDataDialog || clearDialogProgress > 0f -> showClearDataDialog = false
             showImportDataDialog -> { showImportDataDialog = false; pendingImportUri = null }
             sheet != SheetType.NONE && parentSheet != SheetType.NONE -> { sheet = parentSheet; parentSheet = SheetType.NONE }
@@ -1449,7 +1443,7 @@ private fun FrameNativeApp(
 
         if (playing == null) {
             val bottomFadePageBg = PageBg
-            Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, clearCacheDialogProgress, importDialogProgress, categoryDrawerProgress))) {
+            Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
                 if (page == MainPage.LIBRARY && libraryMultiSelectMode && movieReviewScreen == null) {
                     CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
                         LibraryBatchActionBar(
@@ -1606,7 +1600,7 @@ private fun FrameNativeApp(
                 modifier = Modifier.zIndex(2f)
             ) {
                 Box(
-                    Modifier.fillMaxSize().blur(5.dp * maxOf(clearDialogProgress, clearCacheDialogProgress, importDialogProgress))
+                    Modifier.fillMaxSize().blur(5.dp * maxOf(clearDialogProgress, importDialogProgress))
                         .background(Color.Black.copy(alpha = .28f * (1f - maxOf(clearDialogProgress, clearCacheDialogProgress, importDialogProgress))))
                         .clickable(
                             indication = null,
@@ -1728,7 +1722,7 @@ private fun FrameNativeApp(
                         }
                         Text("数据与隐私", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, top = 20.dp, bottom = 8.dp))
                         Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
-                            Row(Modifier.fillMaxWidth().height(52.dp).noRippleClickable { showClearCacheDialog = true; sheet = SheetType.NONE }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().height(52.dp).noRippleClickable { clearCacheConfirmation = true; showClearDataDialog = true; sheet = SheetType.NONE }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("清理缓存", Modifier.weight(1f), color = MainText, fontSize = 16.sp)
                             }
                             Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
@@ -1749,7 +1743,7 @@ private fun FrameNativeApp(
                                 Text("导入数据", Modifier.weight(1f), color = MainText, fontSize = 16.sp)
                             }
                             Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
-                            Row(Modifier.fillMaxWidth().height(52.dp).noRippleClickable { showClearDataDialog = true; sheet = SheetType.NONE }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().height(52.dp).noRippleClickable { clearCacheConfirmation = false; showClearDataDialog = true; sheet = SheetType.NONE }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text("清空所有数据", color = LocalFramePalette.current.danger, fontSize = 16.sp)
                             }
                         }
@@ -2933,39 +2927,28 @@ private fun FrameNativeApp(
                 }
             }
         }
-        if (playing == null && (showClearCacheDialog || clearCacheDialogProgress > 0f)) {
-            Box(Modifier.fillMaxSize().zIndex(6f).background(Color.Black.copy(alpha = .28f * clearCacheDialogProgress)).noRippleClickable { showClearCacheDialog = false }, contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedVisibility(visible = showClearCacheDialog,
-                    enter = androidx.compose.animation.scaleIn(initialScale = .8f, animationSpec = tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) + fadeIn(tween(340)),
-                    exit = androidx.compose.animation.scaleOut(targetScale = .9f, animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(240))) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable { }.padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("清理缓存？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
-                        Text("只会删除未被引用的封面文件和应用临时缓存，不会删除正在使用的封面、随记、影评、播放进度或影片详情。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showClearCacheDialog = false }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(ActiveAccent).noRippleClickable {
-                                showClearCacheDialog = false
-                                repository.clearUnusedCache { result ->
-                                    val size = android.text.format.Formatter.formatShortFileSize(context, result.freedBytes)
-                                    notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
-                                }
-                            }, contentAlignment = Alignment.Center) { Text("确认清理", color = Color.White, fontWeight = FontWeight.SemiBold) }
-                        }
-                    }
-                }
-            }
-        }
         if (playing == null && (showClearDataDialog || clearDialogProgress > 0f)) {
             Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black.copy(alpha = .28f * clearDialogProgress)).noRippleClickable { showClearDataDialog = false }, contentAlignment = Alignment.Center) {
                 androidx.compose.animation.AnimatedVisibility(visible = showClearDataDialog,
                     enter = androidx.compose.animation.scaleIn(initialScale = .8f, animationSpec = tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) + fadeIn(tween(340)),
                     exit = androidx.compose.animation.scaleOut(targetScale = .9f, animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(240))) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable { }.padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("清空全部数据？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
-                        Text("此操作会删除片库条目、分类、封面和本地记录，且无法撤销。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
+                        Text(if (clearCacheConfirmation) "清理缓存？" else "清空全部数据？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
+                        Text(if (clearCacheConfirmation) "只会删除未被引用的封面文件和应用临时缓存，不会删除正在使用的封面、随记、影评、播放进度或影片详情。" else "此操作会删除片库条目、分类、封面和本地记录，且无法撤销。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showClearDataDialog = false }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.danger).noRippleClickable { repository.clearAll(); refresh(); showClearDataDialog = false }, contentAlignment = Alignment.Center) { Text("确认清空", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(if (clearCacheConfirmation) ActiveAccent else LocalFramePalette.current.danger).noRippleClickable {
+                                showClearDataDialog = false
+                                if (clearCacheConfirmation) {
+                                    repository.clearUnusedCache { result ->
+                                        val size = android.text.format.Formatter.formatShortFileSize(context, result.freedBytes)
+                                        notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
+                                    }
+                                } else {
+                                    repository.clearAll()
+                                    refresh()
+                                }
+                            }, contentAlignment = Alignment.Center) { Text(if (clearCacheConfirmation) "确认清理" else "确认清空", color = Color.White, fontWeight = FontWeight.SemiBold) }
                         }
                     }
                 }
