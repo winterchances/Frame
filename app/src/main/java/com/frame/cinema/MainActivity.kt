@@ -1977,7 +1977,7 @@ private fun FrameNativeApp(
                             val query = search.trim()
                             if (query.isBlank()) emptyList()
                             else videos.asSequence()
-                                .filter { matchesVideoFilenameSearch(it, query) }
+                                .filter { matchesVideoLibrarySearch(it, query) }
                                 .distinctBy { it.id }
                                 .take(30)
                                 .toList()
