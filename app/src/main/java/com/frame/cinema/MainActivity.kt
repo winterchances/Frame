@@ -510,6 +510,7 @@ private fun FrameNativeApp(
     var videoDetailsGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     val videoDetailsSwipeOffset = remember { Animatable(0f) }
     var videoDetailsSwipeWidthPx by remember { mutableFloatStateOf(0f) }
+    var videoDetailsCardBottomPx by remember { mutableFloatStateOf(0f) }
     var videoDetailsSwipeSettling by remember { mutableStateOf(false) }
     var videoDetailsEditing by remember { mutableStateOf(false) }
     var videoDetailsDraft by remember { mutableStateOf(VideoDetailsDraft()) }
@@ -2066,18 +2067,32 @@ private fun FrameNativeApp(
                                             ) {
                                                 Thumbnail(video, Modifier.fillMaxSize())
                                             }
-                                            VideoCardTitle(
-                                                video.name,
-                                                color = MainText,
-                                                fontSize = 16.sp,
-                                                englishFontSize = 14.sp,
-                                                englishColor = MutedText,
-                                                fontWeight = FontWeight.Medium,
-                                                lineHeight = 21.sp,
-                                                maxLines = 1,
-                                                showEnglish = true,
-                                                modifier = Modifier.weight(1f)
-                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                VideoCardTitle(
+                                                    video.name,
+                                                    color = MainText,
+                                                    fontSize = 16.sp,
+                                                    englishFontSize = 14.sp,
+                                                    englishColor = MutedText,
+                                                    fontWeight = FontWeight.Medium,
+                                                    lineHeight = 21.sp,
+                                                    maxLines = 1,
+                                                    showEnglish = true,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                val matchingDetailValues = matchingVideoDetailSearchValues(video, search)
+                                                if (matchingDetailValues.isNotEmpty()) {
+                                                    Text(
+                                                        matchingDetailValues.joinToString(" · "),
+                                                        color = MutedText,
+                                                        fontSize = 13.sp,
+                                                        lineHeight = 19.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(top = 3.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -2613,7 +2628,16 @@ private fun FrameNativeApp(
                             val tagInputBringIntoViewRequester = remember { BringIntoViewRequester() }
                             val tipsBringIntoViewRequester = remember { BringIntoViewRequester() }
                             var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
-                            val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                            val detailDensity = LocalDensity.current
+                            val imeBottomPx = WindowInsets.ime.getBottom(detailDensity).toFloat()
+                            val detailWindowHeightPx = (context as? Activity)?.window?.decorView?.height?.toFloat() ?: 0f
+                            val detailImeOverlapPx = if (detailWindowHeightPx > 0f && videoDetailsCardBottomPx > 0f) {
+                                (imeBottomPx - (detailWindowHeightPx - videoDetailsCardBottomPx).coerceAtLeast(0f)).coerceAtLeast(0f)
+                            } else 0f
+                            val detailImeBottomPadding = if (imeBottomPx > 0f && detailImeOverlapPx > 0f) {
+                                with(detailDensity) { detailImeOverlapPx.toDp() } + 20.dp
+                            } else 0.dp
+                            val imeVisible = imeBottomPx > 0f
                             LaunchedEffect(imeVisible, focusedDetailBringIntoViewRequester) {
                                 val focusedRequester = focusedDetailBringIntoViewRequester
                                 if (imeVisible && focusedRequester != null) {
@@ -2624,6 +2648,7 @@ private fun FrameNativeApp(
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Box(
                                 Modifier.fillMaxSize().clipToBounds()
+                                    .onGloballyPositioned { videoDetailsCardBottomPx = it.positionInWindow().y + it.size.height }
                                     .onSizeChanged { videoDetailsSwipeWidthPx = it.width.toFloat() }
                                     .pointerInput(detailVideo.id, videoDetailsEditing, videoDetailsSwipeSettling, detailGroup, videoDetailsSwipeWidthPx) {
                                         if (!videoDetailsEditing && !videoDetailsSwipeSettling && detailGroup.size > 1 && videoDetailsSwipeWidthPx > 0f) {
@@ -2745,7 +2770,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = detailImeBottomPadding).verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
@@ -2831,7 +2856,7 @@ private fun FrameNativeApp(
                                                                 singleLine = true,
                                                                 decorationBox = { inner ->
                                                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
+                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", modifier = Modifier.offset(y = (-4).dp), style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
                                                                         inner()
                                                                     }
                                                                 },
