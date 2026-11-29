@@ -2053,6 +2053,7 @@ private fun FrameNativeApp(
                                             .noRippleClickable {
                                                 selected = video
                                                 sheet = SheetType.NONE
+                                                sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
                                                 playVideo(video)
                                             },
                                         shape = RoundedCornerShape(16.dp),
