@@ -1039,46 +1039,66 @@ internal fun RecordsPage(
                                 ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                (listOf(entry) + reviews.filter { it.standaloneGroupId == entry.id }.sortedByDescending { it.createdAt })
-                                    .forEach { timelineEntry ->
-                                        val timelineAccent = ActiveAccent
-                                        Row(
-                                            Modifier.fillMaxWidth()
-                                                .drawBehind {
-                                                    val axisX = 7.dp.toPx()
-                                                    val dotCenterY = 8.dp.toPx()
-                                                    drawCircle(
-                                                        color = timelineAccent.copy(alpha = 0.48f),
-                                                        radius = 3.dp.toPx(),
-                                                        center = Offset(axisX, dotCenterY)
-                                                    )
-                                                }
-                                        ) {
-                                            Spacer(Modifier.width(14.dp))
-                                            Column(
-                                                Modifier.weight(1f)
-                                                    .padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                                                    .then(if (timelineEntry.id == entry.id) Modifier.bringIntoViewRequester(entryBringIntoView) else Modifier)
-                                                    .noRippleClickable { onEdit(timelineEntry) }
-                                            ) {
-                                                Text(
-                                                    SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(timelineEntry.createdAt)),
-                                                    color = MutedText.copy(alpha = 0.8f),
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 14.sp,
-                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            val timelineEntries = listOf(entry) +
+                                reviews.filter { it.standaloneGroupId == entry.id }.sortedByDescending { it.createdAt }
+                            timelineEntries.forEachIndexed { index, timelineEntry ->
+                                val timelineAccent = ActiveAccent
+                                Row(
+                                    Modifier.fillMaxWidth().drawBehind {
+                                        val axisX = 7.dp.toPx()
+                                        val dotCenterY = 8.dp.toPx()
+                                        val lineWidth = 0.8.dp.toPx()
+                                        val lineColor = timelineAccent.copy(alpha = 0.32f)
+                                        val dotColor = timelineAccent.copy(alpha = 0.48f)
+                                        if (timelineEntries.size > 1) {
+                                            val dotRadius = 3.dp.toPx()
+                                            if (index > 0) {
+                                                drawLine(
+                                                    lineColor,
+                                                    Offset(axisX, 0f),
+                                                    Offset(axisX, dotCenterY - dotRadius),
+                                                    strokeWidth = lineWidth
                                                 )
-                                                Text(
-                                                    timelineEntry.content,
-                                                    color = entryTextColor,
-                                                    fontSize = 14.sp,
-                                                    lineHeight = 21.sp,
-                                                    modifier = Modifier.padding(top = 7.dp)
+                                            }
+                                            if (index < timelineEntries.lastIndex) {
+                                                drawLine(
+                                                    lineColor,
+                                                    Offset(axisX, dotCenterY + dotRadius),
+                                                    Offset(axisX, size.height),
+                                                    strokeWidth = lineWidth
                                                 )
                                             }
                                         }
+                                        drawCircle(
+                                            color = dotColor,
+                                            radius = 3.dp.toPx(),
+                                            center = Offset(axisX, dotCenterY)
+                                        )
                                     }
+                                ) {
+                                    Spacer(Modifier.width(14.dp))
+                                    Column(
+                                        Modifier.weight(1f)
+                                            .padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
+                                            .then(if (timelineEntry.id == entry.id) Modifier.bringIntoViewRequester(entryBringIntoView) else Modifier)
+                                            .noRippleClickable { onEdit(timelineEntry) }
+                                    ) {
+                                        Text(
+                                            SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(timelineEntry.createdAt)),
+                                            color = MutedText.copy(alpha = 0.8f),
+                                            fontSize = 10.sp,
+                                            lineHeight = 14.sp,
+                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                        )
+                                        Text(
+                                            timelineEntry.content,
+                                            color = entryTextColor,
+                                            fontSize = 14.sp,
+                                            lineHeight = 21.sp,
+                                            modifier = Modifier.padding(top = 7.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
