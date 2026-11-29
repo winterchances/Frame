@@ -507,6 +507,7 @@ private fun FrameNativeApp(
     var sheetKeyboardUp by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<VideoItem?>(null) }
     var videoDetailsTarget by remember { mutableStateOf<VideoItem?>(null) }
+    var videoDetailsStandaloneReviewId by remember { mutableStateOf<Long?>(null) }
     var videoDetailsGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     val videoDetailsSwipeOffset = remember { Animatable(0f) }
     var videoDetailsSwipeWidthPx by remember { mutableFloatStateOf(0f) }
@@ -873,6 +874,7 @@ private fun FrameNativeApp(
         sheet = SheetType.NOTE
     }
     fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
+        videoDetailsStandaloneReviewId = null
         videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
         videoDetailsTarget = video
         videoDetailsSwipeSettling = false
@@ -894,6 +896,42 @@ private fun FrameNativeApp(
         contextMenuFabBounds = null
         sheet = SheetType.VIDEO_DETAILS
     }
+    fun openStandaloneRecordDetails(entry: ReviewEntry) {
+        val detailVideo = VideoItem(
+            id = entry.id,
+            uri = "",
+            name = entry.title.ifBlank { "未命名" },
+            size = "",
+            date = "",
+            addedAt = entry.createdAt,
+            rating = entry.rating,
+            thumbPath = entry.coverPath,
+            detailsJson = entry.detailsJson
+        )
+        videoDetailsStandaloneReviewId = entry.id
+        videoDetailsGroupVideos = listOf(detailVideo)
+        videoDetailsTarget = detailVideo
+        videoDetailsSwipeSettling = false
+        scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
+        videoDetailsDraft = runCatching {
+            entry.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) }
+        }.getOrNull() ?: VideoDetailsDraft()
+        videoDetailsTagInput = ""
+        videoDetailsEditing = false
+        selected = detailVideo
+        contextMenuOpen = false
+        contextMenuVideo = null
+        contextMenuStandaloneEntry = null
+        contextMenuFromRecords = false
+        contextMenuBounds = null
+        contextMenuStartBounds = null
+        contextMenuViewportBounds = null
+        contextMenuStickyHeaderBounds = null
+        contextMenuNavigationBounds = null
+        contextMenuFabBounds = null
+        sheet = SheetType.VIDEO_DETAILS
+    }
+
     fun notify(message: String) {
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
@@ -2793,7 +2831,8 @@ private fun FrameNativeApp(
                         )
                     }
                     SheetType.VIDEO_DETAILS -> {
-                        val detailVideo = videos.firstOrNull { it.id == videoDetailsTarget?.id } ?: videoDetailsTarget
+                        val detailVideo = if (videoDetailsStandaloneReviewId != null) videoDetailsTarget
+                            else videos.firstOrNull { it.id == videoDetailsTarget?.id } ?: videoDetailsTarget
                         if (detailVideo != null) {
                             val detailGroup = remember(videoDetailsGroupVideos, videos) { videoDetailsGroupVideos.map { item -> videos.firstOrNull { it.id == item.id } ?: item } }
                             val detailIndex = detailGroup.indexOfFirst { it.id == detailVideo.id }
@@ -2912,7 +2951,12 @@ private fun FrameNativeApp(
                                             }.padding(horizontal = 8.dp, vertical = 6.dp))
                                             Text("保存", color = ActiveAccent, fontSize = 12.sp, fontWeight = FontWeight.Normal, modifier = Modifier.noRippleClickable {
                                                 val json = if (videoDetailsDraft.isEmpty()) null else com.google.gson.Gson().toJson(videoDetailsDraft)
-                                                repository.update(detailVideo.copy(detailsJson = json))
+                                                val standaloneId = videoDetailsStandaloneReviewId
+                                                if (standaloneId != null) {
+                                                    repository.updateStandaloneReviewDetails(standaloneId, json)
+                                                } else {
+                                                    repository.update(detailVideo.copy(detailsJson = json))
+                                                }
                                                 videoDetailsTarget = detailVideo.copy(detailsJson = json)
                                                 refresh()
                                                 videoDetailsTagInput = ""
@@ -3121,7 +3165,7 @@ private fun FrameNativeApp(
                 val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
                 val menuWidth = minOf(196.dp, maxWidth - 32.dp)
                 val menuHeight = when {
-                    contextMenuStandaloneEntry != null -> 42.dp * 4 + 12.dp
+                    contextMenuStandaloneEntry != null -> 42.dp * 5 + 12.dp
                     contextMenuFromRecords -> 42.dp * 4 + 12.dp
                     else -> 42.dp * 7 + 8.dp
                 }
@@ -3237,6 +3281,9 @@ private fun FrameNativeApp(
                             parentSheet = SheetType.NONE
                             contextMenuOpen = false
                             sheet = SheetType.RENAME
+                        }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情") {
+                            openStandaloneRecordDetails(entry)
                         }
                         ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
                             pendingStandaloneRecordId = entry.id
