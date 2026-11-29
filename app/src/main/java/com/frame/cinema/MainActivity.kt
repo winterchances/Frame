@@ -1856,6 +1856,9 @@ private fun FrameNativeApp(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
+                                            val standaloneCoverBitmap = remember(entry.coverPath, video?.id) {
+                                                if (video == null) entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } else null
+                                            }
                                             Box(
                                                 Modifier.size(width = 84.dp, height = 58.dp)
                                                     .clip(RoundedCornerShape(10.dp))
@@ -1863,6 +1866,7 @@ private fun FrameNativeApp(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (video != null) Thumbnail(video, Modifier.fillMaxSize())
+                                                else if (standaloneCoverBitmap != null) Image(standaloneCoverBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                                 else Text("感想", color = ActiveAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                             }
                                             Column(Modifier.weight(1f)) {
@@ -1881,15 +1885,31 @@ private fun FrameNativeApp(
                                                         textAlign = TextAlign.Start
                                                     )
                                                 } else {
-                                                    Text(
-                                                        video?.let { displayVideoName(it.name) } ?: "独立感想",
-                                                        color = MainText,
-                                                        fontSize = if (video == null) 12.sp else 16.sp,
-                                                        fontWeight = if (video == null) FontWeight.Normal else FontWeight.Medium,
-                                                        lineHeight = if (video == null) 17.sp else 21.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
+                                                    if (video == null) {
+                                                        VideoCardTitle(
+                                                            name = entry.title.ifBlank { "未命名" },
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            fontWeight = FontWeight.Medium,
+                                                            fontSize = 16.sp,
+                                                            color = if (entry.title.isBlank()) MutedText else MainText,
+                                                            englishFontSize = 14.sp,
+                                                            englishColor = MutedText,
+                                                            lineHeight = 21.sp,
+                                                            maxLines = 1,
+                                                            showEnglish = true,
+                                                            textAlign = TextAlign.Start
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            displayVideoName(video.name),
+                                                            color = MainText,
+                                                            fontSize = 16.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            lineHeight = 21.sp,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                    }
                                                     Text(
                                                         SimpleDateFormat("M/d HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
                                                         color = MutedText,
