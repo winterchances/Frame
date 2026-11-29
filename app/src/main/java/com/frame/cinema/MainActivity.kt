@@ -2844,7 +2844,7 @@ private fun FrameNativeApp(
                             val nextDetailVideo = detailGroup.getOrNull(detailIndex + 1)
                             val swipeOffset = videoDetailsSwipeOffset.value
                             val swipeNeighbor = if (swipeOffset < 0f) nextDetailVideo else previousDetailVideo
-                            val videoDetailsSwipeGapPx = with(LocalDensity.current) { 12.dp.toPx() }
+                            val videoDetailsSwipeGapPx = with(LocalDensity.current) { (LocalConfiguration.current.screenWidthDp.dp * 0.06f).toPx() }
                             val swipeNeighborBaseOffset = if (swipeOffset < 0f) videoDetailsSwipeWidthPx + videoDetailsSwipeGapPx else -videoDetailsSwipeWidthPx - videoDetailsSwipeGapPx
                             val swipeVelocityThreshold = with(LocalDensity.current) { 900.dp.toPx() }
                             val details = videoDetailsDraft
