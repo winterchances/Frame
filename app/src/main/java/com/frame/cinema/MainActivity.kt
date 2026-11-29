@@ -3410,6 +3410,7 @@ private fun FrameNativeApp(
 
 
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modifier) {
     val details = remember(video.id, video.detailsJson) {
@@ -3429,8 +3430,8 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("影片详情", Modifier.weight(1f), color = MutedText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                val featherColor = ActiveAccent
                 Canvas(Modifier.size(20.dp)) {
-                    val featherColor = ActiveAccent
                     val scale = size.width / 24f
                     val outline = androidx.compose.ui.graphics.Path().apply {
                         moveTo(4.2f, 20.1f); cubicTo(3.8f, 15.4f, 7.2f, 7.0f, 17.8f, 3.0f)
