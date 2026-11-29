@@ -3301,7 +3301,8 @@ private fun FrameNativeApp(
                                 entry = standaloneEntry,
                                 childEntries = reviewEntries.filter { it.standaloneGroupId == standaloneEntry.id }.sortedByDescending { it.createdAt },
                                 hasMovieReview = movieReviewEntries.any { it.standaloneReviewId == standaloneEntry.id },
-                                expanded = contextMenuRecordExpanded
+                                expanded = contextMenuRecordExpanded,
+                                targetReviewId = targetReviewId
                             )
                         } else {
                             RecordCardContextPreview(
