@@ -650,8 +650,8 @@ private fun FrameNativeApp(
         label = "library-context-backdrop"
     )
     val contextMenuBackdropProgress by animateFloatAsState(
-        if (contextMenuOpen || contextMenuVideo != null) 1f else 0f,
-        tween(if (contextMenuOpen || contextMenuVideo != null) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        if (contextMenuOpen || (contextMenuVideo != null && contextMenuReturnProgress < 1f)) 1f else 0f,
+        tween(if (contextMenuOpen || (contextMenuVideo != null && contextMenuReturnProgress < 1f)) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "library-context-backdrop-blur"
     )
     val categoryDrawerProgress by animateFloatAsState(
@@ -2761,7 +2761,7 @@ private fun FrameNativeApp(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
                             .graphicsLayer {
-                                alpha = contextMenuProgress
+                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
                             .drawWithContent {
@@ -2818,7 +2818,7 @@ private fun FrameNativeApp(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
                             .graphicsLayer {
-                                alpha = contextMenuProgress
+                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
                             .zIndex(1f)
