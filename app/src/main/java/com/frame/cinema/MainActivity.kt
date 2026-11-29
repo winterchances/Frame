@@ -2629,15 +2629,16 @@ private fun FrameNativeApp(
                                         if (!videoDetailsEditing && !videoDetailsSwipeSettling && detailGroup.size > 1 && videoDetailsSwipeWidthPx > 0f) {
                                             var lastX = 0f
                                             var lastTime = 0L
+                                            var rawDragOffset = 0f
                                             var velocity = 0f
                                             detectHorizontalDragGestures(
-                                                onDragStart = { start -> lastX = start.x; lastTime = 0L; velocity = 0f },
+                                                onDragStart = { start -> lastX = start.x; lastTime = 0L; rawDragOffset = 0f; velocity = 0f },
                                                 onHorizontalDrag = { change, dragAmount ->
                                                     change.consume()
-                                                    val proposed = videoDetailsSwipeOffset.value + dragAmount
-                                                    val hasNeighbor = if (proposed < 0f) nextDetailVideo != null else previousDetailVideo != null
-                                                    val adjusted = if (hasNeighbor) proposed.coerceIn(-videoDetailsSwipeWidthPx, videoDetailsSwipeWidthPx)
-                                                        else proposed.coerceIn(-videoDetailsSwipeWidthPx * .18f, videoDetailsSwipeWidthPx * .18f) * .22f
+                                                    rawDragOffset += dragAmount
+                                                    val hasNeighbor = if (rawDragOffset < 0f) nextDetailVideo != null else previousDetailVideo != null
+                                                    val adjusted = if (hasNeighbor) rawDragOffset.coerceIn(-videoDetailsSwipeWidthPx, videoDetailsSwipeWidthPx)
+                                                        else rawDragOffset.coerceIn(-videoDetailsSwipeWidthPx * .2f, videoDetailsSwipeWidthPx * .2f) * .3f
                                                     scope.launch { videoDetailsSwipeOffset.snapTo(adjusted) }
                                                     val now = change.uptimeMillis
                                                     if (lastTime > 0L && now > lastTime) velocity = (change.position.x - lastX) * 1000f / (now - lastTime)
