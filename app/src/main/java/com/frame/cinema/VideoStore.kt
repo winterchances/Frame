@@ -242,9 +242,6 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 WHERE standalone_review_id IS NULL
             """.trimIndent())
         }
-        if (oldVersion < 18) {
-            db.execSQL("ALTER TABLE reviews ADD COLUMN details_json TEXT")
-        }
         if (oldVersion < 5) {
             db.execSQL("""
                 UPDATE videos
@@ -260,6 +257,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 WHERE rating = 0
             """.trimIndent())
             db.execSQL("UPDATE reviews SET rating = 0 WHERE rating <> 0")
+        }
+        if (oldVersion < 18) {
+            db.execSQL("ALTER TABLE reviews ADD COLUMN details_json TEXT")
         }
     }
 
