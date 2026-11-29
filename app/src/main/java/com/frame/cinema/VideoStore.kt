@@ -735,16 +735,13 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
     }
 
     @Synchronized fun delete(id: Long) {
-        writableDatabase.beginTransaction()
-        try {
-            writableDatabase.delete("reviews", "video_id=?", arrayOf(id.toString()))
-            writableDatabase.delete("movie_reviews", "video_id=?", arrayOf(id.toString()))
-            writableDatabase.delete("videos", "id=?", arrayOf(id.toString()))
-            writableDatabase.delete("video_folder_sources", "video_id=?", arrayOf(id.toString()))
-            writableDatabase.delete("subtitle_preferences", "video_id=?", arrayOf(id.toString()))
-            writableDatabase.delete("subtitle_tracks", "video_id=?", arrayOf(id.toString()))
-            writableDatabase.setTransactionSuccessful()
-        } finally { writableDatabase.endTransaction() }
+        // Keep the video row and all record data so non-record actions cannot hide its record card.
+        writableDatabase.update(
+            "videos",
+            ContentValues().apply { put("is_in_library", 0) },
+            "id=?",
+            arrayOf(id.toString())
+        )
     }
     @Synchronized fun clear() {
         writableDatabase.beginTransaction()
