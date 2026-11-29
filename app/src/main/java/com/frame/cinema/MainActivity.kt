@@ -2244,8 +2244,12 @@ private fun FrameNativeApp(
                                     val newName = editName.trim()
                                     if (newName.isEmpty()) notify("名称不能为空")
                                     else {
-                                        pendingStandaloneRenameId?.let(repository::renameStandaloneReview)
-                                            ?: selected?.let { repository.rename(it.id, newName) }
+                                        val standaloneId = pendingStandaloneRenameId
+                                        if (standaloneId != null) {
+                                            repository.renameStandaloneReview(standaloneId, newName)
+                                        } else {
+                                            selected?.let { repository.rename(it.id, newName) }
+                                        }
                                         pendingStandaloneRenameId = null
                                         refresh()
                                         sheet = SheetType.NONE
