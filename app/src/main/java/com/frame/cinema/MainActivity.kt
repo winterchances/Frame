@@ -2080,7 +2080,7 @@ private fun FrameNativeApp(
                                                     showEnglish = true,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
-                                                val matchingDetailValues = matchingVideoDetailSearchValues(video, search)
+                                                val matchingDetailValues = matchingVideoLibraryDetailSearchValues(video, search)
                                                 if (matchingDetailValues.isNotEmpty()) {
                                                     Text(
                                                         matchingDetailValues.joinToString(" · "),
