@@ -180,7 +180,7 @@ import kotlin.math.roundToInt
 
 
 internal enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片库"), RECENT("最近"), RECORDS("记录") }
-private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
+private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, HIDE_STANDALONE_RECORD, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
 private data class VideoDetailsDraft(
     val genre: String = "",
     val production: String = "",
@@ -521,6 +521,12 @@ private fun FrameNativeApp(
     var hiddenRecordCardVideoIds by remember {
         mutableStateOf(
             recordCardVisibilityPreferences.getStringSet("removed_card_video_ids", emptySet())
+                .orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+        )
+    }
+    var hiddenStandaloneReviewIds by remember {
+        mutableStateOf(
+            recordCardVisibilityPreferences.getStringSet("removed_standalone_review_ids", emptySet())
                 .orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
         )
     }
@@ -1351,6 +1357,7 @@ private fun FrameNativeApp(
                                         listState = recordsListState,
                                         videos = recordVideos,
                                         hiddenVideoIds = hiddenRecordCardVideoIds,
+                                        hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
                                         reviews = reviewEntries,
                                         movieReviews = movieReviewEntries,
                                         targetReviewId = targetReviewId,
@@ -2660,7 +2667,20 @@ private fun FrameNativeApp(
                             }
                         )
                     }
-                    SheetType.DELETE_STANDALONE_RECORD -> SheetContent("删除这张独立感想卡片？") {
+                    SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？") {
+                        SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
+                            pendingStandaloneRecordId?.let { id ->
+                                val updatedIds = hiddenStandaloneReviewIds + id
+                                hiddenStandaloneReviewIds = updatedIds
+                                recordCardVisibilityPreferences.edit()
+                                    .putStringSet("removed_standalone_review_ids", updatedIds.map { it.toString() }.toSet())
+                                    .apply()
+                            }
+                            pendingStandaloneRecordId = null
+                            sheet = SheetType.NONE
+                        }
+                    }
+                    SheetType.DELETE_STANDALONE_RECORD -> SheetContent("彻底删除这张记录卡片？") {
                         Text(
                             "将永久删除这张卡片、卡片内的随记和关联影评，且无法恢复。",
                             fontSize = 14.sp,
@@ -3085,7 +3105,7 @@ private fun FrameNativeApp(
                 val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
                 val menuWidth = minOf(196.dp, maxWidth - 32.dp)
                 val menuHeight = when {
-                    contextMenuStandaloneEntry != null -> 42.dp * 3 + 12.dp
+                    contextMenuStandaloneEntry != null -> 42.dp * 4 + 12.dp
                     contextMenuFromRecords -> 42.dp * 4 + 12.dp
                     else -> 42.dp * 7 + 8.dp
                 }
@@ -3199,8 +3219,13 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             openReviewEditor(entry)
                         }
+                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
+                            pendingStandaloneRecordId = entry.id
+                            contextMenuOpen = false
+                            sheet = SheetType.HIDE_STANDALONE_RECORD
+                        }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "删除记录卡片", danger = true) {
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true) {
                             pendingStandaloneRecordId = entry.id
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_STANDALONE_RECORD
