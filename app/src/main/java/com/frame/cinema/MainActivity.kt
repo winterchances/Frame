@@ -3066,7 +3066,9 @@ private fun FrameNativeApp(
                                                 ) {
                                                     details.tags.orEmpty().forEach { tag ->
                                                         Box(
-                                                            Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
+                                                            Modifier.align(Alignment.CenterVertically)
+                                                                .then(if (!videoDetailsEditing) Modifier.offset(y = 4.dp) else Modifier)
+                                                                .clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
                                                                 .then(if (videoDetailsEditing) Modifier.noRippleClickable {
                                                                     videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
                                                                 } else Modifier)
