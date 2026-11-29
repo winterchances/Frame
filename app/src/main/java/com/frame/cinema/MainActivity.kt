@@ -2653,7 +2653,8 @@ private fun FrameNativeApp(
                             val nextDetailVideo = detailGroup.getOrNull(detailIndex + 1)
                             val swipeOffset = videoDetailsSwipeOffset.value
                             val swipeNeighbor = if (swipeOffset < 0f) nextDetailVideo else previousDetailVideo
-                            val swipeNeighborBaseOffset = if (swipeOffset < 0f) videoDetailsSwipeWidthPx else -videoDetailsSwipeWidthPx
+                            val videoDetailsSwipeGapPx = with(LocalDensity.current) { 12.dp.toPx() }
+                            val swipeNeighborBaseOffset = if (swipeOffset < 0f) videoDetailsSwipeWidthPx + videoDetailsSwipeGapPx else -videoDetailsSwipeWidthPx - videoDetailsSwipeGapPx
                             val swipeVelocityThreshold = with(LocalDensity.current) { 900.dp.toPx() }
                             val details = videoDetailsDraft
                             val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform)
@@ -2718,7 +2719,7 @@ private fun FrameNativeApp(
                                                     videoDetailsSwipeSettling = true
                                                     scope.launch {
                                                         if (target != null && (byDistance || byVelocity)) {
-                                                            videoDetailsSwipeOffset.animateTo(direction * videoDetailsSwipeWidthPx, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                                                            videoDetailsSwipeOffset.animateTo(direction * (videoDetailsSwipeWidthPx + videoDetailsSwipeGapPx), tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                                                             val latest = videos.firstOrNull { it.id == target.id } ?: target
                                                             videoDetailsTarget = latest
                                                             videoDetailsDraft = runCatching { latest.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
@@ -3513,11 +3514,11 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             }
             if (details.tags.orEmpty().isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                    Text("标签", Modifier.width(58.dp).padding(top = 6.dp), style = labelStyle)
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("标签", Modifier.width(58.dp), style = labelStyle)
                     FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.tags.orEmpty().forEach { tag ->
-                            Box(Modifier.clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp)) {
+                            Box(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
                                 Text(tag, style = bodyStyle.copy(color = MutedText), softWrap = true)
                             }
                         }
