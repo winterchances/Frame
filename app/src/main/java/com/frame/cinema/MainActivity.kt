@@ -1633,9 +1633,10 @@ private fun FrameNativeApp(
         }
         }
 
-        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
+        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
                 Modifier.fillMaxSize()
+                    .graphicsLayer { translationX = movieReviewNavigationOffset.toPx() }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(
@@ -1652,18 +1653,15 @@ private fun FrameNativeApp(
             }
         }
 
-        Box(
-            Modifier.fillMaxSize()
-                .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
-        ) {
-            AnimatedVisibility(
-                visible = !(page == MainPage.LIBRARY && libraryMultiSelectMode) &&
-                    movieReviewScreen == null,
-                enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 3 },
-                exit = fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 3 },
-                modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)
+        if (showMovieReviewNavigation && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
+            Box(
+                Modifier.fillMaxSize()
+                    .graphicsLayer { translationX = movieReviewNavigationOffset.toPx() }
+                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
-                BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
+                    BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
+                }
             }
         }
 
