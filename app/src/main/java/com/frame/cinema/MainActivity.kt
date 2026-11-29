@@ -2834,7 +2834,10 @@ private fun FrameNativeApp(
                         val detailVideo = if (videoDetailsStandaloneReviewId != null) videoDetailsTarget
                             else videos.firstOrNull { it.id == videoDetailsTarget?.id } ?: videoDetailsTarget
                         if (detailVideo != null) {
-                            val detailGroup = remember(videoDetailsGroupVideos, videos) { videoDetailsGroupVideos.map { item -> videos.firstOrNull { it.id == item.id } ?: item } }
+                            val detailGroup = remember(videoDetailsGroupVideos, videos, videoDetailsStandaloneReviewId) {
+                                if (videoDetailsStandaloneReviewId != null) videoDetailsGroupVideos
+                                else videoDetailsGroupVideos.map { item -> videos.firstOrNull { it.id == item.id } ?: item }
+                            }
                             val detailIndex = detailGroup.indexOfFirst { it.id == detailVideo.id }
                             val previousDetailVideo = detailGroup.getOrNull(detailIndex - 1)
                             val nextDetailVideo = detailGroup.getOrNull(detailIndex + 1)
