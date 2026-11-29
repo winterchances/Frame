@@ -598,24 +598,22 @@ internal fun RecordsPage(
                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                     )
                                     val movieReviewCount = movieReviewCounts[video.id] ?: 0
-                                    
-                                        Text(
-                                            " · ",
-                                            color = MutedText,
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
-                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                        )
-                                        Text(
-                                            if (movieReviewCount > 0) "影评" else "写影评",
-                                            color = ActiveAccent,
-                                            fontSize = 12.sp,
-                                            lineHeight = 16.sp,
-                                            maxLines = 1,
-                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                                            modifier = Modifier.noRippleClickable { onOpenMovieReviews(video) }
-                                        )
-                                    
+                                    Text(
+                                        " · ",
+                                        color = MutedText,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                    )
+                                    Text(
+                                        if (movieReviewCount > 0) "影评" else "写影评",
+                                        color = ActiveAccent,
+                                        fontSize = 12.sp,
+                                        lineHeight = 16.sp,
+                                        maxLines = 1,
+                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                                        modifier = Modifier.noRippleClickable { onOpenMovieReviews(video) }
+                                    )
                                 }
                                 Spacer(Modifier.weight(1f))
                             }
@@ -1242,17 +1240,15 @@ internal fun RecordCardContextPreview(
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
-                    
-                        Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-                        Text(
-                            if (movieReviewCount > 0) "影评" else "写影评",
-                            color = ActiveAccent,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            maxLines = 1,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                        )
-                    
+                    Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                    Text(
+                        if (movieReviewCount > 0) "影评" else "写影评",
+                        color = ActiveAccent,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        maxLines = 1,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
                 }
                 Spacer(Modifier.weight(1f))
             }
