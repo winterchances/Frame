@@ -1284,19 +1284,35 @@ private fun FrameNativeApp(
                                 val standaloneReviewRoot = reviewEntries.firstOrNull {
                                     it.id == movieReviewStandaloneId && it.videoId == null && it.standaloneGroupId == null
                                 }
-                                val reviewVideo = recordVideos.firstOrNull { it.id == movieReviewVideoId } ?: standaloneReviewRoot?.let { root ->
-                                    VideoItem(
-                                        id = root.id,
-                                        uri = "",
-                                        name = root.title.ifBlank { "未命名" },
-                                        size = "",
-                                        date = "",
-                                        addedAt = root.createdAt,
-                                        rating = root.rating,
-                                        thumbPath = root.coverPath
-                                    )
-                                }
                                 val selectedMovieReview = movieReviewEntries.firstOrNull { it.id == selectedMovieReviewId }
+                                val movieReviewSnapshot = selectedMovieReview ?: movieReviewEntries.firstOrNull {
+                                    it.videoId == movieReviewVideoId && it.standaloneReviewId == null
+                                }
+                                val reviewVideo = recordVideos.firstOrNull { it.id == movieReviewVideoId }
+                                    ?: movieReviewSnapshot?.let { entry ->
+                                        VideoItem(
+                                            id = entry.videoId,
+                                            uri = "",
+                                            name = entry.title.ifBlank { "未命名" },
+                                            size = "",
+                                            date = "",
+                                            addedAt = entry.createdAt,
+                                            rating = entry.rating,
+                                            thumbPath = entry.coverPath
+                                        )
+                                    }
+                                    ?: standaloneReviewRoot?.let { root ->
+                                        VideoItem(
+                                            id = root.id,
+                                            uri = "",
+                                            name = root.title.ifBlank { "未命名" },
+                                            size = "",
+                                            date = "",
+                                            addedAt = root.createdAt,
+                                            rating = root.rating,
+                                            thumbPath = root.coverPath
+                                        )
+                                    }
                                 when (reviewScreen) {
                                     null -> RecordsPage(
                                         hazeState = hazeState,
