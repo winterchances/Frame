@@ -1579,6 +1579,7 @@ private fun FrameNativeApp(
           }
         }
 
+        if (playing == null) {
             val bottomFadePageBg = PageBg
             Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
                 if (page == MainPage.LIBRARY && libraryMultiSelectMode && movieReviewScreen == null) {
@@ -1657,6 +1658,7 @@ private fun FrameNativeApp(
                 }
                 }
         }
+            }
         }
         }
 
