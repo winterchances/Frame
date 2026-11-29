@@ -775,10 +775,13 @@ private fun FrameNativeApp(
     }
     fun saveMovieReview(title: String, content: String) {
         val standaloneId = movieReviewStandaloneId
+        val editingId = selectedMovieReviewId
         val workTitle = if (standaloneId != null) {
             reviewEntries.firstOrNull { it.id == standaloneId }?.title.orEmpty()
-        } else ""
-        val editingId = selectedMovieReviewId
+        } else {
+            recordVideos.firstOrNull { it.id == movieReviewVideoId }?.name
+                ?: movieReviewEntries.firstOrNull { it.id == editingId }?.title.orEmpty()
+        }
         if (editingId == null) {
             val newId = if (standaloneId != null) {
                 repository.addStandaloneMovieReview(standaloneId, content)
