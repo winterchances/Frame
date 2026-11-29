@@ -467,13 +467,12 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 }
                 db.insertWithOnConflict("reviews", null, values, SQLiteDatabase.CONFLICT_REPLACE)
             }
-            val validVideoIds = videos.map { it.id }.toSet()
             val validStandaloneIds = restoredReviews.filter {
                 it.videoId == null && it.standaloneGroupId == null
             }.map { it.id }.toSet()
             movieReviews.orEmpty().forEach { review ->
                 val standaloneId = review.standaloneReviewId
-                val validOwner = if (standaloneId != null) standaloneId in validStandaloneIds else review.videoId in validVideoIds
+                val validOwner = standaloneId == null || standaloneId in validStandaloneIds
                 if (review.content.isNotBlank() && validOwner) {
                     val values = ContentValues().apply {
                         if (review.id > 0L) put("id", review.id)
@@ -483,6 +482,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                         put("content", review.content)
                         put("created_at", review.createdAt)
                         put("updated_at", review.updatedAt.coerceAtLeast(review.createdAt))
+                        put("cover_path", review.coverPath)
+                        put("rating", review.rating.coerceIn(0f, 5f))
                     }
                     db.insertWithOnConflict("movie_reviews", null, values, SQLiteDatabase.CONFLICT_REPLACE)
                 }
