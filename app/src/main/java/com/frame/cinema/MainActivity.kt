@@ -3057,8 +3057,8 @@ private fun FrameNativeApp(
 
                                         if (showTags) {
                                             Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("标签", Modifier.width(58.dp), style = detailLabelStyle)
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                                                Text("标签", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3750,11 +3750,11 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             }
             if (details.tags.orEmpty().isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("标签", Modifier.width(58.dp), style = labelStyle)
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                    Text("标签", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
                     FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.tags.orEmpty().forEach { tag ->
-                            Box(Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.align(Alignment.CenterVertically).offset(y = 4.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
                                 Text(tag, style = bodyStyle.copy(color = MutedText), softWrap = true)
                             }
                         }
