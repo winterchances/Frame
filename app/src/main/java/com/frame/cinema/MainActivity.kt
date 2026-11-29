@@ -2716,7 +2716,7 @@ private fun FrameNativeApp(
                                 Column(Modifier.offset { androidx.compose.ui.unit.IntOffset(swipeOffset.roundToInt(), 0) }.fillMaxSize()) {
                                 Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
                                     Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(detailPosterScrollState)) {
-                                        Thumbnail(detailVideo, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+                                        key(detailVideo.id) { Thumbnail(detailVideo, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
                                     }
                                     Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("影片详情", Modifier.weight(1f), color = MutedText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
@@ -2835,7 +2835,7 @@ private fun FrameNativeApp(
                                                                 } else Modifier)
                                                                 .padding(horizontal = 11.dp, vertical = 6.dp)
                                                         ) {
-                                                            Text(tag, style = detailTextStyle.copy(color = MutedText), softWrap = true)
+                                                            Text(tag, modifier = Modifier.offset(y = (-4).dp), style = detailTextStyle.copy(color = MutedText), softWrap = true)
                                                         }
                                                     }
                                                     if (videoDetailsEditing) {
@@ -2861,7 +2861,7 @@ private fun FrameNativeApp(
                                                                 singleLine = true,
                                                                 decorationBox = { inner ->
                                                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", modifier = Modifier.offset(y = (-4).dp), style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
+                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
                                                                         inner()
                                                                     }
                                                                 },
@@ -3430,7 +3430,7 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             .background(MaterialTheme.colorScheme.surface)
     ) {
         Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(video.bgIndex)).verticalScroll(rememberScrollState())) {
-            Thumbnail(video, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            key(video.id) { Thumbnail(video, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
         }
         Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("影片详情", Modifier.weight(1f), color = MutedText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
