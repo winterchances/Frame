@@ -3055,6 +3055,33 @@ private fun FrameNativeApp(
                                             }
                                         }
 
+                                        if (showTips) {
+                                            Spacer(Modifier.height(8.dp))
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                                                Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
+                                                if (videoDetailsEditing) {
+                                                    BasicTextField(
+                                                        value = details.tips,
+                                                        onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
+                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
+                                                            sheetKeyboardUp = it.isFocused
+                                                            if (it.isFocused) focusedDetailBringIntoViewRequester = tipsBringIntoViewRequester
+                                                            else if (focusedDetailBringIntoViewRequester === tipsBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
+                                                        },
+                                                        decorationBox = { inner ->
+                                                            Box {
+                                                                if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 22.sp))
+                                                                inner()
+                                                            }
+                                                        },
+                                                        textStyle = detailTextStyle.copy(lineHeight = 22.sp)
+                                                    )
+                                                } else {
+                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 10.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
+                                                }
+                                            }
+                                        }
+
                                         if (showTags) {
                                             Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
@@ -3109,33 +3136,6 @@ private fun FrameNativeApp(
                                                             )
                                                         }
                                                     }
-                                                }
-                                            }
-                                        }
-
-                                        if (showTips) {
-                                            Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
-                                                if (videoDetailsEditing) {
-                                                    BasicTextField(
-                                                        value = details.tips,
-                                                        onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
-                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
-                                                            sheetKeyboardUp = it.isFocused
-                                                            if (it.isFocused) focusedDetailBringIntoViewRequester = tipsBringIntoViewRequester
-                                                            else if (focusedDetailBringIntoViewRequester === tipsBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
-                                                        },
-                                                        decorationBox = { inner ->
-                                                            Box {
-                                                                if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 22.sp))
-                                                                inner()
-                                                            }
-                                                        },
-                                                        textStyle = detailTextStyle.copy(lineHeight = 22.sp)
-                                                    )
-                                                } else {
-                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 10.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
                                                 }
                                             }
                                         }
@@ -3748,6 +3748,13 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
+            if (details.tips.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
+                    Text(details.tips, Modifier.weight(1f).padding(top = 10.dp), style = bodyStyle.copy(lineHeight = 22.sp))
+                }
+            }
             if (details.tags.orEmpty().isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
@@ -3759,13 +3766,6 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
                             }
                         }
                     }
-                }
-            }
-            if (details.tips.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
-                    Text(details.tips, Modifier.weight(1f).padding(top = 10.dp), style = bodyStyle.copy(lineHeight = 22.sp))
                 }
             }
         }
