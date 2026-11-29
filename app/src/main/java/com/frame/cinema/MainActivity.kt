@@ -51,6 +51,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.exponentialDecay
@@ -79,6 +80,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -505,6 +507,10 @@ private fun FrameNativeApp(
     var sheetKeyboardUp by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<VideoItem?>(null) }
     var videoDetailsTarget by remember { mutableStateOf<VideoItem?>(null) }
+    var videoDetailsGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    val videoDetailsSwipeOffset = remember { Animatable(0f) }
+    var videoDetailsSwipeWidthPx by remember { mutableFloatStateOf(0f) }
+    var videoDetailsSwipeSettling by remember { mutableStateOf(false) }
     var videoDetailsEditing by remember { mutableStateOf(false) }
     var videoDetailsDraft by remember { mutableStateOf(VideoDetailsDraft()) }
     var videoDetailsTagInput by remember { mutableStateOf("") }
@@ -519,6 +525,7 @@ private fun FrameNativeApp(
     }
     var pendingRecordCardDeleteId by remember { mutableStateOf<Long?>(null) }
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
     var contextMenuRecordExpanded by remember { mutableStateOf(true) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
@@ -675,6 +682,7 @@ private fun FrameNativeApp(
             // Fade the backdrop while the crisp floating card returns to its original position.
             delay(260)
             contextMenuVideo = null
+            contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
             contextMenuBounds = null
             contextMenuStartBounds = null
@@ -688,6 +696,7 @@ private fun FrameNativeApp(
         if (sheet != SheetType.NONE && !contextMenuOpen && contextMenuVideo != null) {
             // A sheet opened from the context menu replaces its floating card immediately.
             contextMenuVideo = null
+            contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
             contextMenuBounds = null
             contextMenuStartBounds = null
@@ -835,8 +844,12 @@ private fun FrameNativeApp(
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
-    fun openVideoDetails(video: VideoItem) {
+    fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
+        videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
         videoDetailsTarget = video
+        videoDetailsSwipeSettling = false
+        scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
+        contextMenuGroupVideos = emptyList()
         videoDetailsDraft = runCatching { video.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
         videoDetailsTagInput = ""
         videoDetailsEditing = false
@@ -1060,6 +1073,7 @@ private fun FrameNativeApp(
                 sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
                 contextMenuOpen = false
                 contextMenuVideo = null
+                contextMenuGroupVideos = emptyList()
                 contextMenuFromRecords = false
                 contextMenuBounds = null
                 contextMenuStartBounds = null
@@ -1218,7 +1232,7 @@ private fun FrameNativeApp(
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { showCategoryDrawer = true },
-                                onLongVideo = { item, bounds -> selected = item; contextMenuFromRecords = false; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
                                 onPlay = { selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
@@ -1314,9 +1328,10 @@ private fun FrameNativeApp(
                                         onOpenMovieReviews = { video -> openMovieReviewList(video) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
-                                        onLongRecordCard = { video, bounds, expanded ->
+                                        onLongRecordCard = { video, bounds, expanded, groupVideos ->
                                             selected = video
                                             contextMenuFromRecords = true
+                                             contextMenuGroupVideos = groupVideos
                                             contextMenuRecordExpanded = expanded
                                             contextMenuVideo = video
                                             contextMenuBounds = bounds
@@ -2578,6 +2593,14 @@ private fun FrameNativeApp(
                     SheetType.VIDEO_DETAILS -> {
                         val detailVideo = videos.firstOrNull { it.id == videoDetailsTarget?.id } ?: videoDetailsTarget
                         if (detailVideo != null) {
+                            val detailGroup = remember(videoDetailsGroupVideos, videos) { videoDetailsGroupVideos.map { item -> videos.firstOrNull { it.id == item.id } ?: item } }
+                            val detailIndex = detailGroup.indexOfFirst { it.id == detailVideo.id }
+                            val previousDetailVideo = detailGroup.getOrNull(detailIndex - 1)
+                            val nextDetailVideo = detailGroup.getOrNull(detailIndex + 1)
+                            val swipeOffset = videoDetailsSwipeOffset.value
+                            val swipeNeighbor = if (swipeOffset < 0f) nextDetailVideo else previousDetailVideo
+                            val swipeNeighborBaseOffset = if (swipeOffset < 0f) videoDetailsSwipeWidthPx else -videoDetailsSwipeWidthPx
+                            val swipeVelocityThreshold = with(LocalDensity.current) { 900.dp.toPx() }
                             val details = videoDetailsDraft
                             val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform)
                             val visibleFields = if (videoDetailsEditing) fields else fields.filter { it.second.isNotBlank() }
@@ -2585,6 +2608,8 @@ private fun FrameNativeApp(
                             val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
                             val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             val detailScrollState = rememberScrollState()
+                            val detailPosterScrollState = rememberScrollState()
+                            LaunchedEffect(detailVideo.id) { detailScrollState.scrollTo(0); detailPosterScrollState.scrollTo(0) }
                             val tagInputBringIntoViewRequester = remember { BringIntoViewRequester() }
                             val tipsBringIntoViewRequester = remember { BringIntoViewRequester() }
                             var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
@@ -2597,9 +2622,69 @@ private fun FrameNativeApp(
                                 }
                             }
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
-                            Column(Modifier.fillMaxSize()) {
-                                Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
-                                    Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(rememberScrollState())) {
+                            Box(
+                                Modifier.fillMaxSize().clipToBounds()
+                                    .onSizeChanged { videoDetailsSwipeWidthPx = it.width.toFloat() }
+                                    .pointerInput(detailVideo.id, videoDetailsEditing, videoDetailsSwipeSettling, detailGroup, videoDetailsSwipeWidthPx) {
+                                        if (!videoDetailsEditing && !videoDetailsSwipeSettling && detailGroup.size > 1 && videoDetailsSwipeWidthPx > 0f) {
+                                            var lastX = 0f
+                                            var lastTime = 0L
+                                            var velocity = 0f
+                                            detectHorizontalDragGestures(
+                                                onDragStart = { start -> lastX = start.x; lastTime = 0L; velocity = 0f },
+                                                onHorizontalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    val proposed = videoDetailsSwipeOffset.value + dragAmount
+                                                    val hasNeighbor = if (proposed < 0f) nextDetailVideo != null else previousDetailVideo != null
+                                                    val adjusted = if (hasNeighbor) proposed.coerceIn(-videoDetailsSwipeWidthPx, videoDetailsSwipeWidthPx)
+                                                        else proposed.coerceIn(-videoDetailsSwipeWidthPx * .18f, videoDetailsSwipeWidthPx * .18f) * .22f
+                                                    scope.launch { videoDetailsSwipeOffset.snapTo(adjusted) }
+                                                    val now = change.uptimeMillis
+                                                    if (lastTime > 0L && now > lastTime) velocity = (change.position.x - lastX) * 1000f / (now - lastTime)
+                                                    lastX = change.position.x
+                                                    lastTime = now
+                                                },
+                                                onDragEnd = {
+                                                    val offset = videoDetailsSwipeOffset.value
+                                                    val direction = when { offset < 0f -> -1; offset > 0f -> 1; velocity < 0f -> -1; else -> 1 }
+                                                    val target = if (direction < 0) nextDetailVideo else previousDetailVideo
+                                                    val byDistance = kotlin.math.abs(offset) >= videoDetailsSwipeWidthPx * .25f
+                                                    val byVelocity = kotlin.math.abs(velocity) >= swipeVelocityThreshold && velocity * direction > 0f
+                                                    videoDetailsSwipeSettling = true
+                                                    scope.launch {
+                                                        if (target != null && (byDistance || byVelocity)) {
+                                                            videoDetailsSwipeOffset.animateTo(direction * videoDetailsSwipeWidthPx, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                                                            val latest = videos.firstOrNull { it.id == target.id } ?: target
+                                                            videoDetailsTarget = latest
+                                                            videoDetailsDraft = runCatching { latest.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
+                                                            videoDetailsTagInput = ""
+                                                            videoDetailsSwipeOffset.snapTo(0f)
+                                                        } else {
+                                                            videoDetailsSwipeOffset.animateTo(0f, tween(250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                                                        }
+                                                        videoDetailsSwipeSettling = false
+                                                    }
+                                                },
+                                                onDragCancel = {
+                                                    videoDetailsSwipeSettling = true
+                                                    scope.launch {
+                                                        videoDetailsSwipeOffset.animateTo(0f, tween(250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                                                        videoDetailsSwipeSettling = false
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                            ) {
+                                if (swipeNeighbor != null && kotlin.math.abs(swipeOffset) > .5f) {
+                                    VideoDetailsSwipePreview(
+                                        video = swipeNeighbor,
+                                        modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset((swipeNeighborBaseOffset + swipeOffset).roundToInt(), 0) }.fillMaxSize()
+                                    )
+                                }
+                                Column(Modifier.offset { androidx.compose.ui.unit.IntOffset(swipeOffset.roundToInt(), 0) }.fillMaxSize()) {
+                                Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp)), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
+                                    Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(detailPosterScrollState)) {
                                         Thumbnail(detailVideo, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                                     }
                                     Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2785,6 +2870,7 @@ private fun FrameNativeApp(
                                         }
                                     }
                                 }
+                                }
                             }
                         }
                     }
@@ -2922,7 +3008,7 @@ private fun FrameNativeApp(
                     if (contextMenuFromRecords) {
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题") { selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video) }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "删除记录卡片", danger = true) {
                             pendingRecordCardDeleteId = video.id
@@ -2934,7 +3020,7 @@ private fun FrameNativeApp(
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏") { repository.favorite(video.id); refresh(); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类") { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
                         ContextMenuAction(Icons.Outlined.Edit, "重命名") { selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video) }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", danger = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
                     }
@@ -3296,3 +3382,83 @@ private fun FrameNativeApp(
 
     }
 
+
+
+@Composable
+private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modifier) {
+    val details = remember(video.id, video.detailsJson) {
+        runCatching { video.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
+    }
+    val bodyStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
+    val labelStyle = bodyStyle.copy(color = MutedText)
+    Column(
+        modifier.fillMaxSize()
+            .shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f))
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surface)
+    ) {
+        Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(video.bgIndex)).verticalScroll(rememberScrollState())) {
+            Thumbnail(video, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+        }
+        Row(Modifier.fillMaxWidth().height(48.dp).padding(start = 18.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("影片详情", Modifier.weight(1f), color = MutedText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.size(20.dp)) {
+                    val featherColor = ActiveAccent
+                    val scale = size.width / 24f
+                    val outline = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(4.2f, 20.1f); cubicTo(3.8f, 15.4f, 7.2f, 7.0f, 17.8f, 3.0f)
+                        cubicTo(19.4f, 2.4f, 20.9f, 2.1f, 22.0f, 2.0f); cubicTo(21.8f, 3.4f, 21.4f, 5.0f, 20.7f, 6.5f)
+                        cubicTo(16.8f, 14.7f, 9.8f, 18.8f, 4.2f, 20.1f)
+                    }
+                    val detailsPath = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(3.0f, 22.0f); cubicTo(8.2f, 15.5f, 14.4f, 8.4f, 21.0f, 3.0f)
+                        moveTo(7.0f, 16.8f); cubicTo(7.0f, 14.4f, 6.9f, 12.8f, 6.5f, 11.7f)
+                        moveTo(10.0f, 13.8f); cubicTo(10.0f, 11.7f, 10.2f, 10.2f, 10.7f, 8.9f)
+                        moveTo(13.1f, 10.6f); cubicTo(13.4f, 8.9f, 14.0f, 7.6f, 14.8f, 6.4f)
+                        moveTo(7.4f, 18.2f); cubicTo(9.0f, 18.1f, 10.6f, 17.7f, 12.1f, 17.0f)
+                    }
+                    val nib = androidx.compose.ui.graphics.Path().apply { moveTo(3.0f, 22.0f); lineTo(4.2f, 20.1f); lineTo(5.2f, 21.0f); close() }
+                    drawContext.transform.scale(scale, scale, pivot = androidx.compose.ui.geometry.Offset.Zero)
+                    drawPath(outline, color = featherColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(detailsPath, color = featherColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.1f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(nib, color = featherColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.35f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawContext.transform.scale(1f / scale, 1f / scale, pivot = androidx.compose.ui.geometry.Offset.Zero)
+                }
+            }
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+            VideoCardTitle(video.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
+            Spacer(Modifier.fillMaxWidth().height(.5.dp).background(LocalFramePalette.current.divider.copy(alpha = .65f)))
+            Spacer(Modifier.height(12.dp))
+            val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform).filter { it.second.isNotBlank() }
+            fields.forEachIndexed { index, field ->
+                if (index > 0) Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(field.first, Modifier.width(58.dp), style = labelStyle)
+                    Text(field.second, Modifier.weight(1f), style = bodyStyle)
+                }
+            }
+            if (details.tags.orEmpty().isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                    Text("标签", Modifier.width(58.dp).padding(top = 6.dp), style = labelStyle)
+                    FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        details.tags.orEmpty().forEach { tag ->
+                            Box(Modifier.clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp)) {
+                                Text(tag, style = bodyStyle.copy(color = MutedText), softWrap = true)
+                            }
+                        }
+                    }
+                }
+            }
+            if (details.tips.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
+                    Text(details.tips, Modifier.weight(1f).padding(top = 10.dp), style = bodyStyle.copy(lineHeight = 22.sp))
+                }
+            }
+        }
+    }
+}
