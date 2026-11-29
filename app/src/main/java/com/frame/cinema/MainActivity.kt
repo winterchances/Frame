@@ -649,6 +649,11 @@ private fun FrameNativeApp(
         tween(if (contextMenuOpen) 200 else 260, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "library-context-backdrop"
     )
+    val contextMenuBackdropProgress by animateFloatAsState(
+        if (contextMenuOpen || contextMenuVideo != null) 1f else 0f,
+        tween(if (contextMenuOpen || contextMenuVideo != null) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "library-context-backdrop-blur"
+    )
     val categoryDrawerProgress by animateFloatAsState(
         targetValue = if (showCategoryDrawer) 1f else 0f,
         animationSpec = tween(if (showCategoryDrawer) 300 else 220, easing = if (showCategoryDrawer) androidx.compose.animation.core.FastOutSlowInEasing else androidx.compose.animation.core.FastOutLinearInEasing),
@@ -673,7 +678,7 @@ private fun FrameNativeApp(
             contextMenuFabBounds = null
         }
     }
-    val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuProgress)
+    val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
 
     fun refresh() {
@@ -1409,7 +1414,7 @@ private fun FrameNativeApp(
 
         if (playing == null) {
             val bottomFadePageBg = PageBg
-            Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
+            Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
                 if (page == MainPage.LIBRARY && libraryMultiSelectMode && movieReviewScreen == null) {
                     CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
                         LibraryBatchActionBar(
@@ -1515,7 +1520,7 @@ private fun FrameNativeApp(
         if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
             Box(
                 Modifier.fillMaxSize()
-                    .blur(5.dp * maxOf(sheetProgress, contextMenuProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
@@ -1533,7 +1538,7 @@ private fun FrameNativeApp(
 
         Box(
             Modifier.fillMaxSize()
-                .blur(5.dp * maxOf(sheetProgress, contextMenuProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
         ) {
             AnimatedVisibility(
                 visible = !(page == MainPage.LIBRARY && libraryMultiSelectMode) &&
