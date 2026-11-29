@@ -133,10 +133,11 @@ internal fun MovieReviewDetailPage(
             Modifier.weight(1f).fillMaxWidth()
                 .padding(horizontal = 20.dp).padding(top = 12.dp)
         ) {
-            MovieReviewWorkHeader(video, onRate)
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(bodyScrollState)
             ) {
+                MovieReviewWorkHeader(video, onRate)
+                Spacer(Modifier.height(14.dp))
                 Text(
                     formatMovieReviewDate(entry?.createdAt ?: System.currentTimeMillis()),
                     modifier = Modifier.fillMaxWidth(),
@@ -144,7 +145,7 @@ internal fun MovieReviewDetailPage(
                     fontSize = 12.sp,
                     color = Color(0xFFAAAAAA)
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(14.dp))
                 if (isEditing) {
                     BasicTextField(
                         value = textFieldValue,
@@ -203,7 +204,7 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        Modifier.fillMaxWidth().padding(bottom = 16.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -214,11 +215,11 @@ private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
                 name = video.name,
                 modifier = Modifier.fillMaxWidth(),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                fontSize = 18.sp,
+                fontSize = 20.sp,
                 color = if (displayVideoName(video.name) == "未命名") MutedText else MainText,
                 englishFontSize = 15.sp,
                 englishColor = MutedText,
-                lineHeight = 24.sp,
+                lineHeight = 26.sp,
                 englishSpacing = 2.dp,
                 maxLines = 2,
                 showEnglish = true,
