@@ -1854,7 +1854,7 @@ private fun FrameNativeApp(
                                                         englishFontSize = 14.sp,
                                                         englishColor = MutedText,
                                                         lineHeight = 21.sp,
-                                                        maxLines = 2,
+                                                        maxLines = 1,
                                                         showEnglish = true,
                                                         textAlign = TextAlign.Start
                                                     )
