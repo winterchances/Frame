@@ -1589,6 +1589,7 @@ private fun FrameNativeApp(
                     Box(Modifier.fillMaxSize()) {
                     Column(
                     Modifier.align(if (displayedSheet == SheetType.VIDEO_DETAILS) Alignment.Center else Alignment.BottomCenter)
+                        .then(if (displayedSheet == SheetType.VIDEO_DETAILS) Modifier.imePadding() else Modifier)
                         .animateEnterExit(
                             enter = if (displayedSheet == SheetType.VIDEO_DETAILS) {
                                 scaleIn(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = .96f) + fadeIn(tween(260))
