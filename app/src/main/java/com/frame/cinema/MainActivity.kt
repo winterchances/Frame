@@ -655,8 +655,8 @@ private fun FrameNativeApp(
         label = "library-context-card-return"
     )
     val contextMenuBackdropProgress by animateFloatAsState(
-        if (contextMenuOpen || (contextMenuVideo != null && contextMenuReturnProgress < 1f)) 1f else 0f,
-        tween(if (contextMenuOpen || (contextMenuVideo != null && contextMenuReturnProgress < 1f)) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        if (contextMenuOpen) 1f else 0f,
+        tween(if (contextMenuOpen) 200 else 180, easing = androidx.compose.animation.core.FastOutSlowInEasing),
         label = "library-context-backdrop-blur"
     )
     val categoryDrawerProgress by animateFloatAsState(
@@ -667,8 +667,8 @@ private fun FrameNativeApp(
     SideEffect { onCategoryDrawerOverlay(categoryDrawerProgress) }
     LaunchedEffect(contextMenuOpen) {
         if (!contextMenuOpen && contextMenuVideo != null) {
-            // Keep the crisp floating card in place until the backdrop blur has fully cleared.
-            delay(440)
+            // Fade the backdrop while the crisp floating card returns to its original position.
+            delay(260)
             contextMenuVideo = null
             contextMenuFromRecords = false
             contextMenuBounds = null
