@@ -2701,7 +2701,7 @@ private fun FrameNativeApp(
                                                                 } else Modifier)
                                                                 .padding(horizontal = 11.dp, vertical = 6.dp)
                                                         ) {
-                                                            Text(tag, color = MutedText, fontSize = 14.sp, lineHeight = 20.sp, softWrap = true)
+                                                            Text(tag, style = detailTextStyle.copy(color = MutedText), softWrap = true)
                                                         }
                                                     }
                                                     if (videoDetailsEditing) {
