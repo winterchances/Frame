@@ -188,6 +188,7 @@ internal fun RecordsPage(
     listState: LazyListState,
     videos: List<VideoItem>,
     hiddenVideoIds: Set<Long>,
+    hiddenStandaloneReviewIds: Set<Long>,
     reviews: List<ReviewEntry>,
     movieReviews: List<MovieReviewEntry>,
     targetReviewId: Long?,
@@ -341,8 +342,10 @@ internal fun RecordsPage(
             }
         }
     }
-    val standaloneReviews = remember(reviews, sortMode, sortDirection) {
-        val roots = reviews.filter { it.videoId == null && it.standaloneGroupId == null }
+    val standaloneReviews = remember(reviews, hiddenStandaloneReviewIds, sortMode, sortDirection) {
+        val roots = reviews.filter {
+            it.videoId == null && it.standaloneGroupId == null && it.id !in hiddenStandaloneReviewIds
+        }
         roots.sortedWith { a, b ->
             val primary = when (sortMode) {
                 RecordSortMode.NAME -> compareNaturalVideoNames(a.title, b.title)
