@@ -1935,18 +1935,32 @@ private fun FrameNativeApp(
                                             ) {
                                                 Thumbnail(video, Modifier.fillMaxSize())
                                             }
-                                            VideoCardTitle(
-                                                video.name,
-                                                color = MainText,
-                                                fontSize = 16.sp,
-                                                englishFontSize = 14.sp,
-                                                englishColor = MutedText,
-                                                fontWeight = FontWeight.Medium,
-                                                lineHeight = 21.sp,
-                                                maxLines = 1,
-                                                showEnglish = true,
-                                                modifier = Modifier.weight(1f)
-                                            )
+                                            Column(Modifier.weight(1f)) {
+                                                VideoCardTitle(
+                                                    video.name,
+                                                    color = MainText,
+                                                    fontSize = 16.sp,
+                                                    englishFontSize = 14.sp,
+                                                    englishColor = MutedText,
+                                                    fontWeight = FontWeight.Medium,
+                                                    lineHeight = 21.sp,
+                                                    maxLines = 1,
+                                                    showEnglish = true,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                )
+                                                val matchingDetailValues = matchingVideoDetailSearchValues(video, search)
+                                                if (matchingDetailValues.isNotEmpty()) {
+                                                    Text(
+                                                        matchingDetailValues.joinToString(" · "),
+                                                        color = MutedText,
+                                                        fontSize = 13.sp,
+                                                        lineHeight = 19.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(top = 3.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
