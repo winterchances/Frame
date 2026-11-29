@@ -1589,7 +1589,6 @@ private fun FrameNativeApp(
                     Box(Modifier.fillMaxSize()) {
                     Column(
                     Modifier.align(if (displayedSheet == SheetType.VIDEO_DETAILS) Alignment.Center else Alignment.BottomCenter)
-                        .then(if (displayedSheet == SheetType.VIDEO_DETAILS) Modifier.imePadding() else Modifier)
                         .animateEnterExit(
                             enter = if (displayedSheet == SheetType.VIDEO_DETAILS) {
                                 scaleIn(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = .96f) + fadeIn(tween(260))
@@ -2601,7 +2600,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
@@ -2650,7 +2649,7 @@ private fun FrameNativeApp(
                                                 ) {
                                                     details.tags.orEmpty().forEach { tag ->
                                                         Box(
-                                                            Modifier.clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
+                                                            Modifier.align(Alignment.CenterVertically).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
                                                                 .then(if (videoDetailsEditing) Modifier.noRippleClickable {
                                                                     videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
                                                                 } else Modifier)
@@ -2660,7 +2659,7 @@ private fun FrameNativeApp(
                                                         }
                                                     }
                                                     if (videoDetailsEditing) {
-                                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                                                             BasicTextField(
                                                                 value = videoDetailsTagInput,
                                                                 onValueChange = { value ->
