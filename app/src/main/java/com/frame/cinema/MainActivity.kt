@@ -2687,12 +2687,12 @@ private fun FrameNativeApp(
                                         if (showTips) {
                                             Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("附记", Modifier.width(66.dp), style = detailLabelStyle)
+                                                Text("附记", Modifier.width(66.dp).padding(top = 10.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
                                                         onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
-                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).onFocusChanged { sheetKeyboardUp = it.isFocused },
+                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).onFocusChanged { sheetKeyboardUp = it.isFocused },
                                                         decorationBox = { inner ->
                                                             Box {
                                                                 if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 22.sp))
@@ -2702,7 +2702,7 @@ private fun FrameNativeApp(
                                                         textStyle = detailTextStyle.copy(lineHeight = 22.sp)
                                                     )
                                                 } else {
-                                                    Text(details.tips, modifier = Modifier.weight(1f), style = detailTextStyle.copy(lineHeight = 22.sp))
+                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 10.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
                                                 }
                                             }
                                         }
