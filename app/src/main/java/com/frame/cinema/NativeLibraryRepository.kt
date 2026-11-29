@@ -25,6 +25,8 @@ import java.util.concurrent.Executors
  * Android-only fields (persisted content URI, duration and thumbnail path)
  * keep the same user-visible behavior across process restarts.
  */
+data class CacheCleanupResult(val deletedFiles: Int, val freedBytes: Long)
+
 class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
@@ -473,6 +475,49 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
+    fun clearUnusedCache(): CacheCleanupResult {
+        val retainedThumbnails = store.allVideos().mapNotNull { it.thumbPath }
+            .mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
+            .toSet()
+        val retainedReviewCovers = store.allReviews().mapNotNull { it.coverPath }
+            .mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
+            .toSet()
+        var deletedFiles = 0
+        var freedBytes = 0L
+
+        fun removeUnreferenced(directory: File, retainedPaths: Set<String>) {
+            directory.listFiles()?.forEach { file ->
+                if (file.isFile) {
+                    val path = runCatching { file.canonicalPath }.getOrNull()
+                    if (path != null && path !in retainedPaths) {
+                        val size = file.length()
+                        if (runCatching { file.delete() }.getOrDefault(false)) {
+                            deletedFiles++
+                            freedBytes += size
+                        }
+                    }
+                }
+            }
+        }
+
+        removeUnreferenced(File(app.filesDir, "video-thumbnails"), retainedThumbnails)
+        removeUnreferenced(File(app.filesDir, "review_covers"), retainedReviewCovers)
+
+        fun clearTemporaryFiles(file: File) {
+            if (file.isFile) {
+                val size = file.length()
+                if (runCatching { file.delete() }.getOrDefault(false)) {
+                    deletedFiles++
+                    freedBytes += size
+                }
+            } else if (file.isDirectory) {
+                file.listFiles()?.forEach(::clearTemporaryFiles)
+                runCatching { file.delete() }
+            }
+        }
+        app.cacheDir.listFiles()?.forEach(::clearTemporaryFiles)
+        return CacheCleanupResult(deletedFiles, freedBytes)
+    }
     fun clearAll() {
         flushWatchTime()
         store.allVideos().forEach { ThumbnailStore.delete(app, it.thumbPath) }
