@@ -232,7 +232,10 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             db.execSQL("ALTER TABLE movie_reviews ADD COLUMN rating REAL NOT NULL DEFAULT 0")
             db.execSQL("""
                 UPDATE movie_reviews
-                SET cover_path = (SELECT thumb_path FROM videos WHERE videos.id = movie_reviews.video_id),
+                SET title = CASE WHEN TRIM(title) = '' THEN COALESCE(
+                        (SELECT name FROM videos WHERE videos.id = movie_reviews.video_id), title
+                    ) ELSE title END,
+                    cover_path = (SELECT thumb_path FROM videos WHERE videos.id = movie_reviews.video_id),
                     rating = COALESCE((SELECT rating FROM videos WHERE videos.id = movie_reviews.video_id), 0)
                 WHERE standalone_review_id IS NULL
             """.trimIndent())
