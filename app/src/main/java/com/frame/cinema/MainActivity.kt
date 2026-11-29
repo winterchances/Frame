@@ -2567,9 +2567,15 @@ private fun FrameNativeApp(
                             var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
                             val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
                             LaunchedEffect(imeVisible, focusedDetailBringIntoViewRequester) {
-                                if (imeVisible && focusedDetailBringIntoViewRequester != null) {
+                                val focusedRequester = focusedDetailBringIntoViewRequester
+                                if (imeVisible && focusedRequester != null) {
                                     delay(250)
-                                    focusedDetailBringIntoViewRequester?.bringIntoView()
+                                    focusedRequester.bringIntoView()
+                                    if (focusedRequester === tagInputBringIntoViewRequester ||
+                                        focusedRequester === tipsBringIntoViewRequester
+                                    ) {
+                                        detailScrollState.animateScrollTo(detailScrollState.maxValue)
+                                    }
                                 }
                             }
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -2635,7 +2641,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScrollState).imePadding().padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
