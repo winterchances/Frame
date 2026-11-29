@@ -2683,7 +2683,7 @@ private fun FrameNativeApp(
                                     )
                                 }
                                 Column(Modifier.offset { androidx.compose.ui.unit.IntOffset(swipeOffset.roundToInt(), 0) }.fillMaxSize()) {
-                                Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp)), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
+                                Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
                                     Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(detailPosterScrollState)) {
                                         Thumbnail(detailVideo, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
                                     }
