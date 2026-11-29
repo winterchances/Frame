@@ -205,6 +205,7 @@ internal fun RecordsPage(
     onOpenStandaloneMovieReview: (ReviewEntry) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
+    onLongStandaloneRecordCard: (ReviewEntry, androidx.compose.ui.geometry.Rect) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
     onTargetHandled: () -> Unit
 ) {
@@ -820,6 +821,7 @@ internal fun RecordsPage(
                     } else {
                         item(key = "review_${recordItem.second!!.id}") {
                             val entry = recordItem.second!!
+                    var standaloneCardBounds by remember(entry.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                     val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
                     val entryHighlight = entry.id == targetReviewId
                     val expanded = expandedStandaloneReviews[entry.id] ?: true
@@ -842,6 +844,14 @@ internal fun RecordsPage(
                     )
                     Column(
                         Modifier.fillMaxWidth()
+                            .onGloballyPositioned { standaloneCardBounds = it.boundsInRoot() }
+                            .pointerInput(entry.id) {
+                                detectTapGestures(onLongPress = {
+                                    if (standaloneCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
+                                        onLongStandaloneRecordCard(entry, standaloneCardBounds)
+                                    }
+                                })
+                            }
                             .padding(horizontal = 20.dp)
                             .padding(bottom = 16.dp)
                             .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
