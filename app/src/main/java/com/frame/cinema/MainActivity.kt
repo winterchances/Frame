@@ -1284,35 +1284,6 @@ private fun FrameNativeApp(
                     },
                     label = "frame-page"
                 ) { target ->
-        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
-            val bottomFadePageBg = PageBg
-            Box(
-                Modifier.fillMaxSize()
-                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
-            ) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(145.dp)
-                        .drawWithCache {
-                            val verticalFade = Brush.verticalGradient(
-                                0f to Color.Transparent,
-                                0.20f to Color.Transparent,
-                                0.48f to bottomFadePageBg.copy(alpha = 0.04f),
-                                0.76f to bottomFadePageBg.copy(alpha = 0.18f),
-                                1f to bottomFadePageBg.copy(alpha = 0.42f),
-                                startY = 0f,
-                                endY = size.height
-                            )
-                            onDrawWithContent {
-                                drawContent()
-                                drawRect(verticalFade)
-                            }
-                        }
-                )
-            }
-        }
-
                     when (target) {
                             MainPage.HOME -> HomePage(
                                 videos = videos,
@@ -1553,6 +1524,35 @@ private fun FrameNativeApp(
                             }
                         }
                     }
+        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
+            val bottomFadePageBg = PageBg
+            Box(
+                Modifier.fillMaxSize()
+                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+            ) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(145.dp)
+                        .drawWithCache {
+                            val verticalFade = Brush.verticalGradient(
+                                0f to Color.Transparent,
+                                0.20f to Color.Transparent,
+                                0.48f to bottomFadePageBg.copy(alpha = 0.04f),
+                                0.76f to bottomFadePageBg.copy(alpha = 0.18f),
+                                1f to bottomFadePageBg.copy(alpha = 0.42f),
+                                startY = 0f,
+                                endY = size.height
+                            )
+                            onDrawWithContent {
+                                drawContent()
+                                drawRect(verticalFade)
+                            }
+                        }
+                )
+            }
+        }
+
             }
 
           } else {
