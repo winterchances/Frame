@@ -1601,7 +1601,7 @@ private fun FrameNativeApp(
             ) {
                 Box(
                     Modifier.fillMaxSize().blur(5.dp * maxOf(clearDialogProgress, importDialogProgress))
-                        .background(Color.Black.copy(alpha = .28f * (1f - maxOf(clearDialogProgress, clearCacheDialogProgress, importDialogProgress))))
+                        .background(Color.Black.copy(alpha = .28f * (1f - maxOf(clearDialogProgress, importDialogProgress))))
                         .clickable(
                             indication = null,
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
