@@ -2628,7 +2628,7 @@ private fun FrameNativeApp(
                                             }
                                         }
                                     }
-                                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
+                                    Column(Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(detailScrollState).padding(horizontal = 18.dp)) {
                                         VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
