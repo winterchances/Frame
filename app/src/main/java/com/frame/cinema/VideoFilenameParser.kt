@@ -198,9 +198,15 @@ internal fun matchingVideoDetailSearchValues(video: VideoItem, query: String): L
         com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
     }.getOrNull() ?: return emptyList()
 
-    return listOf("production", "platform")
-        .mapNotNull { key -> (details[key] as? String)?.trim()?.takeIf { it.isNotEmpty() } }
-        .filter { it.contains(normalized, ignoreCase = true) }
+    val values = mutableListOf<String>()
+    (details["genre"] as? String)?.let(values::add)
+    (details["tags"] as? List<*>)?.filterIsInstance<String>()?.forEach(values::add)
+    (details["production"] as? String)?.let(values::add)
+    (details["platform"] as? String)?.let(values::add)
+
+    return values.map(String::trim)
+        .filter { it.isNotEmpty() && it.contains(normalized, ignoreCase = true) }
+        .distinct()
 }
 
 fun matchesVideoLibrarySearch(video: VideoItem, query: String): Boolean {
