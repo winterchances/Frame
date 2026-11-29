@@ -2531,8 +2531,8 @@ private fun FrameNativeApp(
                             val visibleFields = if (videoDetailsEditing) fields else fields.filter { it.second.isNotBlank() }
                             val showTips = videoDetailsEditing || details.tips.isNotBlank()
                             val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
-                            val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
-                            val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 13.sp, lineHeight = 18.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Column(Modifier.fillMaxSize()) {
                                 Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
                                     Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(rememberScrollState())) {
@@ -2634,7 +2634,7 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTags) {
-                                            Spacer(Modifier.height(16.dp))
+                                            Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text("标签", Modifier.width(66.dp), style = detailLabelStyle)
                                                 FlowRow(
@@ -2650,7 +2650,7 @@ private fun FrameNativeApp(
                                                                 } else Modifier)
                                                                 .padding(horizontal = 11.dp, vertical = 6.dp)
                                                         ) {
-                                                            Text(tag, color = MutedText, fontSize = 12.sp, softWrap = true)
+                                                            Text(tag, color = MutedText, fontSize = 14.sp, lineHeight = 20.sp, softWrap = true)
                                                         }
                                                     }
                                                     if (videoDetailsEditing) {
@@ -2672,11 +2672,11 @@ private fun FrameNativeApp(
                                                                 singleLine = true,
                                                                 decorationBox = { inner ->
                                                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", color = MutedText.copy(alpha = .65f), fontSize = 13.sp)
+                                                                        if (videoDetailsTagInput.isEmpty()) Text("输入标签", style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
                                                                         inner()
                                                                     }
                                                                 },
-                                                                textStyle = detailTextStyle.copy(fontSize = 13.sp)
+                                                                textStyle = detailTextStyle
                                                             )
                                                         }
                                                     }
@@ -2685,9 +2685,9 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTips) {
-                                            Spacer(Modifier.height(16.dp))
+                                            Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("附记", Modifier.width(66.dp), style = detailLabelStyle.copy(lineHeight = 22.sp, fontWeight = FontWeight.Medium))
+                                                Text("附记", Modifier.width(66.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
