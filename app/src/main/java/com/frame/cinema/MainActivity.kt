@@ -2532,7 +2532,7 @@ private fun FrameNativeApp(
                         val detailVideo = videos.firstOrNull { it.id == videoDetailsTarget?.id } ?: videoDetailsTarget
                         if (detailVideo != null) {
                             val details = videoDetailsDraft
-                            val fields = listOf("类型" to details.genre, "制作组" to details.production, "平台" to details.platform)
+                            val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform)
                             val visibleFields = if (videoDetailsEditing) fields else fields.filter { it.second.isNotBlank() }
                             val showTips = videoDetailsEditing || details.tips.isNotBlank()
                             val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
@@ -2611,14 +2611,14 @@ private fun FrameNativeApp(
                                         visibleFields.forEachIndexed { index, field ->
                                             if (index > 0) Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text(field.first, Modifier.width(66.dp), style = detailLabelStyle)
+                                                Text(field.first, Modifier.width(58.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = field.second,
                                                         onValueChange = { value ->
                                                             videoDetailsDraft = when (field.first) {
                                                                 "类型" -> videoDetailsDraft.copy(genre = value)
-                                                                "制作组" -> videoDetailsDraft.copy(production = value)
+                                                                "制作" -> videoDetailsDraft.copy(production = value)
                                                                 else -> videoDetailsDraft.copy(platform = value)
                                                             }
                                                         },
@@ -2641,7 +2641,7 @@ private fun FrameNativeApp(
                                         if (showTags) {
                                             Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("标签", Modifier.width(66.dp), style = detailLabelStyle)
+                                                Text("标签", Modifier.width(58.dp), style = detailLabelStyle)
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -2692,7 +2692,7 @@ private fun FrameNativeApp(
                                         if (showTips) {
                                             Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                                                Text("附记", Modifier.width(66.dp).padding(top = 10.dp), style = detailLabelStyle)
+                                                Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
