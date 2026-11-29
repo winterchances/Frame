@@ -204,7 +204,7 @@ internal fun RecordsPage(
     onOpenMovieReviews: (VideoItem) -> Unit,
     onOpenStandaloneMovieReview: (ReviewEntry) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
-    onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean) -> Unit,
+    onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
     onTargetHandled: () -> Unit
 ) {
@@ -412,6 +412,7 @@ internal fun RecordsPage(
                 }
             }
     }
+    val recordGroupVideos = remember(recordItems) { recordItems.mapNotNull { it.first } }
     val hasRecords = recordItems.isNotEmpty()
     LaunchedEffect(targetReviewId, targetVideoId, recordItems) {
         val videoTargetId = targetVideoId
@@ -537,7 +538,7 @@ internal fun RecordsPage(
                             .pointerInput(video.id) {
                                 detectTapGestures(onLongPress = {
                                     if (recordCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                                        onLongRecordCard(video, recordCardBounds, expanded)
+                                        onLongRecordCard(video, recordCardBounds, expanded, recordGroupVideos)
                                     }
                                 })
                             }
