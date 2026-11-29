@@ -66,6 +66,7 @@ internal fun MovieReviewDetailPage(
 
     LaunchedEffect(textFieldValue.selection, textLayoutResult, imeVisible, isEditing) {
         if (imeVisible && isEditing) {
+            kotlinx.coroutines.delay(300)
             val cursorRect = textLayoutResult?.getCursorRect(textFieldValue.selection.end)
             if (cursorRect != null) {
                 withFrameNanos { }
