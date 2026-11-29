@@ -29,7 +29,9 @@ data class MovieReviewEntry(
     val content: String,
     val createdAt: Long,
     val updatedAt: Long = createdAt,
-    val standaloneReviewId: Long? = null
+    val standaloneReviewId: Long? = null,
+    val coverPath: String? = null,
+    val rating: Float = 0f
 )
 
 data class BackupWatchTime(val videoId: Long, val dayKey: String, val durationMs: Long)
@@ -90,7 +92,7 @@ data class SubtitlePreference(val selectedUri: String? = null, val enabled: Bool
 data class SubtitleTrackEntry(val uri: String, val name: String, val manual: Boolean = true)
 data class VideoFolderSource(val treeUri: String, val relativePath: String)
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 16) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 17) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE videos (
@@ -142,7 +144,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             content TEXT NOT NULL,
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL,
-            standalone_review_id INTEGER
+            standalone_review_id INTEGER,
+            cover_path TEXT,
+            rating REAL NOT NULL DEFAULT 0
         )""".trimIndent())
         listOf("全部分类", "我的最爱").forEachIndexed { index, name ->
             val values = ContentValues().apply { put("name", name); put("position", index) }
@@ -222,6 +226,16 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
         if (oldVersion < 16) {
             db.execSQL("ALTER TABLE videos ADD COLUMN details_json TEXT")
+        }
+        if (oldVersion < 17) {
+            db.execSQL("ALTER TABLE movie_reviews ADD COLUMN cover_path TEXT")
+            db.execSQL("ALTER TABLE movie_reviews ADD COLUMN rating REAL NOT NULL DEFAULT 0")
+            db.execSQL("""
+                UPDATE movie_reviews
+                SET cover_path = (SELECT thumb_path FROM videos WHERE videos.id = movie_reviews.video_id),
+                    rating = COALESCE((SELECT rating FROM videos WHERE videos.id = movie_reviews.video_id), 0)
+                WHERE standalone_review_id IS NULL
+            """.trimIndent())
         }
         if (oldVersion < 5) {
             db.execSQL("""
@@ -503,7 +517,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
     }
 
     @Synchronized fun allMovieReviews(): List<MovieReviewEntry> = readableDatabase.rawQuery(
-        "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id FROM movie_reviews ORDER BY created_at DESC, id DESC", null
+        "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews ORDER BY created_at DESC, id DESC", null
     ).use { cursor ->
         buildList {
             while (cursor.moveToNext()) {
@@ -514,19 +528,23 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     content = cursor.getString(3),
                     createdAt = cursor.getLong(4),
                     updatedAt = cursor.getLong(5),
-                    standaloneReviewId = if (cursor.isNull(6)) null else cursor.getLong(6)
+                    standaloneReviewId = if (cursor.isNull(6)) null else cursor.getLong(6),
+                    coverPath = if (cursor.isNull(7)) null else cursor.getString(7),
+                    rating = cursor.getFloat(8)
                 ))
             }
         }
     }
 
-    @Synchronized fun addMovieReview(videoId: Long, title: String, content: String, now: Long): Long {
+    @Synchronized fun addMovieReview(videoId: Long, title: String, content: String, now: Long, coverPath: String?, rating: Float): Long {
         val values = ContentValues().apply {
             put("video_id", videoId)
             put("title", title)
             put("content", content)
             put("created_at", now)
             put("updated_at", now)
+            put("cover_path", coverPath)
+            put("rating", rating.coerceIn(0f, 5f))
         }
         return writableDatabase.insert("movie_reviews", null, values)
     }
@@ -539,8 +557,19 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("content", content)
             put("created_at", now)
             put("updated_at", now)
+            putNull("cover_path")
+            put("rating", 0f)
         }
         return writableDatabase.insert("movie_reviews", null, values)
+    }
+
+    @Synchronized fun updateMovieReviewRating(videoId: Long, rating: Float) {
+        writableDatabase.update(
+            "movie_reviews",
+            ContentValues().apply { put("rating", rating.coerceIn(0f, 5f)) },
+            "video_id=? AND standalone_review_id IS NULL",
+            arrayOf(videoId.toString())
+        )
     }
 
     @Synchronized fun updateStandaloneReviewRating(id: Long, rating: Float) {
