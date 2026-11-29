@@ -1580,7 +1580,6 @@ private fun FrameNativeApp(
         }
 
         if (playing == null) {
-            val bottomFadePageBg = PageBg
             Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
                 if (page == MainPage.LIBRARY && libraryMultiSelectMode && movieReviewScreen == null) {
                     CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
@@ -1610,6 +1609,7 @@ private fun FrameNativeApp(
                         )
                     }
                 }
+        }
             }
         }
         }
@@ -1691,7 +1691,6 @@ private fun FrameNativeApp(
                     }
                 }
                 }
-        }
 
         if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
