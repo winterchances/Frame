@@ -87,7 +87,7 @@ internal fun MovieReviewDetailPage(
 
     Column(Modifier.fillMaxSize().background(PageBg).imePadding()) {
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 40.dp).height(40.dp).padding(horizontal = 12.dp),
+            Modifier.fillMaxWidth().statusBarsPadding().padding(top = 24.dp).height(40.dp).padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -131,7 +131,7 @@ internal fun MovieReviewDetailPage(
         }
         Column(
             Modifier.weight(1f).fillMaxWidth()
-                .padding(horizontal = 20.dp).padding(top = 24.dp)
+                .padding(horizontal = 20.dp).padding(top = 12.dp)
         ) {
             MovieReviewWorkHeader(video, onRate)
             Column(
@@ -144,7 +144,7 @@ internal fun MovieReviewDetailPage(
                     fontSize = 12.sp,
                     color = Color(0xFFAAAAAA)
                 )
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(10.dp))
                 if (isEditing) {
                     BasicTextField(
                         value = textFieldValue,
@@ -203,11 +203,11 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 18.dp),
+        Modifier.fillMaxWidth().padding(bottom = 8.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
-            Modifier.fillMaxWidth().defaultMinSize(minHeight = 68.dp),
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             VideoCardTitle(
@@ -225,7 +225,7 @@ private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
                 textAlign = TextAlign.Start
             )
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(3.dp))
         RatingStars(
             video.rating,
             14.dp,
