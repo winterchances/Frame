@@ -1015,9 +1015,13 @@ private fun FrameNativeApp(
                         it.progress.isFinite()
                 })
                 require(backup.videos.map { it.uri }.distinct().size == backup.videos.size)
-                val ids = backup.videos.map { it.id }.toSet()
-                require(backup.reviews.all { it.content.isNotBlank() && (it.videoId == null || it.videoId in ids) })
-                require(backup.movieReviews.orEmpty().all { it.content.isNotBlank() && it.videoId in ids })
+                val standaloneReviewIds = backup.reviews.filter {
+                    it.videoId == null && it.standaloneGroupId == null
+                }.map { it.id }.toSet()
+                require(backup.reviews.all { it.content.isNotBlank() && (it.videoId == null || it.videoId in backup.videos.map { video -> video.id }.toSet()) })
+                require(backup.movieReviews.orEmpty().all {
+                    it.content.isNotBlank() && (it.standaloneReviewId == null || it.standaloneReviewId in standaloneReviewIds)
+                })
                 backup
             } catch (_: Exception) {
                 notify("文件格式错误")
