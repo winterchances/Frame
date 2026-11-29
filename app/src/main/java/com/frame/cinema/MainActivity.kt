@@ -667,7 +667,8 @@ private fun FrameNativeApp(
     SideEffect { onCategoryDrawerOverlay(categoryDrawerProgress) }
     LaunchedEffect(contextMenuOpen) {
         if (!contextMenuOpen && contextMenuVideo != null) {
-            delay(260)
+            // Keep the crisp floating card in place until the backdrop blur has fully cleared.
+            delay(440)
             contextMenuVideo = null
             contextMenuFromRecords = false
             contextMenuBounds = null
@@ -823,6 +824,14 @@ private fun FrameNativeApp(
         videoDetailsEditing = false
         selected = video
         contextMenuOpen = false
+        contextMenuVideo = null
+        contextMenuFromRecords = false
+        contextMenuBounds = null
+        contextMenuStartBounds = null
+        contextMenuViewportBounds = null
+        contextMenuStickyHeaderBounds = null
+        contextMenuNavigationBounds = null
+        contextMenuFabBounds = null
         sheet = SheetType.VIDEO_DETAILS
     }
     fun notify(message: String) {
@@ -2770,7 +2779,7 @@ private fun FrameNativeApp(
                 val menuAnchorWidth = with(density) { startBounds.width.toDp() }
                 val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
                 val menuWidth = minOf(196.dp, maxWidth - 32.dp)
-                val menuHeight = if (contextMenuFromRecords) 42.dp * 4 + 12.dp else 42.dp * 8 + 8.dp
+                val menuHeight = if (contextMenuFromRecords) 42.dp * 4 + 12.dp else 42.dp * 7 + 8.dp
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
                 val safeTop = 60.dp
@@ -2881,7 +2890,6 @@ private fun FrameNativeApp(
                             sheet = SheetType.DELETE_RECORD_CARD
                         }
                     } else {
-                        ContextMenuAction(Icons.Outlined.PlayArrow, "立即播放") { contextMenuOpen = false; playVideo(video) }
                         ContextMenuAction(Icons.Outlined.RateReview, "记录感想") { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏") { repository.favorite(video.id); refresh(); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类") { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
