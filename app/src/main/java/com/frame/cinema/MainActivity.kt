@@ -3067,7 +3067,7 @@ private fun FrameNativeApp(
 
                                         if (showTips) {
                                             Spacer(Modifier.height(10.dp))
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.Top) {
                                                 Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
@@ -3093,7 +3093,7 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTags) {
-                                            Spacer(Modifier.height(8.dp))
+                                            Spacer(Modifier.height(4.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                                                 Box(Modifier.width(58.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
                                                     Text("标签", style = detailLabelStyle)
@@ -3105,7 +3105,7 @@ private fun FrameNativeApp(
                                                 ) {
                                                     details.tags.orEmpty().forEach { tag ->
                                                         Box(
-                                                            Modifier.padding(top = 4.dp)
+                                                            Modifier.padding(top = 6.dp)
                                                                 .clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface)
                                                                 .then(if (videoDetailsEditing) Modifier.noRippleClickable {
                                                                     videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
@@ -3815,20 +3815,20 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             }
             if (details.tips.isNotBlank()) {
                 Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = labelStyle)
                     Text(details.tips, Modifier.weight(1f).padding(top = 8.dp), style = bodyStyle.copy(lineHeight = 22.sp))
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.width(58.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
                         Text("标签", style = labelStyle)
                     }
                     FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.tags.orEmpty().forEach { tag ->
-                            Box(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
                                 Text(tag, style = bodyStyle.copy(color = MutedText), softWrap = true)
                             }
                         }
