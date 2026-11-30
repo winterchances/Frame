@@ -597,6 +597,9 @@ internal fun RecordsPage(
                                     maxLines = 1,
                                     showEnglish = true
                                 )
+                                if (video.fileDeleted) {
+                                    Text("原视频已删除", color = MutedText, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                                }
                                 Spacer(Modifier.weight(1f))
                                 RatingStars(
                                     video.rating,
@@ -609,7 +612,7 @@ internal fun RecordsPage(
                                 Spacer(Modifier.weight(1f))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (video.fileDeleted) video.date + " · 原视频已删除" else if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
+                                        if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
                                         color = MutedText,
                                         fontSize = 12.sp,
                                         lineHeight = 16.sp,
@@ -900,6 +903,9 @@ internal fun RecordsPage(
                                     maxLines = 1,
                                     showEnglish = true
                                 )
+                                if (video.fileDeleted) {
+                                    Text("原视频已删除", color = MutedText, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                                }
                                 Spacer(Modifier.weight(1f))
                                 RatingStars(
                                     entry.rating,
@@ -1290,6 +1296,9 @@ internal fun RecordCardContextPreview(
                     maxLines = 1,
                     showEnglish = true
                 )
+                if (video.fileDeleted) {
+                    Text("原视频已删除", color = MutedText, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
+                }
                 Spacer(Modifier.weight(1f))
                 RatingStars(video.rating, 14.dp, onRate = {}, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 Spacer(Modifier.height(4.dp))
