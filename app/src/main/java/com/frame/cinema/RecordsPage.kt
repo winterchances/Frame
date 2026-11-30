@@ -304,6 +304,12 @@ internal fun RecordsPage(
     val sortedReviewsByVideo = remember(reviewsByVideo) {
         reviewsByVideo.mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
     }
+    val sortedReviewsByStandaloneGroup = remember(reviews) {
+        reviews.asSequence()
+            .filter { it.standaloneGroupId != null }
+            .groupBy { it.standaloneGroupId!! }
+            .mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
+    }
     val targetReviewStandaloneGroupId = remember(reviews, targetReviewId) {
         targetReviewId?.let { targetId ->
             reviews.firstOrNull { it.id == targetId }?.standaloneGroupId
@@ -442,7 +448,7 @@ internal fun RecordsPage(
             listState.animateScrollToItem(5 + videoIndex)
         } else {
             val standaloneRootId = standaloneReviews.firstOrNull { root ->
-                root.id == targetId || reviews.any { it.id == targetId && it.standaloneGroupId == root.id }
+                root.id == targetId || sortedReviewsByStandaloneGroup[root.id].orEmpty().any { it.id == targetId }
             }?.id
             val standaloneIndex = recordItems.indexOfFirst { it.second?.id == standaloneRootId }
             if (standaloneIndex >= 0) {
@@ -542,6 +548,17 @@ internal fun RecordsPage(
                     val entries = sortedReviewsByVideo[video.id].orEmpty()
                     val completed = video.status == "watched" || video.progress >= 100f
                     val expanded = expandedVideoReviews[video.id] ?: true
+                    val highlightedEntryId = entries.firstOrNull {
+                        it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
+                    }?.id
+                    val targetEntryBringIntoViewRequester = remember(video.id, highlightedEntryId) {
+                        if (highlightedEntryId != null) BringIntoViewRequester() else null
+                    }
+                    val highlightedTextColor by androidx.compose.animation.animateColorAsState(
+                        if (highlightedEntryId != null) ActiveAccent else MainText.copy(alpha = 0.78f),
+                        animationSpec = tween(420),
+                        label = "record-review-highlight-${video.id}"
+                    )
                     var recordCardBounds by remember(video.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                     Column(
                         Modifier.fillMaxWidth()
@@ -715,6 +732,14 @@ internal fun RecordsPage(
                             label = "record-timeline-spacing-${video.id}"
                         )
                         Spacer(Modifier.height(timelineTopSpacing))
+                        LaunchedEffect(highlightedEntryId, expanded) {
+                            if (highlightedEntryId != null && expanded) {
+                                delay(360)
+                                targetEntryBringIntoViewRequester?.bringIntoView()
+                                delay(1500)
+                                onTargetHandled()
+                            }
+                        }
                         AnimatedVisibility(
                             visible = expanded,
                             enter = expandVertically(
@@ -735,21 +760,8 @@ internal fun RecordsPage(
                         ) {
                             Column(Modifier.fillMaxWidth()) {
                                 entries.forEachIndexed { index, entry ->
-                                    val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
-                                    val entryHighlight = entry.id == targetReviewId || targetReviewStandaloneGroupId == entry.id
-                                    LaunchedEffect(targetReviewId, expanded) {
-                                        if (entryHighlight && expanded) {
-                                            delay(360)
-                                            entryBringIntoView.bringIntoView()
-                                            delay(1500)
-                                            onTargetHandled()
-                                        }
-                                    }
-                                    val entryTextColor by androidx.compose.animation.animateColorAsState(
-                                        if (entryHighlight) ActiveAccent else MainText.copy(alpha = 0.78f),
-                                        animationSpec = tween(420),
-                                        label = "record-review-highlight-${entry.id}"
-                                    )
+                                    val entryHighlight = entry.id == highlightedEntryId
+                                    val entryTextColor = if (entryHighlight) highlightedTextColor else MainText.copy(alpha = 0.78f)
                                     val timelineAccent = ActiveAccent
                                     Row(
                                         Modifier.fillMaxWidth().drawBehind {
@@ -787,7 +799,7 @@ internal fun RecordsPage(
                                         Spacer(Modifier.width(14.dp))
                                         Column(
                                             Modifier.weight(1f).padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                                                .bringIntoViewRequester(entryBringIntoView)
+                                                .then(if (entryHighlight) targetEntryBringIntoViewRequester?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier else Modifier)
                                                 .noRippleClickable { onEdit(entry) }
                                         ) {
                                             Row(
@@ -961,7 +973,7 @@ internal fun RecordsPage(
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                "${1 + reviews.count { it.standaloneGroupId == entry.id }} 条",
+                                "${1 + sortedReviewsByStandaloneGroup[entry.id].orEmpty().size} 条",
                                 modifier = Modifier,
                                 color = MutedText,
                                 fontSize = 13.sp,
@@ -975,7 +987,7 @@ internal fun RecordsPage(
                                         exportingStandaloneReviewId = entry.id
                                         exportScope.launch {
                                             var bitmap: Bitmap? = null
-                                            val timelineEntries = listOf(entry) + reviews.filter { it.standaloneGroupId == entry.id }.sortedByDescending { it.createdAt }
+                                            val timelineEntries = listOf(entry) + sortedReviewsByStandaloneGroup[entry.id].orEmpty()
                                             val saved = try {
                                                 bitmap = withContext(Dispatchers.Default) {
                                                     createStandaloneReviewExportBitmap(entry, timelineEntries)
@@ -1045,7 +1057,7 @@ internal fun RecordsPage(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             val timelineEntries = listOf(entry) +
-                                reviews.filter { it.standaloneGroupId == entry.id }.sortedByDescending { it.createdAt }
+                                sortedReviewsByStandaloneGroup[entry.id].orEmpty()
                             timelineEntries.forEachIndexed { index, timelineEntry ->
                                 val timelineAccent = ActiveAccent
                                 Row(
