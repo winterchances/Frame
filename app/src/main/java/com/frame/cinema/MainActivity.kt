@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.app.Activity
+import android.app.RecoverableSecurityException
 import android.content.Intent
 import android.provider.MediaStore
 import android.content.ComponentName
@@ -2800,6 +2801,26 @@ private fun FrameNativeApp(
                                         } catch (error: Exception) {
                                             pendingLocalVideoDeleteId = null
                                             notify("无法请求系统删除授权")
+                                        }
+                                    } else if (mediaUri != null && Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                                        try {
+                                            val deleted = context.contentResolver.delete(mediaUri, null, null) > 0
+                                            if (deleted) {
+                                                repository.markLocalVideoDeleted(videoId)
+                                                pendingLocalVideoDeleteId = null
+                                                refresh()
+                                                notify("本地视频已删除，观影记录已保留")
+                                            } else {
+                                                pendingLocalVideoDeleteId = null
+                                                notify("未能删除本地视频")
+                                            }
+                                        } catch (error: RecoverableSecurityException) {
+                                            localVideoDeleteLauncher.launch(
+                                                IntentSenderRequest.Builder(error.userAction.actionIntent.intentSender).build()
+                                            )
+                                        } catch (error: Exception) {
+                                            pendingLocalVideoDeleteId = null
+                                            notify("无法删除本地视频")
                                         }
                                     } else if (repository.deleteFolderVideo(videoId)) {
                                         repository.markLocalVideoDeleted(videoId)
