@@ -3014,11 +3014,11 @@ private fun FrameNativeApp(
                                             fontWeight = FontWeight.Medium,
                                             maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
                                         Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider.copy(alpha = 0.65f)))
-                                        Spacer(Modifier.height(12.dp))
+                                        Spacer(Modifier.height(8.dp))
 
                                         visibleFields.forEachIndexed { index, field ->
                                             val fieldBringIntoViewRequester = remember(field.first) { BringIntoViewRequester() }
-                                            if (index > 0) Spacer(Modifier.height(12.dp))
+                                            if (index > 0) Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(field.first, Modifier.width(58.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
@@ -3052,7 +3052,7 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTips) {
-                                            Spacer(Modifier.height(12.dp))
+                                            Spacer(Modifier.height(10.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                                                 Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
@@ -3079,9 +3079,11 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTags) {
-                                            Spacer(Modifier.height(12.dp))
+                                            Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                                                Text("标签", Modifier.width(58.dp).padding(top = 8.dp), style = detailLabelStyle)
+                                                Box(Modifier.width(58.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
+                                                    Text("标签", style = detailLabelStyle)
+                                                }
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3788,26 +3790,28 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
             VideoCardTitle(video.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp), fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
             Spacer(Modifier.fillMaxWidth().height(.5.dp).background(LocalFramePalette.current.divider.copy(alpha = .65f)))
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(8.dp))
             val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform).filter { it.second.isNotBlank() }
             fields.forEachIndexed { index, field ->
-                if (index > 0) Spacer(Modifier.height(12.dp))
+                if (index > 0) Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(field.first, Modifier.width(58.dp), style = labelStyle)
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
             if (details.tips.isNotBlank()) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = labelStyle)
                     Text(details.tips, Modifier.weight(1f).padding(top = 8.dp), style = bodyStyle.copy(lineHeight = 22.sp))
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                    Text("标签", Modifier.width(58.dp).padding(top = 8.dp), style = labelStyle)
+                    Box(Modifier.width(58.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
+                        Text("标签", style = labelStyle)
+                    }
                     FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.tags.orEmpty().forEach { tag ->
                             Box(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
