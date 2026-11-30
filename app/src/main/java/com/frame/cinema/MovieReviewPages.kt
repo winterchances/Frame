@@ -147,7 +147,7 @@ internal fun MovieReviewDetailPage(
                     fontSize = 12.sp,
                     color = Color(0xFFAAAAAA)
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(18.dp))
                 Box(
                     Modifier.fillMaxWidth()
                         .height(0.5.dp)
@@ -212,7 +212,7 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(bottom = 6.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
