@@ -579,7 +579,7 @@ internal fun RecordsPage(
                                     .shadow(2.dp, RoundedCornerShape(10.dp), ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(PosterBrush(video.bgIndex))
-                                    .noRippleClickable { onPlayVideo(video) }
+                                    .then(if (video.fileDeleted) Modifier else Modifier.noRippleClickable { onPlayVideo(video) })
                             ) { Thumbnail(video, Modifier.fillMaxSize()) }
                             Column(
                                 Modifier.weight(1f).height(106.dp)
@@ -609,7 +609,7 @@ internal fun RecordsPage(
                                 Spacer(Modifier.weight(1f))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
+                                        if (video.fileDeleted) video.date + " · 原视频已删除" else if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
                                         color = MutedText,
                                         fontSize = 12.sp,
                                         lineHeight = 16.sp,
@@ -807,8 +807,8 @@ internal fun RecordsPage(
                                                     )
                                                     Text(
                                                         formatTime(positionMs),
-                                                        modifier = Modifier.noRippleClickable { onSeekToTimestamp(video, positionMs) },
-                                                        color = ActiveAccent,
+                                                        modifier = if (video.fileDeleted) Modifier else Modifier.noRippleClickable { onSeekToTimestamp(video, positionMs) },
+                                                        color = if (video.fileDeleted) MutedText else ActiveAccent,
                                                         fontSize = 10.sp,
                                                         lineHeight = 14.sp,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
