@@ -48,8 +48,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
@@ -665,24 +668,23 @@ private fun FrameNativeApp(
         animationSpec = tween(if (showImportDataDialog) 300 else 240, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f)),
         label = "import-data-backdrop-progress"
     )
-    val movieReviewNavigationOffset by animateDpAsState(
-        targetValue = if (movieReviewScreen != null) -LocalConfiguration.current.screenWidthDp.dp / 12f else 0.dp,
-        animationSpec = tween(
-            if (movieReviewScreen != null) 260 else 300,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing
-        ),
-        label = "movie-review-navigation-follow"
-    )
-    val movieReviewNavigationAlpha by animateFloatAsState(
-        targetValue = if (movieReviewScreen != null) 0f else 1f,
-        animationSpec = tween(
-            if (movieReviewScreen != null) 260 else 300,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing
-        ),
-        label = "movie-review-navigation-alpha"
+    val movieReviewTransition = updateTransition(
+        targetState = movieReviewScreen,
+        label = "movie-review-page"
     )
     val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
-    val showMovieReviewNavigation = movieReviewScreen == null || movieReviewNavigationOffset > movieReviewNavigationExitOffset + 1.dp
+    val movieReviewNavigationOffset by movieReviewTransition.animateDp(
+        label = "movie-review-navigation-follow"
+    ) { reviewScreen ->
+        if (reviewScreen != null) movieReviewNavigationExitOffset else 0.dp
+    }
+    val movieReviewNavigationAlpha by movieReviewTransition.animateFloat(
+        label = "movie-review-navigation-alpha"
+    ) { reviewScreen ->
+        if (reviewScreen != null) 0f else 1f
+    }
+    val showMovieReviewNavigation =
+        movieReviewTransition.currentState == null || movieReviewTransition.targetState == null
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
         tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -1343,8 +1345,7 @@ private fun FrameNativeApp(
                                 onMore = { selected = it; sheet = SheetType.DELETE_RECENT }
                             )
                             MainPage.RECORDS -> CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
-                                androidx.compose.animation.AnimatedContent(
-                                targetState = movieReviewScreen,
+                                movieReviewTransition.AnimatedContent(
                                 transitionSpec = {
                                     val initialDepth = when (initialState) {
                                         null -> 0
@@ -1366,8 +1367,7 @@ private fun FrameNativeApp(
                                         (slideInHorizontally(tween(300)) { -it / 12 } + fadeIn(tween(300))) togetherWith
                                             (slideOutHorizontally(tween(260)) { it / 12 } + fadeOut(tween(260)))
                                     }
-                                },
-                                label = "movie-review-page"
+                                }
                             ) { reviewScreen ->
                                 val standaloneReviewRoot = reviewEntries.firstOrNull {
                                     it.id == movieReviewStandaloneId && it.videoId == null && it.standaloneGroupId == null
