@@ -674,7 +674,7 @@ private fun FrameNativeApp(
         label = "movie-review-navigation-follow"
     )
     val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
-    val showMovieReviewNavigation = movieReviewScreen == null || movieReviewNavigationOffset > movieReviewNavigationExitOffset
+    val showMovieReviewNavigation = movieReviewScreen == null || movieReviewNavigationOffset > movieReviewNavigationExitOffset + 1.dp
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
         tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
