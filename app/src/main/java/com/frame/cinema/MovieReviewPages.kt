@@ -62,15 +62,18 @@ internal fun MovieReviewDetailPage(
     var isEditing by rememberSaveable(stateKey, entry?.id) { mutableStateOf(entry == null) }
     val bodyScrollState = rememberScrollState()
     val bodyBringIntoViewRequester = remember { BringIntoViewRequester() }
-    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val density = LocalDensity.current
+    val imeVisible = WindowInsets.ime.getBottom(density) > 0
 
-    LaunchedEffect(textFieldValue.selection, textLayoutResult, imeVisible, isEditing) {
+    LaunchedEffect(textFieldValue.selection, textLayoutResult, imeVisible, isEditing, density) {
         if (imeVisible && isEditing) {
             kotlinx.coroutines.delay(300)
             val cursorRect = textLayoutResult?.getCursorRect(textFieldValue.selection.end)
             if (cursorRect != null) {
                 withFrameNanos { }
-                bodyBringIntoViewRequester.bringIntoView(cursorRect)
+                bodyBringIntoViewRequester.bringIntoView(
+                    cursorRect.copy(bottom = cursorRect.bottom + with(density) { 12.dp.toPx() })
+                )
             }
         }
     }
