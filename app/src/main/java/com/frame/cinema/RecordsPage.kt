@@ -1217,7 +1217,7 @@ private fun RecordsStatsOverlay(
     var statsOffset by remember(listState) { mutableStateOf<Float?>(null) }
 
     LaunchedEffect(listState) {
-        kotlinx.coroutines.flow.snapshotFlow {
+        androidx.compose.runtime.snapshotFlow {
             listState.layoutInfo.visibleItemsInfo
                 .firstOrNull { it.key == "records-stat-panel" }
                 ?.offset?.toFloat()
