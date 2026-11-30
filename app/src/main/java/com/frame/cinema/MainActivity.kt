@@ -1730,7 +1730,7 @@ private fun FrameNativeApp(
         }
         }
 
-        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null && showMovieReviewNavigation) {
+        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
