@@ -212,7 +212,6 @@ internal fun RecordsPage(
     onViewportBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit,
     onStickyHeaderBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit
 ) {
-    val softListFlingBehavior = rememberSoftListFlingBehavior()
     var showRecordSortMenu by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val exportScope = rememberCoroutineScope()
@@ -485,7 +484,7 @@ internal fun RecordsPage(
                 Text("记录", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.graphicsLayer { alpha = 0f })
             }
         }
-        LazyColumn(state = listState, flingBehavior = softListFlingBehavior, modifier = Modifier.fillMaxSize().clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
             item(key = "records-large-title") {
                 Row(
                     Modifier.fillMaxWidth().zIndex(1f)
