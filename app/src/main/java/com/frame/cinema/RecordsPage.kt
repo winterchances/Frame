@@ -1060,63 +1060,63 @@ internal fun RecordsPage(
                                 sortedReviewsByStandaloneGroup[entry.id].orEmpty()
                             Column(Modifier.fillMaxWidth()) {
                                 timelineEntries.forEachIndexed { index, timelineEntry ->
-                                val timelineAccent = ActiveAccent
-                                Row(
-                                    Modifier.fillMaxWidth().drawBehind {
-                                        val axisX = 7.dp.toPx()
-                                        val dotCenterY = 8.dp.toPx()
-                                        val lineWidth = 0.8.dp.toPx()
-                                        val lineColor = timelineAccent.copy(alpha = 0.32f)
-                                        val dotColor = timelineAccent.copy(alpha = 0.48f)
-                                        if (timelineEntries.size > 1) {
-                                            val dotRadius = 3.dp.toPx()
-                                            if (index > 0) {
-                                                drawLine(
-                                                    lineColor,
-                                                    Offset(axisX, 0f),
-                                                    Offset(axisX, dotCenterY - dotRadius),
-                                                    strokeWidth = lineWidth
-                                                )
+                                    val timelineAccent = ActiveAccent
+                                    Row(
+                                        Modifier.fillMaxWidth().drawBehind {
+                                            val axisX = 7.dp.toPx()
+                                            val dotCenterY = 8.dp.toPx()
+                                            val lineWidth = 0.8.dp.toPx()
+                                            val lineColor = timelineAccent.copy(alpha = 0.32f)
+                                            val dotColor = timelineAccent.copy(alpha = 0.48f)
+                                            if (timelineEntries.size > 1) {
+                                                val dotRadius = 3.dp.toPx()
+                                                if (index > 0) {
+                                                    drawLine(
+                                                        lineColor,
+                                                        Offset(axisX, 0f),
+                                                        Offset(axisX, dotCenterY - dotRadius),
+                                                        strokeWidth = lineWidth
+                                                    )
+                                                }
+                                                if (index < timelineEntries.lastIndex) {
+                                                    drawLine(
+                                                        lineColor,
+                                                        Offset(axisX, dotCenterY + dotRadius),
+                                                        Offset(axisX, size.height),
+                                                        strokeWidth = lineWidth
+                                                    )
+                                                }
                                             }
-                                            if (index < timelineEntries.lastIndex) {
-                                                drawLine(
-                                                    lineColor,
-                                                    Offset(axisX, dotCenterY + dotRadius),
-                                                    Offset(axisX, size.height),
-                                                    strokeWidth = lineWidth
-                                                )
-                                            }
+                                            drawCircle(
+                                                color = dotColor,
+                                                radius = 3.dp.toPx(),
+                                                center = Offset(axisX, dotCenterY)
+                                            )
                                         }
-                                        drawCircle(
-                                            color = dotColor,
-                                            radius = 3.dp.toPx(),
-                                            center = Offset(axisX, dotCenterY)
-                                        )
-                                    }
-                                ) {
-                                    Spacer(Modifier.width(14.dp))
-                                    Column(
-                                        Modifier.weight(1f)
-                                            .padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                                            .then(if (timelineEntry.id == entry.id) Modifier.bringIntoViewRequester(entryBringIntoView) else Modifier)
-                                            .noRippleClickable { onEdit(timelineEntry) }
                                     ) {
-                                        Text(
-                                            SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(timelineEntry.createdAt)),
-                                            color = MutedText.copy(alpha = 0.8f),
-                                            fontSize = 10.sp,
-                                            lineHeight = 14.sp,
-                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                        )
-                                        Text(
-                                            timelineEntry.content,
-                                            color = entryTextColor,
-                                            fontSize = 14.sp,
-                                            lineHeight = 21.sp,
-                                            modifier = Modifier.padding(top = 7.dp)
-                                        )
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(
+                                            Modifier.weight(1f)
+                                                .padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
+                                                .then(if (timelineEntry.id == entry.id) Modifier.bringIntoViewRequester(entryBringIntoView) else Modifier)
+                                                .noRippleClickable { onEdit(timelineEntry) }
+                                        ) {
+                                            Text(
+                                                SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(timelineEntry.createdAt)),
+                                                color = MutedText.copy(alpha = 0.8f),
+                                                fontSize = 10.sp,
+                                                lineHeight = 14.sp,
+                                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                            )
+                                            Text(
+                                                timelineEntry.content,
+                                                color = entryTextColor,
+                                                fontSize = 14.sp,
+                                                lineHeight = 21.sp,
+                                                modifier = Modifier.padding(top = 7.dp)
+                                            )
+                                        }
                                     }
-                                }
                                 }
                             }
                         }
