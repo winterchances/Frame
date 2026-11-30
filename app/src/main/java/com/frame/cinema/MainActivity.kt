@@ -3098,21 +3098,21 @@ private fun FrameNativeApp(
                                                         },
                                                         decorationBox = { inner ->
                                                             Box {
-                                                                if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 22.sp))
+                                                                if (details.tips.isEmpty()) Text("填写想补充的影片资料……", style = detailTextStyle.copy(color = MutedText.copy(alpha = .7f), lineHeight = 20.sp))
                                                                 inner()
                                                             }
                                                         },
-                                                        textStyle = detailTextStyle.copy(lineHeight = 22.sp)
+                                                        textStyle = detailTextStyle.copy(lineHeight = 20.sp)
                                                     )
                                                 } else {
-                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 12.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
+                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 12.dp), style = detailTextStyle.copy(lineHeight = 20.sp))
                                                 }
                                             }
                                         }
 
                                         if (showTags) {
                                             Spacer(Modifier.height(4.dp))
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                                                 Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                                                     Text("标签", style = detailLabelStyle)
                                                 }
@@ -3840,7 +3840,7 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             }
             if (details.tags.orEmpty().isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                         Text("标签", style = labelStyle)
                     }
