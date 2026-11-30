@@ -3018,7 +3018,7 @@ private fun FrameNativeApp(
 
                                         visibleFields.forEachIndexed { index, field ->
                                             val fieldBringIntoViewRequester = remember(field.first) { BringIntoViewRequester() }
-                                            if (index > 0) Spacer(Modifier.height(8.dp))
+                                            if (index > 0) Spacer(Modifier.height(12.dp))
                                             Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(field.first, Modifier.width(58.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
@@ -3052,14 +3052,14 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTips) {
-                                            Spacer(Modifier.height(8.dp))
+                                            Spacer(Modifier.height(12.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                                                Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
+                                                Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
                                                         onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
-                                                        modifier = Modifier.weight(1f).defaultMinSize(minHeight = 88.dp).padding(top = 10.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
+                                                        modifier = Modifier.weight(1f).padding(top = 8.dp).defaultMinSize(minHeight = 64.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
                                                             sheetKeyboardUp = it.isFocused
                                                             if (it.isFocused) focusedDetailBringIntoViewRequester = tipsBringIntoViewRequester
                                                             else if (focusedDetailBringIntoViewRequester === tipsBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
@@ -3073,15 +3073,15 @@ private fun FrameNativeApp(
                                                         textStyle = detailTextStyle.copy(lineHeight = 22.sp)
                                                     )
                                                 } else {
-                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 10.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
+                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 8.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
                                                 }
                                             }
                                         }
 
                                         if (showTags) {
-                                            Spacer(Modifier.height(8.dp))
+                                            Spacer(Modifier.height(12.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                                                Text("标签", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
+                                                Text("标签", Modifier.width(58.dp).padding(top = 8.dp), style = detailLabelStyle)
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3791,26 +3791,26 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             Spacer(Modifier.height(12.dp))
             val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform).filter { it.second.isNotBlank() }
             fields.forEachIndexed { index, field ->
-                if (index > 0) Spacer(Modifier.height(8.dp))
+                if (index > 0) Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(field.first, Modifier.width(58.dp), style = labelStyle)
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
             if (details.tips.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                    Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
-                    Text(details.tips, Modifier.weight(1f).padding(top = 10.dp), style = bodyStyle.copy(lineHeight = 22.sp))
+                    Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = labelStyle)
+                    Text(details.tips, Modifier.weight(1f).padding(top = 8.dp), style = bodyStyle.copy(lineHeight = 22.sp))
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                    Text("标签", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
+                    Text("标签", Modifier.width(58.dp).padding(top = 8.dp), style = labelStyle)
                     FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.tags.orEmpty().forEach { tag ->
-                            Box(Modifier.align(Alignment.CenterVertically).offset(y = 4.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
                                 Text(tag, style = bodyStyle.copy(color = MutedText), softWrap = true)
                             }
                         }
