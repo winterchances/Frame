@@ -147,7 +147,13 @@ internal fun MovieReviewDetailPage(
                     fontSize = 12.sp,
                     color = Color(0xFFAAAAAA)
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(MainText.copy(alpha = 0.12f))
+                )
+                Spacer(Modifier.height(18.dp))
                 if (isEditing) {
                     BasicTextField(
                         value = textFieldValue,
@@ -206,7 +212,7 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 16.dp),
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
