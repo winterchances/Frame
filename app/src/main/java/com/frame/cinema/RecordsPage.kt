@@ -204,7 +204,7 @@ internal fun RecordsPage(
     onOpenStandaloneMovieReview: (ReviewEntry) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
-    onLongStandaloneRecordCard: (ReviewEntry, androidx.compose.ui.geometry.Rect) -> Unit,
+    onLongStandaloneRecordCard: (ReviewEntry, androidx.compose.ui.geometry.Rect, Boolean) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
     onTargetHandled: () -> Unit,
     onViewportBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit,
@@ -856,16 +856,16 @@ internal fun RecordsPage(
                             .shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                             .clip(RoundedCornerShape(16.dp))
                             .background(MaterialTheme.colorScheme.surface)
-                            .combinedClickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { onEdit(entry) },
-                                onLongClick = {
-                                    if (standaloneCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                                        onLongStandaloneRecordCard(entry, standaloneCardBounds)
+                            .pointerInput(entry.id) {
+                                detectTapGestures(
+                                    onTap = { onEdit(entry) },
+                                    onLongPress = {
+                                        if (standaloneCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
+                                            onLongStandaloneRecordCard(entry, standaloneCardBounds, expanded)
+                                        }
                                     }
-                                }
-                            )
+                                )
+                            }
                             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
                     ) {
                         Row(
