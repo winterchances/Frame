@@ -3835,7 +3835,7 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
-                    Text(details.tips, Modifier.weight(1f).padding(top = 12.dp), style = bodyStyle.copy(lineHeight = 22.sp))
+                    Text(details.tips, Modifier.weight(1f).padding(top = 12.dp), style = bodyStyle.copy(lineHeight = 20.sp))
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
