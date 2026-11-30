@@ -206,7 +206,6 @@ internal fun LibraryPage(
         selectedVideoIds = emptySet()
         onMultiSelectModeChange(false)
     }
-    val softListFlingBehavior = rememberSoftListFlingBehavior()
     val density = LocalDensity.current
     val statusBarBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
     val libraryStickyHeaderHeightPx = remember { mutableIntStateOf(0) }
@@ -252,7 +251,6 @@ internal fun LibraryPage(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = listState,
-            flingBehavior = softListFlingBehavior,
             modifier = Modifier.fillMaxSize().background(PageBg).clipToBounds(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = if (compact) 114.dp else 108.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
