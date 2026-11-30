@@ -555,7 +555,7 @@ internal fun RecordsPage(
                         if (highlightedEntryId != null) BringIntoViewRequester() else null
                     }
                     val highlightedTextColor by androidx.compose.animation.animateColorAsState(
-                        if (highlightedEntryId != null) ActiveAccent else MainText.copy(alpha = 0.78f),
+                        if (highlightedEntryId != null && expanded) ActiveAccent else MainText.copy(alpha = 0.78f),
                         animationSpec = tween(420),
                         label = "record-review-highlight-${video.id}"
                     )
