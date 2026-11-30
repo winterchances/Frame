@@ -84,7 +84,8 @@ data class VideoItem(
     val originalFileName: String? = null,
     val filenameMetadataJson: String? = null,
     val nameManuallyEdited: Boolean = false,
-    val detailsJson: String? = null
+    val detailsJson: String? = null,
+    val fileDeleted: Boolean = false
 ) {
     val contentUri: Uri get() = Uri.parse(uri)
 }
@@ -93,7 +94,7 @@ data class SubtitlePreference(val selectedUri: String? = null, val enabled: Bool
 data class SubtitleTrackEntry(val uri: String, val name: String, val manual: Boolean = true)
 data class VideoFolderSource(val treeUri: String, val relativePath: String)
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 18) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 19) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE videos (
@@ -119,7 +120,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 original_file_name TEXT,
                 filename_metadata_json TEXT,
                 name_manually_edited INTEGER NOT NULL DEFAULT 0,
-                details_json TEXT
+                details_json TEXT,
+                file_deleted INTEGER NOT NULL DEFAULT 0
             )""".trimIndent()
         )
         db.execSQL("CREATE TABLE categories (name TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL)")
@@ -261,6 +263,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         if (oldVersion < 18) {
             db.execSQL("ALTER TABLE reviews ADD COLUMN details_json TEXT")
         }
+        if (oldVersion < 19) {
+            db.execSQL("ALTER TABLE videos ADD COLUMN file_deleted INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     @Synchronized fun allVideos(): List<VideoItem> = readableDatabase.rawQuery(
@@ -291,7 +296,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     originalFileName = cursor.getString(cursor.getColumnIndexOrThrow("original_file_name")),
                     filenameMetadataJson = cursor.getString(cursor.getColumnIndexOrThrow("filename_metadata_json")),
                     nameManuallyEdited = cursor.getInt(cursor.getColumnIndexOrThrow("name_manually_edited")) != 0,
-                    detailsJson = cursor.getString(cursor.getColumnIndexOrThrow("details_json"))
+                    detailsJson = cursor.getString(cursor.getColumnIndexOrThrow("details_json")),
+                    fileDeleted = cursor.getInt(cursor.getColumnIndexOrThrow("file_deleted")) != 0
                 )
             )
         }
@@ -359,6 +365,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("filename_metadata_json", video.filenameMetadataJson)
             put("name_manually_edited", if (video.nameManuallyEdited) 1 else 0)
             if (video.detailsJson == null) putNull("details_json") else put("details_json", video.detailsJson)
+            put("file_deleted", if (video.fileDeleted) 1 else 0)
         }
         writableDatabase.insertWithOnConflict("videos", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -424,6 +431,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     put("filename_metadata_json", video.filenameMetadataJson)
                     put("name_manually_edited", if (video.nameManuallyEdited) 1 else 0)
                     if (video.detailsJson == null) putNull("details_json") else put("details_json", video.detailsJson)
+                    put("file_deleted", if (video.fileDeleted) 1 else 0)
                 }
                 db.insertWithOnConflict("videos", null, values, SQLiteDatabase.CONFLICT_REPLACE)
             }
