@@ -1441,12 +1441,12 @@ private fun FrameNativeApp(
                                             contextMenuOpen = true
                                             showFab = false
                                         },
-                                        onLongStandaloneRecordCard = { entry, bounds ->
+                                        onLongStandaloneRecordCard = { entry, bounds, expanded ->
                                             pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = entry
                                             contextMenuFromRecords = true
                                             contextMenuGroupVideos = emptyList()
-                                            contextMenuRecordExpanded = true
+                                            contextMenuRecordExpanded = expanded
                                             contextMenuVideo = VideoItem(
                                                 id = entry.id,
                                                 uri = "",
