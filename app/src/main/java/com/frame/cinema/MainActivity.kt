@@ -3040,8 +3040,8 @@ private fun FrameNativeApp(
 
                                         visibleFields.forEachIndexed { index, field ->
                                             val fieldBringIntoViewRequester = remember(field.first) { BringIntoViewRequester() }
-                                            if (index > 0) Spacer(Modifier.height(8.dp))
-                                            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            if (index > 0) Spacer(Modifier.height(4.dp))
+                                            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                                                 Text(field.first, Modifier.width(58.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
@@ -3053,14 +3053,14 @@ private fun FrameNativeApp(
                                                                 else -> videoDetailsDraft.copy(platform = value)
                                                             }
                                                         },
-                                                        modifier = Modifier.weight(1f).bringIntoViewRequester(fieldBringIntoViewRequester).onFocusChanged {
+                                                        modifier = Modifier.weight(1f).fillMaxHeight().bringIntoViewRequester(fieldBringIntoViewRequester).onFocusChanged {
                                                             sheetKeyboardUp = it.isFocused
                                                             if (it.isFocused) focusedDetailBringIntoViewRequester = fieldBringIntoViewRequester
                                                             else if (focusedDetailBringIntoViewRequester === fieldBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
                                                         },
                                                         singleLine = true,
                                                         decorationBox = { inner ->
-                                                            Box {
+                                                            Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
                                                                 if (field.second.isEmpty()) Text("填写" + field.first, style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
                                                                 inner()
                                                             }
@@ -3074,14 +3074,14 @@ private fun FrameNativeApp(
                                         }
 
                                         if (showTips) {
-                                            Spacer(Modifier.height(10.dp))
-                                            Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.Top) {
-                                                Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = detailLabelStyle)
+                                            Spacer(Modifier.height(4.dp))
+                                            Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
+                                                Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = detailLabelStyle)
                                                 if (videoDetailsEditing) {
                                                     BasicTextField(
                                                         value = details.tips,
                                                         onValueChange = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
-                                                        modifier = Modifier.weight(1f).padding(top = 8.dp).defaultMinSize(minHeight = 64.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
+                                                        modifier = Modifier.weight(1f).padding(top = 12.dp).defaultMinSize(minHeight = 64.dp).bringIntoViewRequester(tipsBringIntoViewRequester).onFocusChanged {
                                                             sheetKeyboardUp = it.isFocused
                                                             if (it.isFocused) focusedDetailBringIntoViewRequester = tipsBringIntoViewRequester
                                                             else if (focusedDetailBringIntoViewRequester === tipsBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
@@ -3095,7 +3095,7 @@ private fun FrameNativeApp(
                                                         textStyle = detailTextStyle.copy(lineHeight = 22.sp)
                                                     )
                                                 } else {
-                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 8.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
+                                                    Text(details.tips, modifier = Modifier.weight(1f).padding(top = 12.dp), style = detailTextStyle.copy(lineHeight = 22.sp))
                                                 }
                                             }
                                         }
@@ -3103,11 +3103,11 @@ private fun FrameNativeApp(
                                         if (showTags) {
                                             Spacer(Modifier.height(4.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                                                Box(Modifier.width(58.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
+                                                Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                                                     Text("标签", style = detailLabelStyle)
                                                 }
                                                 FlowRow(
-                                                    modifier = Modifier.weight(1f).heightIn(min = 40.dp),
+                                                    modifier = Modifier.weight(1f).heightIn(min = 44.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                                 ) {
@@ -3139,7 +3139,7 @@ private fun FrameNativeApp(
                                                                         videoDetailsTagInput = value
                                                                     }
                                                                 },
-                                                                modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(40.dp).bringIntoViewRequester(tagInputBringIntoViewRequester).onFocusChanged {
+                                                                modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(44.dp).bringIntoViewRequester(tagInputBringIntoViewRequester).onFocusChanged {
                                                                     sheetKeyboardUp = it.isFocused
                                                                     if (it.isFocused) focusedDetailBringIntoViewRequester = tagInputBringIntoViewRequester
                                                                     else if (focusedDetailBringIntoViewRequester === tagInputBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
@@ -3815,26 +3815,26 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             Spacer(Modifier.height(8.dp))
             val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform).filter { it.second.isNotBlank() }
             fields.forEachIndexed { index, field ->
-                if (index > 0) Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (index > 0) Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(field.first, Modifier.width(58.dp), style = labelStyle)
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
             if (details.tips.isNotBlank()) {
-                Spacer(Modifier.height(10.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.Top) {
-                    Text("附记", Modifier.width(58.dp).padding(top = 8.dp), style = labelStyle)
-                    Text(details.tips, Modifier.weight(1f).padding(top = 8.dp), style = bodyStyle.copy(lineHeight = 22.sp))
+                Spacer(Modifier.height(4.dp))
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
+                    Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
+                    Text(details.tips, Modifier.weight(1f).padding(top = 12.dp), style = bodyStyle.copy(lineHeight = 22.sp))
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.width(58.dp).height(40.dp), contentAlignment = Alignment.CenterStart) {
+                    Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                         Text("标签", style = labelStyle)
                     }
-                    FlowRow(Modifier.weight(1f).heightIn(min = 40.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(Modifier.weight(1f).heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         details.tags.orEmpty().forEach { tag ->
                             Box(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(LocalFramePalette.current.secondarySurface).padding(horizontal = 11.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
                                 Text(tag, style = bodyStyle.copy(color = MutedText), softWrap = true)
