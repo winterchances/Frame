@@ -673,6 +673,14 @@ private fun FrameNativeApp(
         ),
         label = "movie-review-navigation-follow"
     )
+    val movieReviewNavigationAlpha by animateFloatAsState(
+        targetValue = if (movieReviewScreen != null) 0f else 1f,
+        animationSpec = tween(
+            if (movieReviewScreen != null) 260 else 300,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
+        ),
+        label = "movie-review-navigation-alpha"
+    )
     val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
     val showMovieReviewNavigation = movieReviewScreen == null || movieReviewNavigationOffset > movieReviewNavigationExitOffset + 1.dp
     val contextMenuProgress by animateFloatAsState(
@@ -1696,7 +1704,10 @@ private fun FrameNativeApp(
         if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer { translationX = movieReviewNavigationOffset.toPx() }
+                    .graphicsLayer {
+                        translationX = movieReviewNavigationOffset.toPx()
+                        alpha = movieReviewNavigationAlpha
+                    }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(
@@ -1716,7 +1727,10 @@ private fun FrameNativeApp(
         if (showMovieReviewNavigation && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer { translationX = movieReviewNavigationOffset.toPx() }
+                    .graphicsLayer {
+                        translationX = movieReviewNavigationOffset.toPx()
+                        alpha = movieReviewNavigationAlpha
+                    }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
