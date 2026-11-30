@@ -3081,7 +3081,7 @@ private fun FrameNativeApp(
                                         if (showTags) {
                                             Spacer(Modifier.height(8.dp))
                                             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
-                                                Text("标签", Modifier.width(58.dp).padding(top = 10.dp), style = detailLabelStyle)
+                                                Text("标签", Modifier.width(58.dp).height(40.dp).wrapContentHeight(Alignment.CenterVertically), style = detailLabelStyle)
                                                 FlowRow(
                                                     modifier = Modifier.weight(1f).heightIn(min = 40.dp),
                                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
