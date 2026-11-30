@@ -3800,7 +3800,7 @@ private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modi
             }
             if (details.tips.isNotBlank()) {
                 Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 10.dp), style = labelStyle)
                     Text(details.tips, Modifier.weight(1f).padding(top = 10.dp), style = bodyStyle.copy(lineHeight = 22.sp))
                 }
