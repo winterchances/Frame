@@ -363,6 +363,7 @@ class MainActivity : ComponentActivity() {
         // Page state can lag behind SQLite after playback progress is saved.
         // Always resolve the latest persisted video before choosing the start position.
         val item = repository.backupVideos().firstOrNull { it.id == requestedItem.id } ?: requestedItem
+        if (item.fileDeleted) return
         val iconBytes = appIconBytes
         val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
         val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
