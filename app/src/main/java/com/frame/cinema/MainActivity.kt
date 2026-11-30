@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.app.Activity
 import android.content.Intent
+import android.provider.MediaStore
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.net.Uri
@@ -29,6 +30,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -184,7 +186,7 @@ import kotlin.math.roundToInt
 
 
 internal enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片库"), RECENT("最近"), RECORDS("记录") }
-private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, HIDE_STANDALONE_RECORD, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
+private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_LOCAL_VIDEO, HIDE_STANDALONE_RECORD, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
 private data class VideoDetailsDraft(
     val genre: String = "",
     val production: String = "",
@@ -355,6 +357,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startNativePlayback(requestedItem: VideoItem, positionMs: Long? = null) {
+        if (requestedItem.fileDeleted) return
         val controller = player ?: return
         // Page state can lag behind SQLite after playback progress is saved.
         // Always resolve the latest persisted video before choosing the start position.
@@ -536,6 +539,7 @@ private fun FrameNativeApp(
         )
     }
     var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
+    var pendingLocalVideoDeleteId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRecordId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRenameId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneCoverId by remember { mutableStateOf<Long?>(null) }
@@ -947,6 +951,7 @@ private fun FrameNativeApp(
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
     fun playVideo(item: VideoItem) {
+        if (item.fileDeleted) { notify("原视频已删除，无法播放"); return }
         showFab = false
         speedIndex = 0
         controlsVisible = true
@@ -958,6 +963,7 @@ private fun FrameNativeApp(
         onPlay(item)
     }
     fun playVideoAt(item: VideoItem, positionMs: Long) {
+        if (item.fileDeleted) { notify("原视频已删除，无法跳转"); return }
         showFab = false
         speedIndex = 0
         controlsVisible = true
@@ -997,6 +1003,20 @@ private fun FrameNativeApp(
             notify("已扫描并导入 $count 个视频")
         }
         sheet = SheetType.NONE
+    }
+    val localVideoDeleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val videoId = pendingLocalVideoDeleteId
+        if (result.resultCode == Activity.RESULT_OK && videoId != null) {
+            if (repository.markLocalVideoDeleted(videoId)) {
+                refresh()
+                notify("本地视频已删除，观影记录已保留")
+            }
+        } else if (videoId != null) {
+            notify("未删除本地视频")
+        }
+        pendingLocalVideoDeleteId = null
     }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val standaloneId = pendingStandaloneCoverId
@@ -2756,7 +2776,50 @@ private fun FrameNativeApp(
                             }
                         )
                     }
-                    SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？") {
+                    SheetType.DELETE_LOCAL_VIDEO -> SheetContent("删除本地视频？") {
+                        Text(
+                            "将从手机存储中永久删除原始视频文件。影片评分、随记、影评、详情、封面和观看记录都会保留；删除后无法继续播放或跳转到时间点。",
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            color = MutedText,
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                        SheetActionPair(
+                            confirmText = "删除本地视频",
+                            cancelText = "取消",
+                            confirmDanger = true,
+                            confirmOnRight = true,
+                            onConfirm = {
+                                val videoId = pendingLocalVideoDeleteId
+                                if (videoId != null) {
+                                    val mediaUri = repository.mediaStoreUriForVideo(videoId)
+                                    if (mediaUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                        try {
+                                            val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(mediaUri))
+                                            localVideoDeleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                                        } catch (error: Exception) {
+                                            pendingLocalVideoDeleteId = null
+                                            notify("无法请求系统删除授权")
+                                        }
+                                    } else if (repository.deleteFolderVideo(videoId)) {
+                                        repository.markLocalVideoDeleted(videoId)
+                                        pendingLocalVideoDeleteId = null
+                                        refresh()
+                                        notify("本地视频已删除，观影记录已保留")
+                                    } else {
+                                        pendingLocalVideoDeleteId = null
+                                        notify("当前文件来源不支持删除，未对原视频或记录作任何更改")
+                                    }
+                                }
+                                sheet = SheetType.NONE
+                            },
+                            onCancel = {
+                                pendingLocalVideoDeleteId = null
+                                sheet = SheetType.NONE
+                            }
+                        )
+                    }
+                    SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？")
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingStandaloneRecordId?.let { id ->
                                 val updatedIds = hiddenStandaloneReviewIds + id
@@ -3407,13 +3470,20 @@ private fun FrameNativeApp(
                             sheet = SheetType.DELETE_RECORD_DATA
                         }
                     } else {
-                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想") { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏") { repository.favorite(video.id); refresh(); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类") { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
+                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想") { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.Edit, "重命名") { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", danger = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
+                        ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true) {
+                            pendingLocalVideoDeleteId = video.id
+                            contextMenuOpen = false
+                            sheet = SheetType.DELETE_LOCAL_VIDEO
+                        }
                     }
                 }
             }
