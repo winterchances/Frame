@@ -1517,6 +1517,27 @@ private fun FrameNativeApp(
                                         Modifier.fillMaxSize()
                                             .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
                                     ) {
+                                        val bottomFadePageBg = PageBg
+                                        Box(
+                                            Modifier.align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .height(145.dp)
+                                                .drawWithCache {
+                                                    val verticalFade = Brush.verticalGradient(
+                                                        0f to Color.Transparent,
+                                                        0.20f to Color.Transparent,
+                                                        0.48f to bottomFadePageBg.copy(alpha = 0.04f),
+                                                        0.76f to bottomFadePageBg.copy(alpha = 0.18f),
+                                                        1f to bottomFadePageBg.copy(alpha = 0.42f),
+                                                        startY = 0f,
+                                                        endY = size.height
+                                                    )
+                                                    onDrawWithContent {
+                                                        drawContent()
+                                                        drawRect(verticalFade)
+                                                    }
+                                                }
+                                        )
                                         Box(
                                             Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
                                                 .size(56.dp)
