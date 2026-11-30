@@ -280,11 +280,6 @@ internal fun RecordsPage(
             }
         }
     }
-    val recordsOverlayOffsets by remember(listState) {
-        derivedStateOf {
-            listState.layoutInfo.visibleItemsInfo.associate { it.key to it.offset.toFloat() }
-        }
-    }
     val completedVideos = remember(videos) {
         videos.filter { it.status == "watched" || it.progress >= 100f }
     }
@@ -1188,32 +1183,12 @@ internal fun RecordsPage(
                 }
             }
         }
-        val recordsStatsOffset = recordsOverlayOffsets["records-stat-panel"]
-        if (recordsStatsOffset != null) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .graphicsLayer { translationY = recordsStatsOffset }
-                    .background(PageBg.copy(alpha = .95f))
-            ) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 10.dp)
-                        .shadow(8.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = .07f), spotColor = Color.Black.copy(alpha = .05f))
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Glass)
-                        .padding(horizontal = 10.dp, vertical = 15.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Stat("记录作品", recordedWorksCount.toString(), "个", Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
-                    Stat("随记", noteCount.toString(), "条", Modifier.weight(1f))
-                    Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
-                    Stat("影评", movieReviewCount.toString(), "篇", Modifier.weight(1f))
-                }
-            }
-        }
+        RecordsStatsOverlay(
+            listState = listState,
+            recordedWorksCount = recordedWorksCount,
+            noteCount = noteCount,
+            movieReviewCount = movieReviewCount
+        )
 
         val showStickyTitle = showTopBar && recordsTitleAlphaState.value <= 0f
         val stickyTitleVisibility = remember { MutableTransitionState(false) }
@@ -1245,6 +1220,50 @@ internal fun RecordsPage(
             ) {
                 Text("记录", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText)
             }
+        }
+    }
+}
+
+
+@Composable
+private fun RecordsStatsOverlay(
+    listState: LazyListState,
+    recordedWorksCount: Int,
+    noteCount: Int,
+    movieReviewCount: Int
+) {
+    var statsOffset by remember(listState) { mutableStateOf<Float?>(null) }
+
+    LaunchedEffect(listState) {
+        kotlinx.coroutines.flow.snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.key == "records-stat-panel" }
+                ?.offset?.toFloat()
+        }.collect { statsOffset = it }
+    }
+
+    val offset = statsOffset ?: return
+    Column(
+        Modifier.fillMaxWidth()
+            .graphicsLayer { translationY = offset }
+            .background(PageBg.copy(alpha = .95f))
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 10.dp)
+                .shadow(8.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = .07f), spotColor = Color.Black.copy(alpha = .05f))
+                .clip(RoundedCornerShape(20.dp))
+                .background(Glass)
+                .padding(horizontal = 10.dp, vertical = 15.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Stat("记录作品", recordedWorksCount.toString(), "个", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
+            Stat("随记", noteCount.toString(), "条", Modifier.weight(1f))
+            Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
+            Stat("影评", movieReviewCount.toString(), "篇", Modifier.weight(1f))
         }
     }
 }
