@@ -44,8 +44,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.animateDpAsState
@@ -738,18 +736,10 @@ internal fun RecordsPage(
                             visible = expanded,
                             enter = expandVertically(
                                 animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeIn(tween(220)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 8 },
-                                    animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                ),
+                            ) + fadeIn(tween(220)),
                             exit = shrinkVertically(
                                 animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeOut(tween(220)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 8 },
-                                    animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                ),
+                            ) + fadeOut(tween(220)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.fillMaxWidth()) {
@@ -1036,18 +1026,10 @@ internal fun RecordsPage(
                             visible = expanded,
                             enter = expandVertically(
                                 animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeIn(tween(220)) +
-                                slideInVertically(
-                                    initialOffsetY = { it / 8 },
-                                    animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                ),
+                            ) + fadeIn(tween(220)),
                             exit = shrinkVertically(
                                 animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeOut(tween(220)) +
-                                slideOutVertically(
-                                    targetOffsetY = { it / 8 },
-                                    animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                                ),
+                            ) + fadeOut(tween(220)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             val timelineEntries = listOf(entry) +
