@@ -334,6 +334,8 @@ class NativeLibraryRepository(context: Context) {
             app.contentResolver.takePersistableUriPermission(
                 treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
+        }.onFailure {
+            runCatching { app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
         val root = DocumentFile.fromTreeUri(app, treeUri) ?: return 0
         val files = mutableListOf<Uri>()
