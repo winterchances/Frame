@@ -1058,7 +1058,8 @@ internal fun RecordsPage(
                         ) {
                             val timelineEntries = listOf(entry) +
                                 sortedReviewsByStandaloneGroup[entry.id].orEmpty()
-                            timelineEntries.forEachIndexed { index, timelineEntry ->
+                            Column(Modifier.fillMaxWidth()) {
+                                timelineEntries.forEachIndexed { index, timelineEntry ->
                                 val timelineAccent = ActiveAccent
                                 Row(
                                     Modifier.fillMaxWidth().drawBehind {
@@ -1115,6 +1116,7 @@ internal fun RecordsPage(
                                             modifier = Modifier.padding(top = 7.dp)
                                         )
                                     }
+                                }
                                 }
                             }
                         }
