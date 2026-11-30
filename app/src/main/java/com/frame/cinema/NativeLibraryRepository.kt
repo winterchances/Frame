@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
@@ -540,6 +541,10 @@ class NativeLibraryRepository(context: Context) {
         val uri = Uri.parse(item.uri)
         if (uri.authority == MediaStore.AUTHORITY && uri.pathSegments.any { it == "video" }) {
             return uri
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val convertedUri = runCatching { MediaStore.getMediaUri(app, uri) }.getOrNull()
+            if (convertedUri != null) return convertedUri
         }
         val documentId = runCatching {
             if (DocumentsContract.isDocumentUri(app, uri)) DocumentsContract.getDocumentId(uri) else null
