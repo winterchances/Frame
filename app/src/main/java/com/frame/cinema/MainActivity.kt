@@ -2856,8 +2856,8 @@ private fun FrameNativeApp(
                             val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
                             val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             val detailScrollState = rememberScrollState()
-                            val detailPosterScrollState = rememberScrollState()
-                            LaunchedEffect(detailVideo.id) { detailScrollState.scrollTo(0); detailPosterScrollState.scrollTo(0) }
+                            val detailPosterScrollState = key(detailVideo.id) { rememberScrollState() }
+                            LaunchedEffect(detailVideo.id) { detailScrollState.scrollTo(0) }
                             val tagInputBringIntoViewRequester = remember { BringIntoViewRequester() }
                             val tipsBringIntoViewRequester = remember { BringIntoViewRequester() }
                             var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
