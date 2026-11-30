@@ -665,24 +665,6 @@ private fun FrameNativeApp(
         animationSpec = tween(if (showImportDataDialog) 300 else 240, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f)),
         label = "import-data-backdrop-progress"
     )
-    val movieReviewNavigationOffset by animateDpAsState(
-        targetValue = if (movieReviewScreen != null) -LocalConfiguration.current.screenWidthDp.dp / 12f else 0.dp,
-        animationSpec = tween(
-            if (movieReviewScreen != null) 260 else 300,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing
-        ),
-        label = "movie-review-navigation-follow"
-    )
-    val movieReviewNavigationAlpha by animateFloatAsState(
-        targetValue = if (movieReviewScreen != null) 0f else 1f,
-        animationSpec = tween(
-            if (movieReviewScreen != null) 260 else 300,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing
-        ),
-        label = "movie-review-navigation-alpha"
-    )
-    val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
-    val showMovieReviewNavigation = movieReviewScreen == null || movieReviewNavigationOffset > movieReviewNavigationExitOffset + 1.dp
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
         tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -1530,11 +1512,32 @@ private fun FrameNativeApp(
                                     } else Box(Modifier.fillMaxSize())
                                     MovieReviewScreen.EDITOR -> Box(Modifier.fillMaxSize())
                                 }
+                                if (reviewScreen == null && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
+                                    Box(
+                                        Modifier.fillMaxSize()
+                                            .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                                    ) {
+                                        Box(
+                                            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
+                                                .size(56.dp)
+                                                .onGloballyPositioned { contextMenuFabBounds = it.boundsInRoot() }
+                                                .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
+                                                .frameGlassSurface(hazeState, CircleShape)
+                                                .noRippleClickable { if (playing == null) showFab = !showFab },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(FrameHamburgerIcon, null, tint = MainText, modifier = Modifier.size(20.dp).rotate(fabRotation))
+                                        }
+                                        Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
+                                            BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
+                                        }
+                                    }
+                                }
                                 }
                             }
                         }
                     }
-        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
+        if (page != MainPage.RECORDS && !(page == MainPage.LIBRARY && libraryMultiSelectMode) && movieReviewScreen == null) {
             val bottomFadePageBg = PageBg
             Box(
                 Modifier.fillMaxSize()
@@ -1701,13 +1704,9 @@ private fun FrameNativeApp(
         }
         }
 
-        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
+        if (page != MainPage.RECORDS && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        translationX = movieReviewNavigationOffset.toPx()
-                        alpha = movieReviewNavigationAlpha
-                    }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(
@@ -1721,18 +1720,6 @@ private fun FrameNativeApp(
                 ) {
                     Icon(FrameHamburgerIcon, null, tint = MainText, modifier = Modifier.size(20.dp).rotate(fabRotation))
                 }
-            }
-        }
-
-        if (showMovieReviewNavigation && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
-            Box(
-                Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        translationX = movieReviewNavigationOffset.toPx()
-                        alpha = movieReviewNavigationAlpha
-                    }
-                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
-            ) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
                     BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
                 }
