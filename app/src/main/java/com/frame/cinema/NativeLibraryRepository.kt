@@ -1,12 +1,14 @@
 package com.frame.cinema
 
 import android.content.Context
+import android.content.ContentUris
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
+import android.provider.MediaStore
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import java.text.SimpleDateFormat
@@ -330,7 +332,7 @@ class NativeLibraryRepository(context: Context) {
     fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int {
         runCatching {
             app.contentResolver.takePersistableUriPermission(
-                treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
             )
         }
         val root = DocumentFile.fromTreeUri(app, treeUri) ?: return 0
@@ -377,7 +379,11 @@ class NativeLibraryRepository(context: Context) {
 
     fun registerVideoFolderSource(videoId: Long, videoUri: Uri, treeUri: Uri): Boolean {
         runCatching {
-            app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            app.contentResolver.takePersistableUriPermission(
+                treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        }.onFailure {
+            runCatching { app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         }
         val root = DocumentFile.fromTreeUri(app, treeUri) ?: return false
         fun find(directory: DocumentFile, relativePath: String): String? {
@@ -525,6 +531,46 @@ class NativeLibraryRepository(context: Context) {
 
     fun removeFromLibrary(id: Long) {
         store.setInLibrary(id, false)
+    }
+
+    fun mediaStoreUriForVideo(id: Long): Uri? {
+        val item = store.allVideos().firstOrNull { it.id == id } ?: return null
+        val uri = Uri.parse(item.uri)
+        if (uri.authority == MediaStore.AUTHORITY && uri.pathSegments.any { it == "video" }) {
+            return uri
+        }
+        val documentId = runCatching {
+            if (DocumentsContract.isDocumentUri(app, uri)) DocumentsContract.getDocumentId(uri) else null
+        }.getOrNull() ?: return null
+        val mediaId = documentId.takeIf { it.startsWith("video:") }
+            ?.substringAfter(':')?.toLongOrNull() ?: return null
+        return ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri("external"), mediaId)
+    }
+
+    fun deleteFolderVideo(id: Long): Boolean {
+        val item = store.allVideos().firstOrNull { it.id == id } ?: return false
+        val source = store.videoFolderSource(id) ?: return false
+        val treeUri = Uri.parse(source.treeUri)
+        val hasWritePermission = app.contentResolver.persistedUriPermissions.any {
+            it.uri == treeUri && it.isWritePermission
+        }
+        if (!hasWritePermission) return false
+        return runCatching {
+            var directory = DocumentFile.fromTreeUri(app, treeUri) ?: return false
+            source.relativePath.split('/').filter { it.isNotBlank() }.forEach { segment ->
+                directory = directory.findFile(segment) ?: return false
+            }
+            val targetUri = Uri.parse(item.uri)
+            val target = directory.listFiles().firstOrNull { sameDocument(it.uri, targetUri) }
+                ?: return false
+            target.delete()
+        }.getOrDefault(false)
+    }
+
+    fun markLocalVideoDeleted(id: Long): Boolean {
+        val item = store.allVideos().firstOrNull { it.id == id } ?: return false
+        store.upsert(item.copy(fileDeleted = true, isInLibrary = false))
+        return true
     }
 
     fun clearRecent() {
