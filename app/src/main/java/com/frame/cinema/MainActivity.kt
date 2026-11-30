@@ -2841,7 +2841,7 @@ private fun FrameNativeApp(
                             }
                         )
                     }
-                    SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？")
+                    SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingStandaloneRecordId?.let { id ->
                                 val updatedIds = hiddenStandaloneReviewIds + id
