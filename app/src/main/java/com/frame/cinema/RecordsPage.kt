@@ -1395,6 +1395,7 @@ internal fun StandaloneRecordCardContextPreview(
     }
     val timelineEntries = listOf(entry) + childEntries
     val entryTextColor = if (entry.id == targetReviewId) ActiveAccent else MainText.copy(alpha = 0.78f)
+    val timelineAccent = ActiveAccent
     Column(
         Modifier.fillMaxWidth()
             .padding(horizontal = 20.dp)
@@ -1480,7 +1481,7 @@ internal fun StandaloneRecordCardContextPreview(
                     Row(
                         Modifier.fillMaxWidth().drawBehind {
                             drawCircle(
-                                color = ActiveAccent.copy(alpha = 0.48f),
+                                color = timelineAccent.copy(alpha = 0.48f),
                                 radius = 3.dp.toPx(),
                                 center = Offset(7.dp.toPx(), 8.dp.toPx())
                             )
