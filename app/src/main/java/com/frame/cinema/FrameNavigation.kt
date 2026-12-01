@@ -179,7 +179,7 @@ import kotlin.math.roundToInt
 
 
 @Composable
-internal fun BottomPillNavigation(current: MainPage, hazeState: HazeState, sheetBlur: androidx.compose.ui.unit.Dp, onBoundsChanged: ((Rect) -> Unit)? = null, onSelect: (MainPage) -> Unit) {
+internal fun BottomPillNavigation(current: MainPage, hazeState: HazeState, sheetBlur: androidx.compose.ui.unit.Dp, hazeEnabled: Boolean = true, onBoundsChanged: ((Rect) -> Unit)? = null, onSelect: (MainPage) -> Unit) {
     val entries = listOf(
         MainPage.HOME to FrameHomeIcon,
         MainPage.LIBRARY to FrameLibraryIcon,
@@ -195,7 +195,7 @@ internal fun BottomPillNavigation(current: MainPage, hazeState: HazeState, sheet
         val navWidth = maxWidth
         Box(
             Modifier.fillMaxSize()
-                .frameGlassSurface(hazeState, RoundedCornerShape(28.dp))
+                .frameGlassSurface(hazeState, RoundedCornerShape(28.dp), hazeEnabled = hazeEnabled)
                 .padding(5.dp)
         ) {
             val slot = (navWidth - 10.dp) / 4
