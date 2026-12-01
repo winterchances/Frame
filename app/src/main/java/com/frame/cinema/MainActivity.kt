@@ -679,6 +679,21 @@ private fun FrameNativeApp(
         targetState = movieReviewScreen,
         label = "movie-review-page"
     )
+    val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
+    val movieReviewNavigationOffset by movieReviewTransition.animateDp(
+        transitionSpec = { tween(if (targetState != null) 260 else 300) },
+        label = "movie-review-navigation-follow"
+    ) { reviewScreen ->
+        if (reviewScreen != null) movieReviewNavigationExitOffset else 0.dp
+    }
+    val movieReviewNavigationAlpha by movieReviewTransition.animateFloat(
+        transitionSpec = { tween(if (targetState != null) 260 else 300) },
+        label = "movie-review-navigation-alpha"
+    ) { reviewScreen ->
+        if (reviewScreen != null) 0f else 1f
+    }
+    val showMovieReviewNavigation =
+        movieReviewTransition.currentState == null || movieReviewTransition.targetState == null
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
         tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -1412,8 +1427,7 @@ private fun FrameNativeApp(
                                         )
                                     }
                                 when (reviewScreen) {
-                                    null -> Box(Modifier.fillMaxSize()) {
-                                        RecordsPage(
+                                    null -> RecordsPage(
                                         hazeState = hazeState,
                                         listState = recordsListState,
                                         videos = recordVideos,
@@ -1485,29 +1499,7 @@ private fun FrameNativeApp(
                                         onStickyHeaderBoundsChanged = { header -> contextMenuStickyHeaderBounds = header },
                                         onSeekToTimestamp = { video, positionMs -> playVideoAt(video, positionMs) },
                                         onTargetHandled = { targetReviewId = null; targetRecordVideoId = null }
-                                        )
-                                        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
-                                            Box(
-                                                Modifier.fillMaxSize()
-                                                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
-                                            ) {
-                                                Box(
-                                                    Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
-                                                        .size(56.dp)
-                                                        .onGloballyPositioned { contextMenuFabBounds = it.boundsInRoot() }
-                                                        .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
-                                                        .frameGlassSurface(hazeState, CircleShape)
-                                                        .noRippleClickable { if (playing == null) showFab = !showFab },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(FrameHamburgerIcon, null, tint = MainText, modifier = Modifier.size(20.dp).rotate(fabRotation))
-                                                }
-                                                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
-                                                    BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
-                                                }
-                                            }
-                                        }
-                                    }
+                                    )
                                     MovieReviewScreen.LIST -> Box(Modifier.fillMaxSize())
                                     MovieReviewScreen.DETAIL -> if (reviewVideo != null) {
                                         MovieReviewDetailPage(
@@ -1763,9 +1755,13 @@ private fun FrameNativeApp(
         }
         }
 
-        if (page != MainPage.RECORDS && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
+        if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
                 Modifier.fillMaxSize()
+                    .graphicsLayer {
+                        translationX = movieReviewNavigationOffset.toPx()
+                        alpha = movieReviewNavigationAlpha
+                    }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(
