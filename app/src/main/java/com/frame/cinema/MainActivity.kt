@@ -2794,43 +2794,60 @@ private fun FrameNativeApp(
                             onConfirm = {
                                 val videoId = pendingLocalVideoDeleteId
                                 if (videoId != null) {
-                                    val mediaUri = repository.mediaStoreUriForVideo(videoId)
-                                    if (mediaUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                        try {
-                                            val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(mediaUri))
-                                            localVideoDeleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
-                                        } catch (error: Exception) {
-                                            pendingLocalVideoDeleteId = null
-                                            notify("无法请求系统删除授权")
-                                        }
-                                    } else if (mediaUri != null && Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
-                                        try {
-                                            val deleted = context.contentResolver.delete(mediaUri, null, null) > 0
-                                            if (deleted) {
-                                                repository.markLocalVideoDeleted(videoId)
+                                    if (repository.hasWritableVideoFolderSource(videoId)) {
+                                        if (repository.deleteFolderVideo(videoId)) {
+                                            if (repository.markLocalVideoDeleted(videoId)) {
                                                 pendingLocalVideoDeleteId = null
                                                 refresh()
                                                 notify("本地视频已删除，观影记录已保留")
                                             } else {
                                                 pendingLocalVideoDeleteId = null
-                                                notify("未能删除本地视频")
+                                                notify("原视频已删除，但记录状态更新失败")
                                             }
-                                        } catch (error: RecoverableSecurityException) {
-                                            localVideoDeleteLauncher.launch(
-                                                IntentSenderRequest.Builder(error.userAction.actionIntent.intentSender).build()
-                                            )
-                                        } catch (error: Exception) {
+                                        } else {
                                             pendingLocalVideoDeleteId = null
-                                            notify("无法删除本地视频")
+                                            notify("无法通过已授权文件夹删除原视频，记录未更改")
                                         }
-                                    } else if (repository.deleteFolderVideo(videoId)) {
-                                        repository.markLocalVideoDeleted(videoId)
-                                        pendingLocalVideoDeleteId = null
-                                        refresh()
-                                        notify("本地视频已删除，观影记录已保留")
                                     } else {
-                                        pendingLocalVideoDeleteId = null
-                                        notify("当前文件来源不支持删除，未对原视频或记录作任何更改")
+                                        val mediaUri = repository.mediaStoreUriForVideo(videoId)
+                                        if (mediaUri != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                            try {
+                                                val request = MediaStore.createDeleteRequest(context.contentResolver, listOf(mediaUri))
+                                                localVideoDeleteLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                                            } catch (error: Exception) {
+                                                pendingLocalVideoDeleteId = null
+                                                Log.e("Frame", "Unable to request MediaStore delete authorization", error)
+                                                notify("无法请求系统删除授权")
+                                            }
+                                        } else if (mediaUri != null && Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
+                                            try {
+                                                val deleted = context.contentResolver.delete(mediaUri, null, null) > 0
+                                                if (deleted) {
+                                                    if (repository.markLocalVideoDeleted(videoId)) {
+                                                        pendingLocalVideoDeleteId = null
+                                                        refresh()
+                                                        notify("本地视频已删除，观影记录已保留")
+                                                    } else {
+                                                        pendingLocalVideoDeleteId = null
+                                                        notify("原视频已删除，但记录状态更新失败")
+                                                    }
+                                                } else {
+                                                    pendingLocalVideoDeleteId = null
+                                                    notify("未能删除本地视频")
+                                                }
+                                            } catch (error: RecoverableSecurityException) {
+                                                localVideoDeleteLauncher.launch(
+                                                    IntentSenderRequest.Builder(error.userAction.actionIntent.intentSender).build()
+                                                )
+                                            } catch (error: Exception) {
+                                                pendingLocalVideoDeleteId = null
+                                                Log.e("Frame", "Unable to delete MediaStore video", error)
+                                                notify("无法删除本地视频")
+                                            }
+                                        } else {
+                                            pendingLocalVideoDeleteId = null
+                                            notify("当前文件来源不支持删除，未对原视频或记录作任何更改")
+                                        }
                                     }
                                 }
                                 sheet = SheetType.NONE

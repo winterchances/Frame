@@ -380,6 +380,14 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
+    fun hasWritableVideoFolderSource(videoId: Long): Boolean {
+        val source = store.videoFolderSource(videoId) ?: return false
+        val treeUri = Uri.parse(source.treeUri)
+        return app.contentResolver.persistedUriPermissions.any {
+            it.uri == treeUri && it.isWritePermission
+        }
+    }
+
     fun registerVideoFolderSource(videoId: Long, videoUri: Uri, treeUri: Uri): Boolean {
         runCatching {
             app.contentResolver.takePersistableUriPermission(
