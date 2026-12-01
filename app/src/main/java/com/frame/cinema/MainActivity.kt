@@ -686,6 +686,12 @@ private fun FrameNativeApp(
     ) { reviewScreen ->
         if (reviewScreen != null) movieReviewNavigationExitOffset else 0.dp
     }
+    val movieReviewNavigationAlpha by movieReviewTransition.animateFloat(
+        transitionSpec = { tween(if (targetState != null) 260 else 300) },
+        label = "movie-review-navigation-alpha"
+    ) { reviewScreen ->
+        if (reviewScreen != null) 0f else 1f
+    }
     val showMovieReviewNavigation =
         movieReviewTransition.currentState == null || movieReviewTransition.targetState == null
     val contextMenuProgress by animateFloatAsState(
@@ -1754,6 +1760,7 @@ private fun FrameNativeApp(
                 Modifier.fillMaxSize()
                     .graphicsLayer {
                         translationX = movieReviewNavigationOffset.toPx()
+                        alpha = movieReviewNavigationAlpha
                     }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
