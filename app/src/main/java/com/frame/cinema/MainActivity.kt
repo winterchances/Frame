@@ -3315,7 +3315,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 42.dp * 5 + 12.dp
                     contextMenuFromRecords -> 42.dp * 5 + 12.dp
-                    else -> 42.dp * 7 + 8.dp
+                    else -> 42.dp * 8 + 8.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
@@ -3523,7 +3523,7 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", danger = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库") { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true) {
                             pendingLocalVideoDeleteId = video.id
                             contextMenuOpen = false
