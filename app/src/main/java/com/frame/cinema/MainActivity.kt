@@ -1306,6 +1306,16 @@ private fun FrameNativeApp(
                 androidx.compose.animation.AnimatedContent(
                     modifier = Modifier.fillMaxSize()
                                  .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
+                                 .graphicsLayer {
+                                     compositingStrategy = if (
+                                         page == MainPage.RECORDS &&
+                                         movieReviewTransition.currentState != movieReviewTransition.targetState
+                                     ) {
+                                         androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                                     } else {
+                                         androidx.compose.ui.graphics.CompositingStrategy.Auto
+                                     }
+                                 }
                                  .hazeSource(hazeState, zIndex = 0f),
                     targetState = page,
                     transitionSpec = {
