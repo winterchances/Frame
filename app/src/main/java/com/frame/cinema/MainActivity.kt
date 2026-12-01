@@ -2796,8 +2796,11 @@ private fun FrameNativeApp(
                             onConfirm = {
                                 val videoId = pendingLocalVideoDeleteId
                                 if (videoId != null) {
-                                    if (repository.hasWritableVideoFolderSource(videoId)) {
-                                        if (repository.deleteFolderVideo(videoId)) {
+                                    if (repository.hasVideoFolderSource(videoId)) {
+                                        if (!repository.hasWritableVideoFolderSource(videoId)) {
+                                            pendingLocalVideoDeleteId = null
+                                            notify("扫描文件夹未保留写入权限，请重新选择该文件夹后再试")
+                                        } else if (repository.deleteFolderVideo(videoId)) {
                                             if (repository.markLocalVideoDeleted(videoId)) {
                                                 pendingLocalVideoDeleteId = null
                                                 refresh()
@@ -2819,7 +2822,7 @@ private fun FrameNativeApp(
                                             } catch (error: Exception) {
                                                 pendingLocalVideoDeleteId = null
                                                 Log.e("Frame", "Unable to request MediaStore delete authorization", error)
-                                                notify("无法请求系统删除授权")
+                                                notify("无法请求系统删除授权：${error.javaClass.simpleName}")
                                             }
                                         } else if (mediaUri != null && Build.VERSION.SDK_INT == Build.VERSION_CODES.Q) {
                                             try {
