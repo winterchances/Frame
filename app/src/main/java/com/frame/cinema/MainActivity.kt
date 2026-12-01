@@ -694,6 +694,8 @@ private fun FrameNativeApp(
     }
     val showMovieReviewNavigation =
         movieReviewTransition.currentState == null || movieReviewTransition.targetState == null
+    val isMovieReviewTransitioning =
+        movieReviewTransition.currentState != movieReviewTransition.targetState
     val contextMenuProgress by animateFloatAsState(
         if (contextMenuOpen) 1f else 0f,
         tween(if (contextMenuOpen) 200 else 280, easing = androidx.compose.animation.core.FastOutSlowInEasing),
@@ -1769,14 +1771,14 @@ private fun FrameNativeApp(
                         .size(56.dp)
                         .onGloballyPositioned { contextMenuFabBounds = it.boundsInRoot() }
                         .shadow(8.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
-                        .frameGlassSurface(hazeState, CircleShape)
+                        .frameGlassSurface(hazeState, CircleShape, hazeEnabled = !isMovieReviewTransitioning)
                         .noRippleClickable { if (playing == null) showFab = !showFab },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(FrameHamburgerIcon, null, tint = MainText, modifier = Modifier.size(20.dp).rotate(fabRotation))
                 }
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
-                    BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
+                    BottomPillNavigation(page, hazeState, backdropBlur, hazeEnabled = !isMovieReviewTransitioning, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
                 }
             }
         }
