@@ -597,9 +597,6 @@ internal fun RecordsPage(
                                     maxLines = 1,
                                     showEnglish = true
                                 )
-                                if (video.fileDeleted) {
-                                    Text("原视频已删除", color = MutedText, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
-                                }
                                 Spacer(Modifier.weight(1f))
                                 RatingStars(
                                     video.rating,
@@ -1293,9 +1290,6 @@ internal fun RecordCardContextPreview(
                     maxLines = 1,
                     showEnglish = true
                 )
-                if (video.fileDeleted) {
-                    Text("原视频已删除", color = MutedText, fontSize = 11.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 2.dp))
-                }
                 Spacer(Modifier.weight(1f))
                 RatingStars(video.rating, 14.dp, onRate = {}, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 Spacer(Modifier.height(4.dp))
