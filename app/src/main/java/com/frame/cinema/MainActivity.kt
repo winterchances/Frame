@@ -1245,6 +1245,10 @@ private fun FrameNativeApp(
 
     Box(
         Modifier.fillMaxSize().background(PageBg)
+            .graphicsLayer {
+                translationX = movieReviewNavigationOffset.toPx()
+                alpha = movieReviewNavigationAlpha
+            }
             .pointerInput(page, sheet, playing, contextMenuVideo, movieReviewScreen) {
                 var horizontalDistance = 0f
                 detectHorizontalDragGestures(
@@ -1758,10 +1762,6 @@ private fun FrameNativeApp(
         if (!(page == MainPage.LIBRARY && libraryMultiSelectMode) && showMovieReviewNavigation) {
             Box(
                 Modifier.fillMaxSize()
-                    .graphicsLayer {
-                        translationX = movieReviewNavigationOffset.toPx()
-                        alpha = movieReviewNavigationAlpha
-                    }
                     .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 Box(
