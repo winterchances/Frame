@@ -3463,6 +3463,7 @@ private fun FrameNativeApp(
                             scaleX = .9f + .1f * p
                             scaleY = .9f + .1f * p
                             transformOrigin = TransformOrigin(.5f, 0f)
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
                         }
                         .shadow(16.dp, RoundedCornerShape(18.dp))
                         .clip(RoundedCornerShape(18.dp))
