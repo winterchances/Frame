@@ -1,6 +1,7 @@
 package com.frame.cinema
 
 import android.content.Context
+import android.util.Log
 import android.content.ContentUris
 import android.content.Intent
 import android.database.Cursor
@@ -331,13 +332,28 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int {
-        runCatching {
-            app.contentResolver.takePersistableUriPermission(
-                treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            )
-        }.onFailure {
-            runCatching { app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val readWritePersisted = runCatching {
+            app.contentResolver.takePersistableUriPermission(treeUri, requestedFlags)
+            true
+        }.getOrElse {
+            Log.e("Frame", "Unable to persist read/write access for selected video folder", it)
+            false
         }
+        if (!readWritePersisted) {
+            runCatching {
+                app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.onFailure {
+                Log.e("Frame", "Unable to persist read access for selected video folder", it)
+            }
+        }
+        val persistedPermission = app.contentResolver.persistedUriPermissions.firstOrNull { it.uri == treeUri }
+        Log.i(
+            "Frame",
+            "Selected video folder permission: read=${persistedPermission?.isReadPermission == true}, " +
+                "write=${persistedPermission?.isWritePermission == true}, " +
+                "readWritePersisted=$readWritePersisted, uri=$treeUri"
+        )
         val root = DocumentFile.fromTreeUri(app, treeUri) ?: return 0
         val files = mutableListOf<Uri>()
         val folderSources = mutableMapOf<String, VideoFolderSource>()
@@ -383,9 +399,18 @@ class NativeLibraryRepository(context: Context) {
     fun hasWritableVideoFolderSource(videoId: Long): Boolean {
         val source = store.videoFolderSource(videoId) ?: return false
         val treeUri = Uri.parse(source.treeUri)
-        return app.contentResolver.persistedUriPermissions.any {
-            it.uri == treeUri && it.isWritePermission
+        val permissions = app.contentResolver.persistedUriPermissions
+        val matchingPermission = permissions.firstOrNull { it.uri == treeUri }
+        val hasWritePermission = matchingPermission?.isWritePermission == true
+        if (!hasWritePermission) {
+            Log.w(
+                "Frame",
+                "Video folder has no persisted write permission: videoId=$videoId, " +
+                    "treeUri=$treeUri, matchingPermission=$matchingPermission, " +
+                    "persistedPermissions=$permissions"
+            )
         }
+        return hasWritePermission
     }
 
     fun registerVideoFolderSource(videoId: Long, videoUri: Uri, treeUri: Uri): Boolean {
@@ -579,6 +604,8 @@ class NativeLibraryRepository(context: Context) {
             val target = directory.listFiles().firstOrNull { sameDocument(it.uri, targetUri) }
                 ?: return false
             target.delete()
+        }.onFailure {
+            Log.e("Frame", "Unable to delete video through its selected folder", it)
         }.getOrDefault(false)
     }
 
