@@ -681,11 +681,13 @@ private fun FrameNativeApp(
     )
     val movieReviewNavigationExitOffset = -LocalConfiguration.current.screenWidthDp.dp / 12f
     val movieReviewNavigationOffset by movieReviewTransition.animateDp(
+        transitionSpec = { tween(if (targetState != null) 300 else 260) },
         label = "movie-review-navigation-follow"
     ) { reviewScreen ->
         if (reviewScreen != null) movieReviewNavigationExitOffset else 0.dp
     }
     val movieReviewNavigationAlpha by movieReviewTransition.animateFloat(
+        transitionSpec = { tween(if (targetState != null) 300 else 260) },
         label = "movie-review-navigation-alpha"
     ) { reviewScreen ->
         if (reviewScreen != null) 0f else 1f
