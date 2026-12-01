@@ -248,8 +248,14 @@ internal fun SectionHeading(
     chevronCollapseDurationMs: Int = 250,
     chevronExpandEasing: androidx.compose.animation.core.Easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.12f, .64f, 1f),
     chevronCollapseEasing: androidx.compose.animation.core.Easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f),
-    horizontalPadding: androidx.compose.ui.unit.Dp = 0.dp
+    horizontalPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    showAccentLine: Boolean = true,
+    strongerTitle: Boolean = false
 ) {
+    val headingColor = if (strongerTitle) {
+        if (LocalFramePalette.current == FrameThemeColors.Dark) Color(0xFFF0F4F2)
+        else Color(0xFF111111)
+    } else MainText
     val rotation by animateFloatAsState(
         if (expanded == false) -90f else 0f,
         tween(durationMillis = if (expanded == false) chevronCollapseDurationMs else chevronExpandDurationMs, easing = if (expanded == false) chevronCollapseEasing else chevronExpandEasing),
@@ -267,10 +273,12 @@ internal fun SectionHeading(
             .then(if (onToggle != null) Modifier.clickable(interactionSource = interactionSource, indication = null) { onToggle() } else Modifier),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.width(4.dp).height(16.dp).clip(CircleShape).background(ActiveAccent))
+        if (showAccentLine) {
+            Box(Modifier.width(4.dp).height(16.dp).clip(CircleShape).background(ActiveAccent))
+        }
         Text(
-            text, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = MainText,
-            modifier = Modifier.padding(start = 8.dp).weight(1f).graphicsLayer { scaleX = titleScale; scaleY = titleScale }
+            text, fontSize = 17.sp, fontWeight = FontWeight.Medium, color = headingColor,
+            modifier = Modifier.padding(start = if (showAccentLine) 8.dp else 0.dp).weight(1f).graphicsLayer { scaleX = titleScale; scaleY = titleScale }
         )
         if (expanded != null) Icon(Icons.Outlined.ExpandMore, null, tint = MutedText, modifier = Modifier.rotate(rotation).size(20.dp))
     }

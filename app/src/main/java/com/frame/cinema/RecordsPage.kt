@@ -530,7 +530,7 @@ internal fun RecordsPage(
                 }
             } else {
                 item(key = "records-list-heading-gap-top") { Spacer(Modifier.height(4.dp)) }
-                item(key = "records-list-heading") { SectionHeading("观看记录", horizontalPadding = 20.dp) }
+                item(key = "records-list-heading") { SectionHeading("观看记录", horizontalPadding = 20.dp, showAccentLine = false, strongerTitle = true) }
                 item(key = "records-list-heading-gap-bottom") { Spacer(Modifier.height(4.dp)) }
                 recordItems.forEach { recordItem ->
                     val recordVideo = recordItem.first

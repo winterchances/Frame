@@ -300,7 +300,7 @@ internal fun HomePage(
             }
             item(key = "home-stat-panel-gap") { Spacer(Modifier.height(14.dp)) }
             item(key = "home-continue-heading") {
-                SectionHeading("继续观看", continueExpanded, onToggle = {
+                SectionHeading("继续观看", continueExpanded, showAccentLine = false, strongerTitle = true, onToggle = {
                     continueExpanded = !continueExpanded
                     homeExpansionPreferences.edit().putBoolean("continue_expanded", continueExpanded).apply()
                 })
@@ -355,6 +355,8 @@ internal fun HomePage(
                 SectionHeading(
                     "最近添加",
                     recentExpanded,
+                    showAccentLine = false,
+                    strongerTitle = true,
                     chevronExpandDurationMs = 300 + (recent.size - 1).coerceAtLeast(0) * 60,
                     chevronCollapseDurationMs = 300 + (recent.size - 1).coerceAtLeast(0) * 60,
                     chevronExpandEasing = androidx.compose.animation.core.FastOutSlowInEasing,
