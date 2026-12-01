@@ -335,7 +335,8 @@ internal fun HomePage(
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
                                             englishFontSize = 14.sp,
-                                            englishFontWeight = FontWeight.SemiBold,
+                                            englishFontWeight = FontWeight.Medium,
+                                            englishColor = Color.White.copy(alpha = .88f),
                                             maxLines = 1,
                                             showEnglish = true
                                         )
