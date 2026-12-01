@@ -474,24 +474,17 @@ internal val LocalDropdownScrimReporter = compositionLocalOf<((Any, Boolean) -> 
 internal fun Modifier.frameGlassSurface(
     hazeState: HazeState,
     shape: androidx.compose.ui.graphics.Shape,
-    glassAlpha: Float = Glass.alpha - 0.05f,
-    hazeEnabled: Boolean = true
+    glassAlpha: Float = Glass.alpha - 0.05f
 ): Modifier = this
-    .let { modifier ->
-        if (hazeEnabled) {
-            modifier.hazeEffect(
-                state = hazeState,
-                style = HazeStyle(
-                    backgroundColor = PageBg,
-                    tints = emptyList(),
-                    blurRadius = 20.dp,
-                    noiseFactor = 0f
-                )
-            )
-        } else {
-            modifier
-        }
-    }
+    .hazeEffect(
+        state = hazeState,
+        style = HazeStyle(
+            backgroundColor = PageBg,
+            tints = emptyList(),
+            blurRadius = 20.dp,
+            noiseFactor = 0f
+        )
+    )
     .clip(shape)
     .background(Glass.copy(alpha = glassAlpha.coerceIn(0f, 1f)))
     .border(0.3.dp, LocalFramePalette.current.divider, shape)
