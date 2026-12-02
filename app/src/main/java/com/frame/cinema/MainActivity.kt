@@ -3318,6 +3318,7 @@ private fun FrameNativeApp(
             )
             BoxWithConstraints(Modifier.fillMaxSize().zIndex(20f)) {
                 val density = LocalDensity.current
+                val libraryMenuScrollState = rememberScrollState()
                 val cardLeft = with(density) { bounds.left.toDp() }
                 val cardTop = with(density) { bounds.top.toDp() }
                 val cardWidth = with(density) { bounds.width.toDp() }
@@ -3533,7 +3534,7 @@ private fun FrameNativeApp(
                             .background(MaterialTheme.colorScheme.surface)
                             .then(
                                 if (isLibraryContextMenu) Modifier.heightIn(max = visibleMenuHeight)
-                                    .verticalScroll(rememberScrollState())
+                                    .verticalScroll(libraryMenuScrollState)
                                 else Modifier
                             )
                             .padding(vertical = 4.dp)
