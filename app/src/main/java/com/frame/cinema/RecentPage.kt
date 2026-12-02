@@ -223,7 +223,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
             var index = 1
             groups.forEach { (_, items) ->
                 add(index)
-                index += items.size + 3
+                index += items.size + 4
             }
         }
     }
