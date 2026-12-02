@@ -3334,7 +3334,6 @@ private fun FrameNativeApp(
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
-                val isLibraryContextMenu = !contextMenuFromRecords && contextMenuStandaloneEntry == null
                 val safeTop = 60.dp
                 val safeBottom = 80.dp
                 val spaceAbove = (menuAnchorTop - safeTop - 8.dp).coerceAtLeast(0.dp)
@@ -3344,11 +3343,7 @@ private fun FrameNativeApp(
                     spaceAbove >= menuHeight -> false
                     else -> spaceBelow >= spaceAbove
                 }
-                val menuY = if (!isLibraryContextMenu) {
-                    val maxMenuY = (maxHeight - menuHeight - safeBottom).coerceAtLeast(safeTop)
-                    if (menuAnchorBottom + menuHeight + safeBottom <= maxHeight) menuAnchorBottom + 8.dp
-                    else (menuAnchorTop - menuHeight - 8.dp).coerceIn(safeTop, maxMenuY)
-                } else if (placeBelow) {
+                val menuY = if (placeBelow) {
                     menuAnchorBottom + 8.dp
                 } else {
                     menuAnchorTop - menuHeight - 8.dp
