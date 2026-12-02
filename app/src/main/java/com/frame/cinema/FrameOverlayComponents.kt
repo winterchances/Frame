@@ -186,8 +186,8 @@ internal fun FabAction(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 }
 
 @Composable
-internal fun ContextMenuAction(icon: ImageVector, label: String, danger: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(42.dp).noRippleClickable(onClick).padding(horizontal = 16.dp),
+internal fun ContextMenuAction(icon: ImageVector, label: String, danger: Boolean = false, compact: Boolean = false, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().height(if (compact) 38.dp else 42.dp).noRippleClickable(onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, contentDescription = null, tint = if (danger) LocalFramePalette.current.danger else MutedText, modifier = Modifier.size(18.dp))
         Text(label, color = if (danger) LocalFramePalette.current.danger else MainText, fontSize = 15.sp, fontWeight = FontWeight.Medium)
