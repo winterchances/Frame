@@ -3344,7 +3344,6 @@ private fun FrameNativeApp(
                     spaceAbove >= menuHeight -> false
                     else -> spaceBelow >= spaceAbove
                 }
-                val menuAvailableHeight = if (placeBelow) spaceBelow else spaceAbove
                 val menuY = if (!isLibraryContextMenu) {
                     val maxMenuY = (maxHeight - menuHeight - safeBottom).coerceAtLeast(safeTop)
                     if (menuAnchorBottom + menuHeight + safeBottom <= maxHeight) menuAnchorBottom + 8.dp
