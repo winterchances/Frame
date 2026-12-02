@@ -3334,6 +3334,7 @@ private fun FrameNativeApp(
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
+                val isLibraryContextMenu = !contextMenuFromRecords && contextMenuStandaloneEntry == null
                 val safeTop = 60.dp
                 val safeBottom = 80.dp
                 val spaceAbove = (menuAnchorTop - safeTop - 8.dp).coerceAtLeast(0.dp)
@@ -3344,9 +3345,16 @@ private fun FrameNativeApp(
                     else -> spaceBelow >= spaceAbove
                 }
                 val menuAvailableHeight = if (placeBelow) spaceBelow else spaceAbove
-                val visibleMenuHeight = minOf(menuHeight, menuAvailableHeight)
-                val menuY = if (placeBelow) menuAnchorBottom + 8.dp
-                    else menuAnchorTop - visibleMenuHeight - 8.dp
+                val visibleMenuHeight = if (isLibraryContextMenu) minOf(menuHeight, menuAvailableHeight) else menuHeight
+                val menuY = if (!isLibraryContextMenu) {
+                    val maxMenuY = (maxHeight - menuHeight - safeBottom).coerceAtLeast(safeTop)
+                    if (menuAnchorBottom + menuHeight + safeBottom <= maxHeight) menuAnchorBottom + 8.dp
+                    else (menuAnchorTop - menuHeight - 8.dp).coerceIn(safeTop, maxMenuY)
+                } else if (placeBelow) {
+                    menuAnchorBottom + 8.dp
+                } else {
+                    menuAnchorTop - visibleMenuHeight - 8.dp
+                }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f * contextMenuProgress)).noRippleClickable { contextMenuOpen = false })
                 if (!contextMenuFromRecords) {
                     Box(
@@ -3523,8 +3531,11 @@ private fun FrameNativeApp(
                             .shadow(16.dp, RoundedCornerShape(18.dp))
                             .clip(RoundedCornerShape(18.dp))
                             .background(MaterialTheme.colorScheme.surface)
-                            .heightIn(max = visibleMenuHeight)
-                            .verticalScroll(rememberScrollState())
+                            .then(
+                                if (isLibraryContextMenu) Modifier.heightIn(max = visibleMenuHeight)
+                                    .verticalScroll(rememberScrollState())
+                                else Modifier
+                            )
                             .padding(vertical = 4.dp)
                     ) {
                     if (contextMenuStandaloneEntry != null) {
