@@ -3318,7 +3318,6 @@ private fun FrameNativeApp(
             )
             BoxWithConstraints(Modifier.fillMaxSize().zIndex(20f)) {
                 val density = LocalDensity.current
-                val libraryMenuScrollState = rememberScrollState()
                 val cardLeft = with(density) { bounds.left.toDp() }
                 val cardTop = with(density) { bounds.top.toDp() }
                 val cardWidth = with(density) { bounds.width.toDp() }
@@ -3331,7 +3330,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 42.dp * 5 + 12.dp
                     contextMenuFromRecords -> 42.dp * 5 + 12.dp
-                    else -> 42.dp * 8 + 8.dp
+                    else -> 38.dp * 8 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
@@ -3346,7 +3345,6 @@ private fun FrameNativeApp(
                     else -> spaceBelow >= spaceAbove
                 }
                 val menuAvailableHeight = if (placeBelow) spaceBelow else spaceAbove
-                val visibleMenuHeight = if (isLibraryContextMenu) minOf(menuHeight, menuAvailableHeight) else menuHeight
                 val menuY = if (!isLibraryContextMenu) {
                     val maxMenuY = (maxHeight - menuHeight - safeBottom).coerceAtLeast(safeTop)
                     if (menuAnchorBottom + menuHeight + safeBottom <= maxHeight) menuAnchorBottom + 8.dp
@@ -3354,7 +3352,7 @@ private fun FrameNativeApp(
                 } else if (placeBelow) {
                     menuAnchorBottom + 8.dp
                 } else {
-                    menuAnchorTop - visibleMenuHeight - 8.dp
+                    menuAnchorTop - menuHeight - 8.dp
                 }
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f * contextMenuProgress)).noRippleClickable { contextMenuOpen = false })
                 if (!contextMenuFromRecords) {
@@ -3532,11 +3530,6 @@ private fun FrameNativeApp(
                             .shadow(16.dp, RoundedCornerShape(18.dp))
                             .clip(RoundedCornerShape(18.dp))
                             .background(MaterialTheme.colorScheme.surface)
-                            .then(
-                                if (isLibraryContextMenu) Modifier.heightIn(max = visibleMenuHeight)
-                                    .verticalScroll(libraryMenuScrollState)
-                                else Modifier
-                            )
                             .padding(vertical = 4.dp)
                     ) {
                     if (contextMenuStandaloneEntry != null) {
@@ -3583,16 +3576,16 @@ private fun FrameNativeApp(
                             sheet = SheetType.DELETE_RECORD_DATA
                         }
                     } else {
-                        ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏") { repository.favorite(video.id); refresh(); contextMenuOpen = false }
-                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类") { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
-                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想") { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
+                        ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refresh(); contextMenuOpen = false }
+                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
+                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.Edit, "重命名") { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
+                        ContextMenuAction(Icons.Outlined.Edit, "重命名", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库") { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
-                        ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true) {
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
+                        ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
                             pendingLocalVideoDeleteId = video.id
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_LOCAL_VIDEO
