@@ -3328,8 +3328,8 @@ private fun FrameNativeApp(
                 val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
                 val menuWidth = minOf(196.dp, maxWidth - 32.dp)
                 val menuHeight = when {
-                    contextMenuStandaloneEntry != null -> 42.dp * 5 + 12.dp
-                    contextMenuFromRecords -> 42.dp * 5 + 12.dp
+                    contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
+                    contextMenuFromRecords -> 38.dp * 5 + 12.dp
                     else -> 38.dp * 8 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
@@ -3533,43 +3533,43 @@ private fun FrameNativeApp(
                     ) {
                     if (contextMenuStandaloneEntry != null) {
                         val entry = contextMenuStandaloneEntry!!
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面") {
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true, compact = true) {
                             pendingStandaloneCoverId = entry.id
                             contextMenuOpen = false
                             coverPicker.launch("image/*")
                         }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题") {
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true, compact = true) {
                             pendingStandaloneRenameId = entry.id
                             editName = entry.title
                             parentSheet = SheetType.NONE
                             contextMenuOpen = false
                             sheet = SheetType.RENAME
                         }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情") {
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true, compact = true) {
                             openStandaloneRecordDetails(entry)
                         }
-                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
+                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片", compact = true, compact = true) {
                             pendingStandaloneRecordId = entry.id
                             contextMenuOpen = false
                             sheet = SheetType.HIDE_STANDALONE_RECORD
                         }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true) {
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true, compact = true, compact = true) {
                             pendingStandaloneRecordId = entry.id
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_STANDALONE_RECORD
                         }
                     } else if (contextMenuFromRecords) {
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面") { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题") { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情") { openVideoDetails(video, contextMenuGroupVideos) }
-                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片") {
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true, compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true, compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true, compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
+                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片", compact = true, compact = true) {
                             pendingRecordCardHideId = video.id
                             contextMenuOpen = false
                             sheet = SheetType.HIDE_RECORD_CARD
                         }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true) {
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true, compact = true, compact = true) {
                             pendingRecordCardHideId = video.id
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_RECORD_DATA
