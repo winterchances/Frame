@@ -1363,6 +1363,8 @@ private fun FrameNativeApp(
                                 onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
                                 onPlay = { selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
+                                contextMenuOpen = contextMenuOpen,
+                                contextMenuProgress = contextMenuProgress,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
                                 onContextMenuBoundsChanged = { latestBounds -> if (contextMenuBounds != latestBounds) contextMenuBounds = latestBounds },
                                 onViewportBoundsChanged = { viewport -> contextMenuViewportBounds = viewport },
@@ -1484,6 +1486,11 @@ private fun FrameNativeApp(
                                             contextMenuOpen = true
                                             showFab = false
                                         },
+                                        contextMenuVideo = contextMenuVideo,
+                                        contextMenuStandaloneEntryId = contextMenuStandaloneEntry?.id,
+                                        contextMenuOpen = contextMenuOpen,
+                                        contextMenuProgress = contextMenuProgress,
+                                        contextMenuReturnProgress = contextMenuReturnProgress,
                                         onLongStandaloneRecordCard = { entry, bounds, expanded ->
                                             pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = entry
@@ -3340,7 +3347,7 @@ private fun FrameNativeApp(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
                             .graphicsLayer {
-                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
+                                alpha = if (contextMenuOpen) contextMenuProgress else 1f - contextMenuReturnProgress
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
                             .drawWithContent {
@@ -3397,7 +3404,7 @@ private fun FrameNativeApp(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
                             .graphicsLayer {
-                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
+                                alpha = if (contextMenuOpen) contextMenuProgress else 1f - contextMenuReturnProgress
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                             }
                             .drawWithContent {
