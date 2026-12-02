@@ -203,7 +203,7 @@ internal fun RecordsPage(
     onOpenMovieReviews: (VideoItem) -> Unit,
     onOpenStandaloneMovieReview: (ReviewEntry) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
-    onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
+    onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
     onLongStandaloneRecordCard: (ReviewEntry, androidx.compose.ui.geometry.Rect, Boolean) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
     onTargetHandled: () -> Unit,
@@ -552,13 +552,18 @@ internal fun RecordsPage(
                         label = "record-review-highlight-${video.id}"
                     )
                     var recordCardBounds by remember(video.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                    var recordVideoBounds by remember(video.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                    val currentExpanded by androidx.compose.runtime.rememberUpdatedState(expanded)
                     Column(
                         Modifier.fillMaxWidth()
                             .onGloballyPositioned { recordCardBounds = it.boundsInRoot() }
                             .pointerInput(video.id) {
                                 detectTapGestures(onLongPress = {
                                     if (recordCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                                        onLongRecordCard(video, recordCardBounds, expanded, recordGroupVideos)
+                                        val videoBounds = recordVideoBounds
+                                        if (videoBounds != androidx.compose.ui.geometry.Rect.Zero) {
+                                            onLongRecordCard(video, recordCardBounds, videoBounds, currentExpanded, recordGroupVideos)
+                                        }
                                     }
                                 })
                             }
@@ -570,7 +575,7 @@ internal fun RecordsPage(
                             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth().onGloballyPositioned { recordVideoBounds = it.boundsInRoot() },
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.Top
                         ) {
