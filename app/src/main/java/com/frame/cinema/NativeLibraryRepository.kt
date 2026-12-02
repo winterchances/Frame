@@ -43,15 +43,22 @@ class NativeLibraryRepository(context: Context) {
     fun reviews(): List<ReviewEntry> = store.allReviews()
     fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews().map { review ->
         val snapshotPath = review.coverPath?.let { path ->
-            runCatching {
-                val source = File(path).takeIf { it.isFile } ?: return@runCatching null
-                val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
-                if (source.parentFile?.canonicalFile == directory.canonicalFile) {
-                    source.absolutePath
-                } else {
-                    source.copyTo(File(directory, "movie_review_${UUID.randomUUID()}.jpg"), overwrite = true).absolutePath
-                }
-            }.getOrNull()
+            val source = File(path).takeIf { it.isFile } ?: return@let null
+            val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
+            val alreadyInReviewCovers = runCatching {
+                source.parentFile?.canonicalFile == directory.canonicalFile
+            }.getOrDefault(false)
+            if (alreadyInReviewCovers) {
+                source.absolutePath
+            } else {
+                // Keep the original usable cover if snapshot migration fails.
+                runCatching {
+                    source.copyTo(
+                        File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
+                        overwrite = true
+                    ).absolutePath
+                }.getOrDefault(source.absolutePath)
+            }
         }
         if (snapshotPath != review.coverPath) store.updateMovieReviewCover(review.id, snapshotPath)
         review.copy(coverPath = snapshotPath)
