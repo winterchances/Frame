@@ -3465,21 +3465,33 @@ private fun FrameNativeApp(
                         }
                     }
                 }
-                Column(
-                    Modifier.offset(x = menuX, y = menuY).width(menuWidth)
+                val menuShadowOutset = 24.dp
+                Box(
+                    Modifier.offset(
+                        x = menuX - menuShadowOutset,
+                        y = menuY - menuShadowOutset
+                    )
+                        .width(menuWidth + menuShadowOutset * 2)
                         .graphicsLayer {
                             val p = contextMenuProgress
                             alpha = p
                             scaleX = .9f + .1f * p
                             scaleY = .9f + .1f * p
-                            transformOrigin = TransformOrigin(.5f, 0f)
+                            transformOrigin = TransformOrigin(
+                                .5f,
+                                menuShadowOutset.toPx() / size.height.coerceAtLeast(1f)
+                            )
                         }
-                        .shadow(16.dp, RoundedCornerShape(18.dp))
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .padding(vertical = 4.dp)
                         .zIndex(2f)
                 ) {
+                    Column(
+                        Modifier.padding(menuShadowOutset)
+                            .width(menuWidth)
+                            .shadow(16.dp, RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(vertical = 4.dp)
+                    ) {
                     if (contextMenuStandaloneEntry != null) {
                         val entry = contextMenuStandaloneEntry!!
                         ContextMenuAction(Icons.Outlined.Image, "更换封面") {
@@ -3538,6 +3550,7 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_LOCAL_VIDEO
                         }
+                    }
                     }
                 }
             }
