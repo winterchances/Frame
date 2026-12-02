@@ -552,13 +552,13 @@ internal fun RecordsPage(
                         label = "record-review-highlight-${video.id}"
                     )
                     var recordCardBounds by remember(video.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+                    val currentExpanded by rememberUpdatedState(expanded)
                     Column(
                         Modifier.fillMaxWidth()
-                            .onGloballyPositioned { recordCardBounds = it.boundsInRoot() }
                             .pointerInput(video.id) {
                                 detectTapGestures(onLongPress = {
                                     if (recordCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                                        onLongRecordCard(video, recordCardBounds, expanded, recordGroupVideos)
+                                        onLongRecordCard(video, recordCardBounds, currentExpanded, recordGroupVideos)
                                     }
                                 })
                             }
@@ -570,7 +570,8 @@ internal fun RecordsPage(
                             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
                     ) {
                         Row(
-                            Modifier.fillMaxWidth(),
+                            Modifier.fillMaxWidth()
+                                .onGloballyPositioned { recordCardBounds = it.boundsInRoot() },
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.Top
                         ) {
