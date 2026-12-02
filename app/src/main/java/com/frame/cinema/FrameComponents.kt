@@ -476,6 +476,7 @@ internal fun Modifier.frameGlassSurface(
     shape: androidx.compose.ui.graphics.Shape,
     glassAlpha: Float = Glass.alpha - 0.05f
 ): Modifier = this
+    .clip(shape)
     .hazeEffect(
         state = hazeState,
         style = HazeStyle(
@@ -485,7 +486,6 @@ internal fun Modifier.frameGlassSurface(
             noiseFactor = 0f
         )
     )
-    .clip(shape)
     .background(Glass.copy(alpha = glassAlpha.coerceIn(0f, 1f)))
     .border(0.3.dp, LocalFramePalette.current.divider, shape)
 
