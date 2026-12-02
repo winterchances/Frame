@@ -3452,12 +3452,13 @@ private fun FrameNativeApp(
                                 if (contextMenuRecordVideoBounds != null && contextMenuStandaloneEntry == null) {
                                     Modifier.drawWithContent {
                                         val clipBottom = (recordVideoClipBottom ?: size.height).coerceIn(0f, size.height)
+                                        val cardHorizontalInset = 20.dp.toPx()
                                         val clipShape = androidx.compose.ui.graphics.Path().apply {
                                             addRoundRect(
                                                 androidx.compose.ui.geometry.RoundRect(
+                                                    cardHorizontalInset,
                                                     0f,
-                                                    0f,
-                                                    size.width,
+                                                    size.width - cardHorizontalInset,
                                                     clipBottom,
                                                     androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx())
                                                 )
