@@ -550,6 +550,7 @@ private fun FrameNativeApp(
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
     var contextMenuRecordExpanded by remember { mutableStateOf(true) }
+    var contextMenuRecordVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuStartBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuViewportBounds by remember { mutableStateOf<Rect?>(null) }
@@ -1360,7 +1361,7 @@ private fun FrameNativeApp(
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { showCategoryDrawer = true },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
                                 onPlay = { selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
@@ -1471,13 +1472,14 @@ private fun FrameNativeApp(
                                         onOpenMovieReviews = { video -> openMovieReviewList(video) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
-                                        onLongRecordCard = { video, bounds, expanded, groupVideos ->
+                                        onLongRecordCard = { video, bounds, videoBounds, expanded, groupVideos ->
                                             selected = video
                                             pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = null
                                             contextMenuFromRecords = true
                                             contextMenuGroupVideos = groupVideos
                                             contextMenuRecordExpanded = expanded
+                                            contextMenuRecordVideoBounds = videoBounds
                                             contextMenuVideo = video
                                             contextMenuBounds = bounds
                                             contextMenuStartBounds = bounds
@@ -1490,6 +1492,7 @@ private fun FrameNativeApp(
                                             contextMenuFromRecords = true
                                             contextMenuGroupVideos = emptyList()
                                             contextMenuRecordExpanded = expanded
+                                            contextMenuRecordVideoBounds = null
                                             contextMenuVideo = VideoItem(
                                                 id = entry.id,
                                                 uri = "",
@@ -3317,6 +3320,7 @@ private fun FrameNativeApp(
                 val cardLeft = with(density) { bounds.left.toDp() }
                 val cardTop = with(density) { bounds.top.toDp() }
                 val cardWidth = with(density) { bounds.width.toDp() }
+                val recordVideoClipBottom = contextMenuRecordVideoBounds?.let { it.bottom - startBounds.top }
                 val menuAnchorLeft = with(density) { startBounds.left.toDp() }
                 val menuAnchorTop = with(density) { startBounds.top.toDp() }
                 val menuAnchorWidth = with(density) { startBounds.width.toDp() }
@@ -3443,6 +3447,25 @@ private fun FrameNativeApp(
                                 contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
                                 contextMenuFabBounds?.let { clearRootCircle(it) }
                             }
+                            .then(
+                                if (contextMenuRecordVideoBounds != null && contextMenuStandaloneEntry == null) {
+                                    Modifier.drawWithContent {
+                                        val clipBottom = (recordVideoClipBottom ?: size.height).coerceIn(0f, size.height)
+                                        val clipShape = androidx.compose.ui.graphics.Path().apply {
+                                            addRoundRect(
+                                                androidx.compose.ui.geometry.RoundRect(
+                                                    0f,
+                                                    0f,
+                                                    size.width,
+                                                    clipBottom,
+                                                    androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx())
+                                                )
+                                            )
+                                        }
+                                        clipPath(clipShape) { this@drawWithContent.drawContent() }
+                                    }
+                                } else Modifier
+                            )
                             .zIndex(1f)
                     ) {
                         val standaloneEntry = contextMenuStandaloneEntry
