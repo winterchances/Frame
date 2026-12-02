@@ -1301,7 +1301,7 @@ private fun FrameNativeApp(
           if (targetPlaying == null) {
             Box(
                 Modifier.fillMaxSize()
-                    .blur(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                    .blur(backdropBlur)
             ) {
                 androidx.compose.animation.AnimatedContent(
                     modifier = Modifier.fillMaxSize()
@@ -3346,6 +3346,7 @@ private fun FrameNativeApp(
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
+                            .blur(backdropBlur)
                             .graphicsLayer {
                                 alpha = if (contextMenuOpen) contextMenuProgress else 1f - contextMenuReturnProgress
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
@@ -3403,6 +3404,7 @@ private fun FrameNativeApp(
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
+                            .blur(backdropBlur)
                             .graphicsLayer {
                                 alpha = if (contextMenuOpen) contextMenuProgress else 1f - contextMenuReturnProgress
                                 compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
