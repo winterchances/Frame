@@ -540,6 +540,7 @@ internal fun RecordsPage(
                     val entries = sortedReviewsByVideo[video.id].orEmpty()
                     val completed = video.status == "watched" || video.progress >= 100f
                     val expanded = expandedVideoReviews[video.id] ?: true
+                    val density = LocalDensity.current
                     val highlightedEntryId = entries.firstOrNull {
                         it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
                     }?.id
@@ -562,7 +563,13 @@ internal fun RecordsPage(
                                     if (recordCardBounds != androidx.compose.ui.geometry.Rect.Zero) {
                                         val videoBounds = recordVideoBounds
                                         if (videoBounds != androidx.compose.ui.geometry.Rect.Zero) {
-                                            onLongRecordCard(video, recordCardBounds, videoBounds, currentExpanded, recordGroupVideos)
+                                            val collapsedCardBounds = androidx.compose.ui.geometry.Rect(
+                                                recordCardBounds.left,
+                                                recordCardBounds.top,
+                                                recordCardBounds.right,
+                                                videoBounds.bottom + with(density) { 16.dp.toPx() }
+                                            )
+                                            onLongRecordCard(video, recordCardBounds, collapsedCardBounds, currentExpanded, recordGroupVideos)
                                         }
                                     }
                                 })
@@ -574,8 +581,11 @@ internal fun RecordsPage(
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp)
                     ) {
+                        Column(
+                            Modifier.fillMaxWidth().onGloballyPositioned { recordVideoBounds = it.boundsInRoot() }
+                        ) {
                         Row(
-                            Modifier.fillMaxWidth().onGloballyPositioned { recordVideoBounds = it.boundsInRoot() },
+                            Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.Top
                         ) {
@@ -719,6 +729,7 @@ internal fun RecordsPage(
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
+                        }
                         }
                         val timelineTopSpacing by animateDpAsState(
                             targetValue = if (entries.isNotEmpty() && expanded) 16.dp else 0.dp,
