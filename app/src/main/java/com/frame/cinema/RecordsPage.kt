@@ -205,6 +205,11 @@ internal fun RecordsPage(
     onPlayVideo: (VideoItem) -> Unit,
     onLongRecordCard: (VideoItem, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
     onLongStandaloneRecordCard: (ReviewEntry, androidx.compose.ui.geometry.Rect, Boolean) -> Unit,
+    contextMenuVideo: VideoItem?,
+    contextMenuStandaloneEntryId: Long?,
+    contextMenuOpen: Boolean,
+    contextMenuProgress: Float,
+    contextMenuReturnProgress: Float,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
     onTargetHandled: () -> Unit,
     onViewportBoundsChanged: (androidx.compose.ui.geometry.Rect) -> Unit,
@@ -554,6 +559,11 @@ internal fun RecordsPage(
                     var recordCardBounds by remember(video.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
                     Column(
                         Modifier.fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = if (contextMenuStandaloneEntryId == null && contextMenuVideo?.id == video.id) {
+                                    if (contextMenuOpen) 1f - contextMenuProgress else contextMenuReturnProgress
+                                } else 1f
+                            }
                             .onGloballyPositioned { recordCardBounds = it.boundsInRoot() }
                             .pointerInput(video.id) {
                                 detectTapGestures(onLongPress = {
@@ -850,6 +860,11 @@ internal fun RecordsPage(
                     )
                     Column(
                         Modifier.fillMaxWidth()
+                            .graphicsLayer {
+                                alpha = if (contextMenuStandaloneEntryId == entry.id) {
+                                    if (contextMenuOpen) 1f - contextMenuProgress else contextMenuReturnProgress
+                                } else 1f
+                            }
                             .onGloballyPositioned { standaloneCardBounds = it.boundsInRoot() }
                             .padding(horizontal = 20.dp)
                             .padding(bottom = 16.dp)
