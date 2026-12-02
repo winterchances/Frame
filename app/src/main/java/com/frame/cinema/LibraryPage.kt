@@ -192,7 +192,7 @@ internal fun LibraryPage(
     onCompactChange: (Boolean) -> Unit,
     onStatus: (String) -> Unit, onCategory: (String) -> Unit,
     categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onLongVideo: (VideoItem, Rect, List<VideoItem>) -> Unit, onPlay: (VideoItem) -> Unit,
-    contextMenuVideo: VideoItem?, contextMenuReturnProgress: Float, onContextMenuBoundsChanged: (Rect) -> Unit,
+    contextMenuVideo: VideoItem?, contextMenuOpen: Boolean, contextMenuProgress: Float, contextMenuReturnProgress: Float, onContextMenuBoundsChanged: (Rect) -> Unit,
     onViewportBoundsChanged: (Rect) -> Unit, onStickyHeaderBoundsChanged: (Rect) -> Unit,
     multiSelectMode: Boolean, onMultiSelectModeChange: (Boolean) -> Unit
 ) {
@@ -307,7 +307,9 @@ internal fun LibraryPage(
                             } else onPlay(video) },
                             onLong = { bounds -> onLongVideo(video, bounds, filtered) },
                             modifier = Modifier.fillMaxWidth(),
-                            alpha = 1f,
+                            alpha = if (contextMenuVideo?.id == video.id) {
+                                if (contextMenuOpen) 1f - contextMenuProgress else contextMenuReturnProgress
+                            } else 1f,
                             onBoundsChanged = if (contextMenuVideo?.id == video.id) onContextMenuBoundsChanged else null
                         )
                         if (multiSelectMode) {
