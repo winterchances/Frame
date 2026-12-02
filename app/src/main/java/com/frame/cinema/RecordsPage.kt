@@ -179,6 +179,45 @@ import kotlin.math.roundToInt
 
 
 
+private object StandaloneCoverBitmapCache {
+    private val cache = object : LruCache<String, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 1024L / 8L).toInt()
+    ) {
+        override fun sizeOf(key: String, value: Bitmap): Int = (value.byteCount / 1024).coerceAtLeast(1)
+    }
+
+    suspend fun load(path: String, targetMaxDimensionPx: Int): Bitmap? = withContext(Dispatchers.IO) {
+        val file = File(path)
+        if (!file.isFile) return@withContext null
+        val key = path + "|" + file.length() + "|" + file.lastModified() + "|" + targetMaxDimensionPx
+
+        synchronized(cache) {
+            cache.get(key)?.let { return@synchronized it }
+
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(path, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@synchronized null
+
+            var sampleSize = 1
+            val decodeLimit = (targetMaxDimensionPx * 2).coerceAtLeast(1)
+            while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > decodeLimit) {
+                sampleSize *= 2
+            }
+
+            val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeFile(path, options)?.also { cache.put(key, it) }
+        }
+    }
+}
+
+@Composable
+private fun rememberStandaloneCoverBitmap(path: String?): Bitmap? {
+    val targetMaxDimensionPx = with(LocalDensity.current) { 212.dp.roundToPx() }
+    return produceState<Bitmap?>(initialValue = null, path, targetMaxDimensionPx) {
+        value = path?.let { StandaloneCoverBitmapCache.load(it, targetMaxDimensionPx) }
+    }.value
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RecordsPage(
@@ -856,9 +895,7 @@ internal fun RecordsPage(
                         }
                     }
                     val standaloneTitle = entry.title.ifBlank { "未命名" }
-                    val coverBitmap = remember(entry.coverPath) {
-                        entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
-                    }
+                    val coverBitmap = rememberStandaloneCoverBitmap(entry.coverPath)
                     val entryTextColor by androidx.compose.animation.animateColorAsState(
                         if (entryHighlight) ActiveAccent else MainText.copy(alpha = 0.78f),
                         animationSpec = tween(420),
@@ -1408,9 +1445,7 @@ internal fun StandaloneRecordCardContextPreview(
     targetReviewId: Long? = null
 ) {
     val title = entry.title.ifBlank { "未命名" }
-    val coverBitmap = remember(entry.coverPath) {
-        entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
-    }
+    val coverBitmap = rememberStandaloneCoverBitmap(entry.coverPath)
     val timelineEntries = listOf(entry) + childEntries
     val entryTextColor = if (entry.id == targetReviewId) ActiveAccent else MainText.copy(alpha = 0.78f)
     val timelineAccent = ActiveAccent
