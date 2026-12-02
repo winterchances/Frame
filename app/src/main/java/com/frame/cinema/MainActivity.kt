@@ -1301,7 +1301,7 @@ private fun FrameNativeApp(
           if (targetPlaying == null) {
             Box(
                 Modifier.fillMaxSize()
-                    .blur(backdropBlur)
+                    .blur(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
             ) {
                 androidx.compose.animation.AnimatedContent(
                     modifier = Modifier.fillMaxSize()
