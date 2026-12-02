@@ -3336,9 +3336,17 @@ private fun FrameNativeApp(
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
                 val safeTop = 60.dp
                 val safeBottom = 80.dp
-                val maxMenuY = (maxHeight - menuHeight - safeBottom).coerceAtLeast(safeTop)
-                val menuY = if (menuAnchorBottom + menuHeight + safeBottom <= maxHeight) menuAnchorBottom + 8.dp
-                    else (menuAnchorTop - menuHeight - 8.dp).coerceIn(safeTop, maxMenuY)
+                val spaceAbove = (menuAnchorTop - safeTop - 8.dp).coerceAtLeast(0.dp)
+                val spaceBelow = (maxHeight - safeBottom - menuAnchorBottom - 8.dp).coerceAtLeast(0.dp)
+                val placeBelow = when {
+                    spaceBelow >= menuHeight -> true
+                    spaceAbove >= menuHeight -> false
+                    else -> spaceBelow >= spaceAbove
+                }
+                val menuAvailableHeight = if (placeBelow) spaceBelow else spaceAbove
+                val visibleMenuHeight = minOf(menuHeight, menuAvailableHeight)
+                val menuY = if (placeBelow) menuAnchorBottom + 8.dp
+                    else menuAnchorTop - visibleMenuHeight - 8.dp
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f * contextMenuProgress)).noRippleClickable { contextMenuOpen = false })
                 if (!contextMenuFromRecords) {
                     Box(
@@ -3515,6 +3523,8 @@ private fun FrameNativeApp(
                             .shadow(16.dp, RoundedCornerShape(18.dp))
                             .clip(RoundedCornerShape(18.dp))
                             .background(MaterialTheme.colorScheme.surface)
+                            .heightIn(max = visibleMenuHeight)
+                            .verticalScroll(rememberScrollState())
                             .padding(vertical = 4.dp)
                     ) {
                     if (contextMenuStandaloneEntry != null) {
