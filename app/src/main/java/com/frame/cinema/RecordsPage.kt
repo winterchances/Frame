@@ -1240,9 +1240,10 @@ internal fun RecordsPage(
                 .fillMaxWidth()
                 .onGloballyPositioned { recordsStickyHeaderBounds = it.boundsInRoot() }
                 .noRippleClickable { }
-                .background(
-                    if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) PageBg
-                    else Color.Transparent
+                .then(
+                    if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) {
+                        Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+                    } else Modifier
                 )
                 .statusBarsPadding()
                 .padding(vertical = 12.dp),
