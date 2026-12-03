@@ -746,7 +746,7 @@ internal fun RecordsPage(
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
-                            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(
                                 "添加",
                                 modifier = Modifier.noRippleClickable { onCreate(video) },
@@ -755,7 +755,7 @@ internal fun RecordsPage(
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
-                            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(
                                 if (entries.isEmpty()) "展开" else if (expanded) "关闭" else "展开",
                                 modifier = Modifier.then(
@@ -1045,7 +1045,7 @@ internal fun RecordsPage(
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
-                            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(
                                 "添加",
                                 modifier = Modifier.noRippleClickable { onCreateStandalone(entry.id) },
@@ -1054,7 +1054,7 @@ internal fun RecordsPage(
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
-                            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                             Text(
                                 if (expanded) "关闭" else "展开",
                                 modifier = Modifier.noRippleClickable {
@@ -1379,9 +1379,9 @@ internal fun RecordCardContextPreview(
             Text("${entries.size} 条", color = MutedText, fontSize = 13.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
             Spacer(Modifier.weight(1f))
             Text("导出", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text("添加", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(
                 if (entries.isEmpty()) "展开" else if (expanded) "关闭" else "展开",
                 color = MutedText,
@@ -1522,9 +1522,9 @@ internal fun StandaloneRecordCardContextPreview(
             Text("${timelineEntries.size} 条", color = MutedText, fontSize = 13.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
             Spacer(Modifier.weight(1f))
             Text("导出", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text("添加", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-            Text(" 〡 ", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(if (expanded) "关闭" else "展开", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.Medium, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
         }
         if (expanded) {
