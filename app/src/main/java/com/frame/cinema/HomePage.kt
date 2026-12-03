@@ -246,7 +246,7 @@ internal fun HomePage(
         ) {
             Box(
                 Modifier.fillMaxWidth()
-                    .background(PageBg)
+                    .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                     .statusBarsPadding()
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
@@ -430,6 +430,7 @@ internal fun HomePage(
                     translationY = -homeTitleScrollDistancePx.value
                     alpha = homeTitleAlphaState.value
                 }
+                .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 .padding(horizontal = 20.dp)
         ) {
             Header("首页", onSettings)
