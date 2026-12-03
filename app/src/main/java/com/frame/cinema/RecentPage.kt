@@ -269,6 +269,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
                     if (groupIndex > 0) item { Spacer(Modifier.height(7.dp)) }
                     stickyHeader {
                         RecentDateHeader(
+                            hazeState = hazeState,
                             label,
                             alpha = if (activeGroupIndex == groupIndex) 0f else 1f,
                             onHeightChanged = { headerHeightPx = it }
@@ -291,6 +292,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
         }
         Row(
             Modifier.fillMaxWidth()
+                .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 .graphicsLayer {
                     translationY = -recentTitleScrollDistancePx.value
                     alpha = titleAlphaState.value
@@ -313,6 +315,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
                 }.zIndex(3f)
             ) {
                 RecentDateHeader(
+                    hazeState = hazeState,
                     groups[activeGroupIndex].first,
                     alpha = 1f,
                     onHeightChanged = { headerHeightPx = it }
@@ -323,11 +326,11 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
 }
 
 @Composable
-private fun RecentDateHeader(label: String, alpha: Float, onHeightChanged: (Int) -> Unit) {
+private fun RecentDateHeader(hazeState: HazeState, label: String, alpha: Float, onHeightChanged: (Int) -> Unit) {
     Box(
         Modifier.fillMaxWidth().noRippleClickable { }.graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onHeightChanged(it.size.height) }
-            .background(PageBg)
+            .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
             .statusBarsPadding()
             .padding(top = 9.dp, bottom = 10.dp)
     ) {
