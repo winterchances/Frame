@@ -331,7 +331,7 @@ internal fun LibraryPage(
             }
         }
         Row(
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxWidth().statusBarsPadding()
                 .graphicsLayer {
                     translationY = if (multiSelectMode) 0f else -libraryTitleScrollDistancePx.value
                     alpha = if (multiSelectMode) 1f else titleAlphaState.value
