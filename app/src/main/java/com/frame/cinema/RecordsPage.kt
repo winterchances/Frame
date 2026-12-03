@@ -516,7 +516,7 @@ internal fun RecordsPage(
                 Text("记录", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.graphicsLayer { alpha = 0f })
             }
         }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
             item(key = "records-large-title") {
                 Row(
                     Modifier.fillMaxWidth().zIndex(1f)

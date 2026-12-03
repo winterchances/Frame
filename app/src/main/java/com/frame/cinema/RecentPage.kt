@@ -244,7 +244,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
         }
     }
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).clipToBounds(), contentPadding = PaddingValues(bottom = 112.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "recent-large-title") {
                 Row(
                     Modifier.fillMaxWidth()
@@ -292,7 +292,6 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
         }
         Row(
             Modifier.fillMaxWidth()
-                .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 .graphicsLayer {
                     translationY = -recentTitleScrollDistancePx.value
                     alpha = titleAlphaState.value
@@ -318,6 +317,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
                     hazeState = hazeState,
                     label = groups[activeGroupIndex].first,
                     alpha = 1f,
+                    glassSurface = true,
                     onHeightChanged = { headerHeightPx = it }
                 )
             }
@@ -326,11 +326,11 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
 }
 
 @Composable
-private fun RecentDateHeader(hazeState: HazeState, label: String, alpha: Float, onHeightChanged: (Int) -> Unit) {
+private fun RecentDateHeader(hazeState: HazeState, label: String, alpha: Float, onHeightChanged: (Int) -> Unit, glassSurface: Boolean = false) {
     Box(
         Modifier.fillMaxWidth().noRippleClickable { }.graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onHeightChanged(it.size.height) }
-            .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+            .then(if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false) else Modifier)
             .statusBarsPadding()
             .padding(top = 9.dp, bottom = 10.dp)
     ) {

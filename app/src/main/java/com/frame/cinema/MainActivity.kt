@@ -1308,7 +1308,6 @@ private fun FrameNativeApp(
                 androidx.compose.animation.AnimatedContent(
                     modifier = Modifier.fillMaxSize()
                                  .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
-                                 .hazeSource(hazeState, zIndex = 0f)
                                  .graphicsLayer {
                                      compositingStrategy = if (
                                          page == MainPage.RECORDS &&

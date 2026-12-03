@@ -254,7 +254,7 @@ internal fun HomePage(
                 Text("首页", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.graphicsLayer { alpha = 0f })
             }
         }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp).clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().hazeSource(hazeState, zIndex = 0f).padding(horizontal = 20.dp).clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
             item(key = "home-large-title") {
                 Box(
                     Modifier.zIndex(1f)
@@ -430,7 +430,6 @@ internal fun HomePage(
                     translationY = -homeTitleScrollDistancePx.value
                     alpha = homeTitleAlphaState.value
                 }
-                .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 .padding(horizontal = 20.dp)
         ) {
             Header("首页", onSettings)

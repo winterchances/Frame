@@ -251,7 +251,7 @@ internal fun LibraryPage(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = listState,
-            modifier = Modifier.fillMaxSize().background(PageBg).clipToBounds(),
+            modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = if (compact) 114.dp else 108.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap)
@@ -328,7 +328,6 @@ internal fun LibraryPage(
         }
         Row(
             Modifier.fillMaxWidth()
-                .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 .graphicsLayer {
                     translationY = if (multiSelectMode) 0f else -libraryTitleScrollDistancePx.value
                     alpha = if (multiSelectMode) 1f else titleAlphaState.value
@@ -383,6 +382,7 @@ internal fun LibraryPage(
             onStatus = onStatus, onCategory = onCategory,
             onOpenCategoryDrawer = onOpenCategoryDrawer,
             alpha = 1f, onBoundsChanged = { rect -> libraryStickyHeaderHeightPx.intValue = rect.height.roundToInt(); onStickyHeaderBoundsChanged(rect) },
+            glassSurface = true,
             modifier = Modifier.align(Alignment.TopCenter).zIndex(2f)
                 .graphicsLayer {
                     translationY = if (multiSelectMode) {
@@ -574,6 +574,7 @@ internal fun LibraryFilterHeader(
     onOpenCategoryDrawer: () -> Unit,
     alpha: Float, onBoundsChanged: (Rect) -> Unit,
     modifier: Modifier = Modifier,
+    glassSurface: Boolean = false,
     horizontalPadding: androidx.compose.ui.unit.Dp = 20.dp,
     categoryBottomPadding: androidx.compose.ui.unit.Dp = 10.dp,
     containerBottomPadding: androidx.compose.ui.unit.Dp = 1.dp
@@ -583,7 +584,7 @@ internal fun LibraryFilterHeader(
             .noRippleClickable { }
             .graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-            .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+            .then(if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false) else Modifier)
             .statusBarsPadding()
             .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
     ) {
