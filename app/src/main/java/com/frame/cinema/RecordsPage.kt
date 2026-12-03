@@ -503,7 +503,7 @@ internal fun RecordsPage(
         val bounds = it.boundsInRoot()
         onViewportBoundsChanged(Rect(bounds.left, bounds.top + statusBarBottomPx, bounds.right, bounds.bottom))
     }) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).statusBarsPadding().clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 88.dp)) {
             item(key = "records-large-title") {
                 Row(
                     Modifier.fillMaxWidth().zIndex(1f)
