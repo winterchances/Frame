@@ -453,25 +453,33 @@ internal fun HomePage(
         val showStickyTitle = showTopBar && homeTitleAlphaState.value <= 0f
         val stickyTitleVisibility = remember { MutableTransitionState(false) }
         stickyTitleVisibility.targetState = showStickyTitle
+        val stickyGlassProgress by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (showStickyTitle) 1f else 0f,
+            animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+            label = "homeStickyGlass"
+        )
         Box(
             Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .noRippleClickable { }
-                .then(
-                    if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) {
-                        Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
-                    } else Modifier
-                )
-                .statusBarsPadding()
                 .padding(vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            AnimatedVisibility(
-                visibleState = stickyTitleVisibility,
-                enter = fadeIn(tween(200)),
-                exit = fadeOut(tween(200))
-            ) {
-                Text("首页", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText)
+            if (stickyGlassProgress > 0.001f) {
+                Box(
+                    Modifier.matchParentSize()
+                        .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+                        .graphicsLayer { alpha = stickyGlassProgress }
+                )
+            }
+            Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.Center) {
+                AnimatedVisibility(
+                    visibleState = stickyTitleVisibility,
+                    enter = fadeIn(tween(200)),
+                    exit = fadeOut(tween(200))
+                ) {
+                    Text("首页", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText)
+                }
             }
         }
     }
