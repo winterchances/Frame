@@ -270,7 +270,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
                     stickyHeader {
                         RecentDateHeader(
                             hazeState = hazeState,
-                            label,
+                            label = label,
                             alpha = if (activeGroupIndex == groupIndex) 0f else 1f,
                             onHeightChanged = { headerHeightPx = it }
                         )
@@ -316,7 +316,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
             ) {
                 RecentDateHeader(
                     hazeState = hazeState,
-                    groups[activeGroupIndex].first,
+                    label = groups[activeGroupIndex].first,
                     alpha = 1f,
                     onHeightChanged = { headerHeightPx = it }
                 )
