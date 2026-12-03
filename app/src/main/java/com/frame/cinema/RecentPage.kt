@@ -182,7 +182,7 @@ import kotlin.math.roundToInt
 @Composable
 internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: List<VideoItem>, onVideo: (VideoItem) -> Unit, onClear: () -> Unit, onMore: (VideoItem) -> Unit) {
     val density = LocalDensity.current
-    val statusBarBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val statusBarBottomPx = WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat()
     val titleSafetyGapPx = with(density) { 4.dp.toPx() }
     val recentTitleTopPx = remember { mutableFloatStateOf(0f) }
     val titleAlphaState = remember {
@@ -244,7 +244,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
         }
     }
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 112.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }, bottom = 112.dp)) {
             item(key = "recent-large-title") {
                 Row(
                     Modifier.fillMaxWidth()
@@ -291,7 +291,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
             }
         }
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding()
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .graphicsLayer {
                     translationY = -recentTitleScrollDistancePx.value
                     alpha = titleAlphaState.value
@@ -351,7 +351,7 @@ private fun RecentDateHeader(hazeState: HazeState, label: String, alpha: Float, 
             fontWeight = FontWeight.Medium,
             color = MainText,
             modifier = Modifier.fillMaxWidth()
-                .statusBarsPadding()
+                .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .padding(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 15.dp)
         )
     }
