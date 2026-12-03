@@ -279,7 +279,7 @@ internal fun LibraryPage(
             item(key = "library-filter-header", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 LibraryFilterHeader(
                     hazeState = hazeState,
-                    categories = categories, status = status,
+                    categories = categories, status = status, category = category,
                     categoryScrollState = stickyCategoryScrollState,
                     onStatus = onStatus, onCategory = onCategory,
                     onOpenCategoryDrawer = onOpenCategoryDrawer,
