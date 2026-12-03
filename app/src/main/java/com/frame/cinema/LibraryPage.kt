@@ -278,7 +278,8 @@ internal fun LibraryPage(
             }
             item(key = "library-filter-header", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 LibraryFilterHeader(
-                    categories = categories, status = status, category = category,
+                    hazeState = hazeState,
+                    categories = categories, status = status,
                     categoryScrollState = stickyCategoryScrollState,
                     onStatus = onStatus, onCategory = onCategory,
                     onOpenCategoryDrawer = onOpenCategoryDrawer,
@@ -327,7 +328,7 @@ internal fun LibraryPage(
         }
         Row(
             Modifier.fillMaxWidth()
-                .background(PageBg)
+                .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 .graphicsLayer {
                     translationY = if (multiSelectMode) 0f else -libraryTitleScrollDistancePx.value
                     alpha = if (multiSelectMode) 1f else titleAlphaState.value
@@ -376,6 +377,7 @@ internal fun LibraryPage(
             }
         }
         LibraryFilterHeader(
+            hazeState = hazeState,
             categories = categories, status = status, category = category,
             categoryScrollState = floatingCategoryScrollState,
             onStatus = onStatus, onCategory = onCategory,
@@ -565,6 +567,7 @@ internal fun LibraryBatchActionBar(
 
 @Composable
 internal fun LibraryFilterHeader(
+    hazeState: HazeState,
     categories: List<String>, status: String, category: String,
     categoryScrollState: androidx.compose.foundation.ScrollState,
     onStatus: (String) -> Unit, onCategory: (String) -> Unit,
@@ -580,7 +583,7 @@ internal fun LibraryFilterHeader(
             .noRippleClickable { }
             .graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-            .background(PageBg)
+            .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
             .statusBarsPadding()
             .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
     ) {
