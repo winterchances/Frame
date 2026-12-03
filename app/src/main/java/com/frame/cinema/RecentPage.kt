@@ -291,7 +291,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
             }
         }
         Row(
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxWidth().statusBarsPadding()
                 .graphicsLayer {
                     translationY = -recentTitleScrollDistancePx.value
                     alpha = titleAlphaState.value
