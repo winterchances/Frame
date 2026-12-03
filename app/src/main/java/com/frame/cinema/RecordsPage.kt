@@ -855,8 +855,8 @@ internal fun RecordsPage(
                                                 entry.playbackPositionMs?.let { positionMs ->
                                                     Text(
                                                         "|",
-                                                        color = MutedText,
-                                                        fontSize = 10.sp,
+                                                        color = MutedText.copy(alpha = 0.28f),
+                                                         fontSize = 10.sp,
                                                         lineHeight = 14.sp,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                                     )
@@ -1418,7 +1418,8 @@ internal fun RecordCardContextPreview(
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                             entry.playbackPositionMs?.let { positionMs ->
-                                Text("|", color = MutedText, fontSize = 10.sp, lineHeight = 14.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                                Text("|", color = MutedText.copy(alpha = 0.28f),
+                                                         fontSize = 10.sp, lineHeight = 14.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                                 Text(formatTime(positionMs), color = ActiveAccent, fontSize = 10.sp, lineHeight = 14.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                             }
                         }
