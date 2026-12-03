@@ -1146,7 +1146,7 @@ internal fun RecordsPage(
         }
 
         Row(
-            Modifier.fillMaxWidth().zIndex(1f)
+            Modifier.fillMaxWidth().statusBarsPadding().zIndex(1f)
                 .graphicsLayer {
                     translationY = -recordsTitleScrollDistancePx.value
                     alpha = recordsTitleAlphaState.value
