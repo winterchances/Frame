@@ -244,7 +244,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
         }
     }
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 112.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).statusBarsPadding().clipToBounds(), contentPadding = PaddingValues(bottom = 112.dp)) {
             item(key = "recent-large-title") {
                 Row(
                     Modifier.fillMaxWidth()
