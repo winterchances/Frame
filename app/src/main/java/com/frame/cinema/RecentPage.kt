@@ -327,20 +327,32 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
 
 @Composable
 private fun RecentDateHeader(hazeState: HazeState, label: String, alpha: Float, onHeightChanged: (Int) -> Unit, glassSurface: Boolean = false) {
+    val glassProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(glassSurface) {
+        glassProgress.animateTo(
+            targetValue = if (glassSurface) 1f else 0f,
+            animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)
+        )
+    }
     Box(
         Modifier.fillMaxWidth().noRippleClickable { }.graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onHeightChanged(it.size.height) }
-            .then(if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false) else Modifier)
-            .statusBarsPadding()
-            .padding(top = 9.dp, bottom = 10.dp)
     ) {
+        if (glassProgress.value > 0.001f) {
+            Box(
+                Modifier.matchParentSize()
+                    .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+                    .graphicsLayer { alpha = glassProgress.value }
+            )
+        }
         Text(
             label,
             fontSize = 17.sp,
             fontWeight = FontWeight.Medium,
             color = MainText,
             modifier = Modifier.fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 0.dp, bottom = 5.dp)
+                .statusBarsPadding()
+                .padding(start = 20.dp, end = 20.dp, top = 9.dp, bottom = 15.dp)
         )
     }
 }
