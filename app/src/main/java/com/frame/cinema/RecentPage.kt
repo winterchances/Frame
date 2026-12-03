@@ -342,7 +342,7 @@ private fun RecentDateHeader(hazeState: HazeState, label: String, alpha: Float, 
             Box(
                 Modifier.matchParentSize()
                     .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
-                    .graphicsLayer { alpha = glassProgress.value }
+                    .graphicsLayer { this.alpha = glassProgress.value }
             )
         }
         Text(
