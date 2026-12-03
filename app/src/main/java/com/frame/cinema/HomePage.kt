@@ -411,7 +411,7 @@ internal fun HomePage(
         }
 
         Box(
-            Modifier.fillMaxWidth().zIndex(1f)
+            Modifier.fillMaxWidth().statusBarsPadding().zIndex(1f)
                 .graphicsLayer {
                     translationY = -homeTitleScrollDistancePx.value
                     alpha = homeTitleAlphaState.value
