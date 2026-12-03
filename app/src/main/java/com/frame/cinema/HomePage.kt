@@ -203,7 +203,7 @@ internal fun HomePage(
         }
     }
     val density = LocalDensity.current
-    val statusBarBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val statusBarBottomPx = WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat()
     val titleSafetyGapPx = with(density) { 4.dp.toPx() }
     val homeTopFadeStartPx = statusBarBottomPx + with(density) { 48.dp.toPx() }
     val homeBottomFadeEndPx = with(density) { (LocalConfiguration.current.screenHeightDp.dp - 72.dp).toPx() }
@@ -240,7 +240,7 @@ internal fun HomePage(
     }
     val homePageBg = PageBg
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).padding(horizontal = 20.dp).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).padding(horizontal = 20.dp).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }, bottom = 88.dp)) {
             item(key = "home-large-title") {
                 Box(
                     Modifier.zIndex(1f)
@@ -411,7 +411,7 @@ internal fun HomePage(
         }
 
         Box(
-            Modifier.fillMaxWidth().statusBarsPadding().zIndex(1f)
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).zIndex(1f)
                 .graphicsLayer {
                     translationY = -homeTitleScrollDistancePx.value
                     alpha = homeTitleAlphaState.value
@@ -472,7 +472,7 @@ internal fun HomePage(
                 )
             }
             Box(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = 12.dp),
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedVisibility(
