@@ -500,18 +500,8 @@ private fun FrameNativeApp(
     val recentListState = rememberLazyListState()
     val recordsListState = rememberLazyListState()
     var page by rememberSaveable { mutableStateOf(MainPage.HOME) }
-    var libraryMultiSelectMode by remember { mutableStateOf(false) }
-    val librarySelectedVideoIds = remember { mutableStateOf<Set<Long>>(emptySet()) }
-    LaunchedEffect(page) {
-        if (page != MainPage.LIBRARY) librarySelectedVideoIds.value = emptySet()
-    }
     var showCategoryDrawer by remember { mutableStateOf(false) }
-    var categoryEditMode by remember { mutableStateOf(false) }
-    var editingCategoryName by remember { mutableStateOf<String?>(null) }
-    var editingCategoryDraft by remember { mutableStateOf("") }
-    var pendingCategoryDelete by remember { mutableStateOf<String?>(null) }
     val categoryRenameFocusRequester = remember { FocusRequester() }
-    LaunchedEffect(editingCategoryName) { if (editingCategoryName != null) categoryRenameFocusRequester.requestFocus() }
     var sheet by remember { mutableStateOf(SheetType.NONE) }
     var parentSheet by remember { mutableStateOf(SheetType.NONE) }
     var sheetKeyboardUp by remember { mutableStateOf(false) }
@@ -573,14 +563,30 @@ private fun FrameNativeApp(
     var movieReviewDraftTitle by rememberSaveable { mutableStateOf("") }
     var movieReviewDraftContent by rememberSaveable { mutableStateOf("") }
     var weeklyWatchTimeMs by remember { mutableLongStateOf(repository.weeklyWatchTimeMs()) }
-    var categories by remember { mutableStateOf(repository.categories().let { saved ->
+    val initialLibraryCategories = remember { repository.categories().let { saved ->
         val ordered = listOf("我的最爱") + saved.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() + "全部分类"
         if (ordered != saved) repository.saveCategories(ordered)
         ordered
-    }) }
-    var status by rememberSaveable { mutableStateOf("全部") }
-    var category by rememberSaveable { mutableStateOf("全部") }
-    var compact by rememberSaveable { mutableStateOf(true) }
+    } }
+    val libraryUiState = rememberLibraryUiState(initialLibraryCategories)
+    var libraryMultiSelectMode by libraryUiState.multiSelectMode
+    val librarySelectedVideoIds = libraryUiState.selectedVideoIds
+    var categoryEditMode by libraryUiState.categoryEditMode
+    var editingCategoryName by libraryUiState.editingCategoryName
+    var editingCategoryDraft by libraryUiState.editingCategoryDraft
+    var pendingCategoryDelete by libraryUiState.pendingCategoryDelete
+    var categories by libraryUiState.categories
+    var status by libraryUiState.status
+    var category by libraryUiState.category
+    var compact by libraryUiState.compact
+    var sort by libraryUiState.sort
+    var sortDirection by libraryUiState.sortDirection
+    LaunchedEffect(page) {
+        if (page != MainPage.LIBRARY) librarySelectedVideoIds.value = emptySet()
+    }
+    LaunchedEffect(editingCategoryName) {
+        if (editingCategoryName != null) categoryRenameFocusRequester.requestFocus()
+    }
     var showFab by remember { mutableStateOf(false) }
     val fabRotation by animateFloatAsState(
         if (showFab) 45f else 0f,
@@ -606,8 +612,6 @@ private fun FrameNativeApp(
     var showReviewVideoActions by remember { mutableStateOf(true) }
     var allowReviewRating by remember { mutableStateOf(true) }
     var newCategoryName by remember { mutableStateOf("") }
-    var sort by rememberSaveable { mutableStateOf(SortMode.ADDED) }
-    var sortDirection by rememberSaveable { mutableStateOf(SortDirection.DESCENDING) }
     val videoById = remember(videos) { videos.associateBy { it.id } }
     val sortedLibraryVideos = remember(videos, sort, sortDirection) {
         videos.sortedWith { a, b ->
