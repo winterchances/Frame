@@ -1231,8 +1231,7 @@ internal fun RecordsPage(
             Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .onGloballyPositioned { recordsStickyHeaderBounds = it.boundsInRoot() }
-                .noRippleClickable { }
-                .padding(vertical = 12.dp),
+                .noRippleClickable { },
             contentAlignment = Alignment.Center
         ) {
             if (stickyGlassProgress > 0.001f) {
@@ -1242,7 +1241,10 @@ internal fun RecordsPage(
                         .graphicsLayer { alpha = stickyGlassProgress }
                 )
             }
-            Box(Modifier.fillMaxWidth().statusBarsPadding(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
                 AnimatedVisibility(
                     visibleState = stickyTitleVisibility,
                     enter = fadeIn(tween(200)),
