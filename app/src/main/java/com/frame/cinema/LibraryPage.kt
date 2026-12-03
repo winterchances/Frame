@@ -584,18 +584,30 @@ internal fun LibraryFilterHeader(
     categoryBottomPadding: androidx.compose.ui.unit.Dp = 10.dp,
     containerBottomPadding: androidx.compose.ui.unit.Dp = 1.dp
 ) {
-    Column(
+    val glassProgress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (glassSurface) 1f else 0f,
+        animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+        label = "libraryStickyGlass"
+    )
+    Box(
         modifier.fillMaxWidth()
             .noRippleClickable { }
             .graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-            .then(
-                if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
-                else Modifier.background(PageBg)
-            )
-            .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
-            .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
+            .background(PageBg)
     ) {
+        if (glassProgress > 0.001f) {
+            Box(
+                Modifier.matchParentSize()
+                    .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+                    .graphicsLayer { alpha = glassProgress }
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+                .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
+        ) {
         Row(
             Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(25.dp)
@@ -630,6 +642,7 @@ internal fun LibraryFilterHeader(
                     }
                     }
             }
+        }
         }
     }
 }
