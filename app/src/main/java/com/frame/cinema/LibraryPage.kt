@@ -254,8 +254,8 @@ internal fun LibraryPage(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = listState,
-            modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = if (compact) 114.dp else 108.dp),
+            modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).statusBarsPadding().clipToBounds(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = if (compact) 114.dp else 108.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
