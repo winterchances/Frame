@@ -3326,7 +3326,7 @@ private fun FrameNativeApp(
                 val menuAnchorTop = with(density) { startBounds.top.toDp() }
                 val menuAnchorWidth = with(density) { startBounds.width.toDp() }
                 val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
-                val menuWidth = minOf(196.dp, maxWidth - 32.dp)
+                val menuWidth = minOf(184.dp, maxWidth - 32.dp)
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
                     contextMenuFromRecords -> 38.dp * 5 + 12.dp
