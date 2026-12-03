@@ -207,7 +207,7 @@ internal fun LibraryPage(
         onMultiSelectModeChange(false)
     }
     val density = LocalDensity.current
-    val statusBarBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val statusBarBottomPx = WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat()
     val libraryStickyHeaderHeightPx = remember { mutableIntStateOf(0) }
     val libraryBottomFadeEndPx = with(density) { (LocalConfiguration.current.screenHeightDp.dp - 72.dp).toPx() }
     val libraryFadeLengthPx = with(density) { 48.dp.toPx() }
@@ -255,7 +255,7 @@ internal fun LibraryPage(
             columns = GridCells.Fixed(columns),
             state = listState,
             modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = if (compact) 114.dp else 108.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }, bottom = if (compact) 114.dp else 108.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
@@ -331,7 +331,7 @@ internal fun LibraryPage(
             }
         }
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding()
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                 .graphicsLayer {
                     translationY = if (multiSelectMode) 0f else -libraryTitleScrollDistancePx.value
                     alpha = if (multiSelectMode) 1f else titleAlphaState.value
@@ -605,7 +605,7 @@ internal fun LibraryFilterHeader(
         }
         Column(
             Modifier.fillMaxWidth()
-                .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
+                .then(if (applyStatusBarPadding) Modifier.windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility) else Modifier)
                 .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
         ) {
         Row(
