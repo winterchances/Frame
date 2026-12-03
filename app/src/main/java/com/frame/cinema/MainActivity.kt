@@ -1310,6 +1310,7 @@ private fun FrameNativeApp(
             ) {
                 androidx.compose.animation.AnimatedContent(
                     modifier = Modifier.fillMaxSize()
+                                 .consumeWindowInsets(WindowInsets.statusBars)
                                  .graphicsLayer {
                                      compositingStrategy = if (
                                          page == MainPage.RECORDS &&
