@@ -3688,7 +3688,7 @@ private fun FrameNativeApp(
                                     else -> Icons.Outlined.FavoriteBorder
                                 }
                                 Row(
-                                    Modifier.fillMaxWidth().height(52.dp)
+                                    Modifier.fillMaxWidth().height(46.dp).padding(vertical = 3.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(if (!categoryEditMode && category == value) Color.White else Color.Transparent)
                                         .then(if (!categoryEditMode) Modifier.noRippleClickable { category = value; showCategoryDrawer = false } else Modifier)
@@ -3710,7 +3710,7 @@ private fun FrameNativeApp(
                                 val latestCategories = rememberUpdatedState(categories)
                                 val count = videos.count { it.category == value }
                                 Row(
-                                    Modifier.fillMaxWidth().height(52.dp).animateItemPlacement(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
+                                    Modifier.fillMaxWidth().height(46.dp).padding(vertical = 3.dp).animateItemPlacement(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
                                         .then(if (categoryEditMode && editingCategoryName != value) Modifier.pointerInput(value) {
                                             detectDragGesturesAfterLongPress(onDragEnd = { dragRemainder = 0f }, onDragCancel = { dragRemainder = 0f }) { change, dragAmount ->
                                                 change.consume()
