@@ -600,7 +600,7 @@ internal fun LibraryFilterHeader(
             Box(
                 Modifier.matchParentSize()
                     .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
-                    .graphicsLayer { alpha = glassProgress }
+                    .graphicsLayer { this.alpha = glassProgress }
             )
         }
         Column(
