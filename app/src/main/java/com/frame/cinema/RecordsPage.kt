@@ -499,7 +499,10 @@ internal fun RecordsPage(
         reviews.count { it.videoId == null && it.standaloneGroupId == null }
     val noteCount = reviews.size
     val movieReviewCount = movieReviews.size
-    Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { onViewportBoundsChanged(it.boundsInRoot()) }) {
+    Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned {
+        val bounds = it.boundsInRoot()
+        onViewportBoundsChanged(Rect(bounds.left, bounds.top + statusBarBottomPx, bounds.right, bounds.bottom))
+    }) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 88.dp)) {
             item(key = "records-large-title") {
                 Row(

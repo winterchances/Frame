@@ -245,7 +245,10 @@ internal fun LibraryPage(
     }
     Box(
         Modifier.fillMaxSize().clipToBounds()
-            .onGloballyPositioned { onViewportBoundsChanged(it.boundsInRoot()) }
+            .onGloballyPositioned {
+                val bounds = it.boundsInRoot()
+                onViewportBoundsChanged(Rect(bounds.left, bounds.top + statusBarBottomPx, bounds.right, bounds.bottom))
+            }
             
     ) {
         LazyVerticalGrid(
@@ -285,6 +288,7 @@ internal fun LibraryPage(
                     onOpenCategoryDrawer = onOpenCategoryDrawer,
                     alpha = 0f,
                     onBoundsChanged = { libraryStickyHeaderHeightPx.intValue = it.height.roundToInt() },
+                    applyStatusBarPadding = false,
                     horizontalPadding = 0.dp,
                     categoryBottomPadding = 0.dp,
                     containerBottomPadding = if (compact) 6.dp else 0.dp
@@ -575,6 +579,7 @@ internal fun LibraryFilterHeader(
     alpha: Float, onBoundsChanged: (Rect) -> Unit,
     modifier: Modifier = Modifier,
     glassSurface: Boolean = false,
+    applyStatusBarPadding: Boolean = true,
     horizontalPadding: androidx.compose.ui.unit.Dp = 20.dp,
     categoryBottomPadding: androidx.compose.ui.unit.Dp = 10.dp,
     containerBottomPadding: androidx.compose.ui.unit.Dp = 1.dp
@@ -588,7 +593,7 @@ internal fun LibraryFilterHeader(
                 if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
                 else Modifier.background(PageBg)
             )
-            .statusBarsPadding()
+            .then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)
             .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
     ) {
         Row(
