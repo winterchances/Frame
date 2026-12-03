@@ -500,23 +500,7 @@ internal fun RecordsPage(
     val noteCount = reviews.size
     val movieReviewCount = movieReviews.size
     Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { onViewportBoundsChanged(it.boundsInRoot()) }) {
-        AnimatedVisibility(
-            visible = showTopBar,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(200)),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            Box(
-                Modifier.fillMaxWidth()
-                    .background(PageBg)
-                    .statusBarsPadding()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("记录", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.graphicsLayer { alpha = 0f })
-            }
-        }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 88.dp)) {
             item(key = "records-large-title") {
                 Row(
                     Modifier.fillMaxWidth().zIndex(1f)

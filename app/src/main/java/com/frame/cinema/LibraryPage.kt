@@ -252,7 +252,7 @@ internal fun LibraryPage(
             columns = GridCells.Fixed(columns),
             state = listState,
             modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = if (compact) 114.dp else 108.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = if (compact) 114.dp else 108.dp),
             horizontalArrangement = Arrangement.spacedBy(gap),
             verticalArrangement = Arrangement.spacedBy(gap)
         ) {
@@ -382,7 +382,7 @@ internal fun LibraryPage(
             onStatus = onStatus, onCategory = onCategory,
             onOpenCategoryDrawer = onOpenCategoryDrawer,
             alpha = 1f, onBoundsChanged = { rect -> libraryStickyHeaderHeightPx.intValue = rect.height.roundToInt(); onStickyHeaderBoundsChanged(rect) },
-            glassSurface = true,
+            glassSurface = listState.firstVisibleItemIndex > 0,
             modifier = Modifier.align(Alignment.TopCenter).zIndex(2f)
                 .graphicsLayer {
                     translationY = if (multiSelectMode) {
@@ -584,7 +584,10 @@ internal fun LibraryFilterHeader(
             .noRippleClickable { }
             .graphicsLayer { this.alpha = alpha }
             .onGloballyPositioned { onBoundsChanged(it.boundsInRoot()) }
-            .then(if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false) else Modifier)
+            .then(
+                if (glassSurface) Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+                else Modifier.background(PageBg)
+            )
             .statusBarsPadding()
             .padding(start = horizontalPadding, end = horizontalPadding, top = 9.dp, bottom = containerBottomPadding)
     ) {
@@ -614,7 +617,7 @@ internal fun LibraryFilterHeader(
                         Modifier.shadow(4.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                             .noRippleClickable { onCategory(value) },
                         shape = CircleShape,
-                        color = if (category == value) ActiveAccent else MaterialTheme.colorScheme.surface,
+                        color = if (category == value) ActiveAccent else LocalFramePalette.current.secondarySurface,
                         shadowElevation = 0.dp,
                     ) {
                         val label = when (value) { "全部" -> "全部"; "全部分类" -> "未分类"; "我的最爱" -> "收藏"; else -> value }

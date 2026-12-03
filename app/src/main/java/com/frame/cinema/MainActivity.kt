@@ -235,6 +235,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         if (intent?.action == ACTION_OPEN_PLAYER) {
             openPlayerRequest.intValue++
             intent.action = null
@@ -282,7 +283,7 @@ class MainActivity : ComponentActivity() {
                         }
                         val palette = if (useDarkTheme) FrameThemeColors.Dark else FrameThemeColors.Light
                         LaunchedEffect(useDarkTheme) {
-                            window.statusBarColor = if (useDarkTheme) android.graphics.Color.rgb(23, 27, 27) else android.graphics.Color.WHITE
+                            window.statusBarColor = android.graphics.Color.TRANSPARENT
                             WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars = !useDarkTheme
                         }
                         CompositionLocalProvider(LocalFramePalette provides palette) {
@@ -331,7 +332,9 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onCategoryDrawerOverlay = { progress ->
                                     val factor = 1f - 0.28f * progress.coerceIn(0f, 1f)
-                                    window.statusBarColor = if (useDarkTheme) {
+                                    window.statusBarColor = if (progress <= 0f) {
+                                        android.graphics.Color.TRANSPARENT
+                                    } else if (useDarkTheme) {
                                         android.graphics.Color.rgb(
                                             (23f * factor).toInt(),
                                             (27f * factor).toInt(),
@@ -1269,7 +1272,7 @@ private fun FrameNativeApp(
                 )
             }
     ) {
-        Box(Modifier.fillMaxSize().background(PageBg)) {
+        Box(Modifier.fillMaxSize().background(PageBg).windowInsetsPadding(WindowInsets.navigationBars)) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     val keepBackgroundScale = displayedSheet == SheetType.VIDEO_DETAILS ||
@@ -1307,7 +1310,6 @@ private fun FrameNativeApp(
             ) {
                 androidx.compose.animation.AnimatedContent(
                     modifier = Modifier.fillMaxSize()
-                                 .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                                  .graphicsLayer {
                                      compositingStrategy = if (
                                          page == MainPage.RECORDS &&

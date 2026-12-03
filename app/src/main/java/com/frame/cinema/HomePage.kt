@@ -208,7 +208,9 @@ internal fun HomePage(
     val homeTopFadeStartPx = statusBarBottomPx + with(density) { 48.dp.toPx() }
     val homeBottomFadeEndPx = with(density) { (LocalConfiguration.current.screenHeightDp.dp - 72.dp).toPx() }
     val homeFadeLengthPx = with(density) { 48.dp.toPx() }
-    val homeTitleTopPx = remember { mutableFloatStateOf(0f) }
+    val homeTitleTopPx = remember {
+        mutableFloatStateOf(statusBarBottomPx + with(density) { 40.dp.toPx() })
+    }
     val homeTitleAlphaState = remember {
         derivedStateOf {
             if (listState.firstVisibleItemIndex > 0) 0f
@@ -238,23 +240,7 @@ internal fun HomePage(
     }
     val homePageBg = PageBg
     Box(Modifier.fillMaxSize().clipToBounds()) {
-        AnimatedVisibility(
-            visible = showTopBar,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(200)),
-            modifier = Modifier.align(Alignment.TopCenter)
-        ) {
-            Box(
-                Modifier.fillMaxWidth()
-                    .frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
-                    .statusBarsPadding()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("首页", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.graphicsLayer { alpha = 0f })
-            }
-        }
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().hazeSource(hazeState, zIndex = 0f).padding(horizontal = 20.dp).clipToBounds(), contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).padding(horizontal = 20.dp).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 88.dp)) {
             item(key = "home-large-title") {
                 Box(
                     Modifier.zIndex(1f)
@@ -471,9 +457,10 @@ internal fun HomePage(
             Modifier.align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .noRippleClickable { }
-                .background(
-                    if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) PageBg
-                    else Color.Transparent
+                .then(
+                    if (stickyTitleVisibility.currentState || stickyTitleVisibility.targetState) {
+                        Modifier.frameGlassSurface(hazeState, androidx.compose.ui.graphics.RectangleShape, drawBorder = false)
+                    } else Modifier
                 )
                 .statusBarsPadding()
                 .padding(vertical = 12.dp),
