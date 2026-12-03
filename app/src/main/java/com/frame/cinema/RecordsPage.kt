@@ -289,7 +289,7 @@ internal fun RecordsPage(
         }
     }
     val density = LocalDensity.current
-    val statusBarBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
+    val statusBarBottomPx = WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat()
     val titleSafetyGapPx = with(density) { 4.dp.toPx() }
     val recordsTopFadeStartPx = statusBarBottomPx + with(density) { 48.dp.toPx() }
     val recordsBottomFadeEndPx = with(density) { (LocalConfiguration.current.screenHeightDp.dp - 72.dp).toPx() }
@@ -503,7 +503,7 @@ internal fun RecordsPage(
         val bounds = it.boundsInRoot()
         onViewportBoundsChanged(Rect(bounds.left, bounds.top + statusBarBottomPx, bounds.right, bounds.bottom))
     }) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBars.getTop(this).toDp() }, bottom = 88.dp)) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize().background(PageBg).hazeSource(hazeState, zIndex = 0f).clipToBounds(), contentPadding = PaddingValues(top = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(this).toDp() }, bottom = 88.dp)) {
             item(key = "records-large-title") {
                 Row(
                     Modifier.fillMaxWidth().zIndex(1f)
@@ -1146,7 +1146,7 @@ internal fun RecordsPage(
         }
 
         Row(
-            Modifier.fillMaxWidth().statusBarsPadding().zIndex(1f)
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).zIndex(1f)
                 .graphicsLayer {
                     translationY = -recordsTitleScrollDistancePx.value
                     alpha = recordsTitleAlphaState.value
@@ -1242,7 +1242,7 @@ internal fun RecordsPage(
                 )
             }
             Box(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(vertical = 12.dp),
+                Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility).padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AnimatedVisibility(
