@@ -1949,15 +1949,9 @@ private fun FrameNativeApp(
                                                 sheet = SheetType.NONE
                                             },
                                     content = {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            val standaloneCoverBitmap = remember(entry.coverPath, video?.id) {
-                                                if (video == null) entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } else null
-                                            }
-                                            Box(
+                                                                                RecordSearchResultRow(
+                                            poster = {
+Box(
                                                 Modifier.size(width = 84.dp, height = 58.dp)
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(if (video != null) PosterBrush(video.bgIndex) else Brush.linearGradient(listOf(LocalFramePalette.current.secondarySurface, LocalFramePalette.current.secondarySurface))),
@@ -1967,7 +1961,8 @@ private fun FrameNativeApp(
                                                 else if (standaloneCoverBitmap != null) Image(standaloneCoverBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                                 else Text("感想", color = ActiveAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
                                             }
-                                            Column(Modifier.weight(1f)) {
+                                            },
+                                            details = {
                                                 if (video != null && entry.content.isNotBlank()) {
                                                     VideoCardTitle(
                                                         name = video.name,
@@ -2020,8 +2015,9 @@ private fun FrameNativeApp(
                                                         modifier = Modifier.padding(top = 3.dp)
                                                     )
                                                 }
+                                            
                                             }
-                                        }
+                                        )
 
                                     }
                                 )
@@ -2050,19 +2046,17 @@ private fun FrameNativeApp(
                                                 sheet = SheetType.NONE
                                             },
                                     content = {
-                                        Row(
-                                            Modifier.fillMaxWidth().padding(12.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Box(
+                                                                                RecordSearchResultRow(
+                                            poster = {
+Box(
                                                 Modifier.size(width = 84.dp, height = 58.dp)
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(PosterBrush(video.bgIndex))
                                             ) {
                                                 Thumbnail(video, Modifier.fillMaxSize())
                                             }
-                                            Column(Modifier.weight(1f)) {
+                                            },
+                                            details = {
                                                 VideoCardTitle(
                                                     video.name,
                                                     color = MainText,
@@ -2087,8 +2081,9 @@ private fun FrameNativeApp(
                                                         modifier = Modifier.padding(top = 3.dp)
                                                     )
                                                 }
+                                            
                                             }
-                                        }
+                                        )
 
                                     }
                                 )
