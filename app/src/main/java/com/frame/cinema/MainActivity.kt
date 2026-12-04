@@ -1951,7 +1951,10 @@ private fun FrameNativeApp(
                                     content = {
                                                                                 RecordSearchResultRow(
                                             poster = {
-Box(
+                                                val standaloneCoverBitmap = remember(entry.coverPath, video?.id) {
+                                                    if (video == null) entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } else null
+                                                }
+                                                Box(
                                                 Modifier.size(width = 84.dp, height = 58.dp)
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(if (video != null) PosterBrush(video.bgIndex) else Brush.linearGradient(listOf(LocalFramePalette.current.secondarySurface, LocalFramePalette.current.secondarySurface))),
