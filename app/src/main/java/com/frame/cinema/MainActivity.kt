@@ -198,7 +198,6 @@ private data class VideoDetailsDraft(
 ) {
     fun isEmpty(): Boolean = listOf(genre, production, platform, tips).all { it.isBlank() } && tags.orEmpty().isEmpty()
 }
-private enum class MovieReviewScreen { LIST, DETAIL, EDITOR }
 internal enum class SortMode { ADDED, NAME }
 internal enum class SortDirection { ASCENDING, DESCENDING }
 internal enum class RecordSortMode { ADDED, RECORD_TIME, NAME, WATCHED, RATING }
@@ -553,15 +552,16 @@ private fun FrameNativeApp(
     var recordVideos by remember { mutableStateOf(repository.backupVideos()) }
     var reviewEntries by remember { mutableStateOf(repository.reviews()) }
     var movieReviewEntries by remember { mutableStateOf(repository.movieReviews()) }
-    var movieReviewScreen by rememberSaveable { mutableStateOf<MovieReviewScreen?>(null) }
-    var movieReviewVideoId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var movieReviewStandaloneId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var selectedMovieReviewId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var editingMovieReviewId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var movieReviewEditorSession by rememberSaveable { mutableIntStateOf(0) }
-    var movieReviewEditorReturnToList by rememberSaveable { mutableStateOf(true) }
-    var movieReviewDraftTitle by rememberSaveable { mutableStateOf("") }
-    var movieReviewDraftContent by rememberSaveable { mutableStateOf("") }
+    val movieReviewUiState = rememberMovieReviewUiState()
+    var movieReviewScreen by movieReviewUiState.screen
+    var movieReviewVideoId by movieReviewUiState.videoId
+    var movieReviewStandaloneId by movieReviewUiState.standaloneId
+    var selectedMovieReviewId by movieReviewUiState.selectedReviewId
+    var editingMovieReviewId by movieReviewUiState.editingReviewId
+    var movieReviewEditorSession by movieReviewUiState.editorSession
+    var movieReviewEditorReturnToList by movieReviewUiState.editorReturnToList
+    var movieReviewDraftTitle by movieReviewUiState.draftTitle
+    var movieReviewDraftContent by movieReviewUiState.draftContent
     var weeklyWatchTimeMs by remember { mutableLongStateOf(repository.weeklyWatchTimeMs()) }
     val initialLibraryCategories = remember { repository.categories().let { saved ->
         val ordered = listOf("我的最爱") + saved.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() + "全部分类"
