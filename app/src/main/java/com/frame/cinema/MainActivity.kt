@@ -770,72 +770,28 @@ private fun FrameNativeApp(
     }
     fun openMovieReviewList(video: VideoItem) {
         showFab = false
-        movieReviewVideoId = video.id
-        movieReviewStandaloneId = null
         val existing = movieReviewEntries
             .filter { it.videoId == video.id }
             .maxWithOrNull(compareBy<MovieReviewEntry> { it.createdAt }.thenBy { it.id })
-        selectedMovieReviewId = existing?.id
-        editingMovieReviewId = null
-        movieReviewDraftTitle = ""
-        movieReviewDraftContent = existing?.content.orEmpty()
-        movieReviewEditorReturnToList = false
-        movieReviewScreen = MovieReviewScreen.DETAIL
+        movieReviewUiState.openVideoReview(video.id, existing)
     }
     fun openStandaloneMovieReview(root: ReviewEntry) {
         showFab = false
-        movieReviewVideoId = null
-        movieReviewStandaloneId = root.id
         val existing = movieReviewEntries.firstOrNull { it.standaloneReviewId == root.id }
-        selectedMovieReviewId = existing?.id
-        editingMovieReviewId = null
-        movieReviewDraftTitle = root.title
-        movieReviewDraftContent = existing?.content.orEmpty()
-        movieReviewEditorReturnToList = false
-        movieReviewScreen = MovieReviewScreen.DETAIL
+        movieReviewUiState.openStandaloneReview(root, existing)
     }
     fun openMovieReviewEditor(entry: MovieReviewEntry? = null) {
-        movieReviewEditorReturnToList = true
-        movieReviewEditorSession++
-        editingMovieReviewId = entry?.id
-        selectedMovieReviewId = entry?.id ?: selectedMovieReviewId
-        movieReviewDraftTitle = entry?.title.orEmpty()
-        movieReviewDraftContent = entry?.content.orEmpty()
-        movieReviewScreen = MovieReviewScreen.EDITOR
+        movieReviewUiState.openEditor(entry)
     }
     fun saveMovieReview(title: String, content: String) {
-        val standaloneId = movieReviewStandaloneId
-        val editingId = selectedMovieReviewId
-        val workTitle = if (standaloneId != null) {
-            reviewEntries.firstOrNull { it.id == standaloneId }?.title.orEmpty()
-        } else {
-            recordVideos.firstOrNull { it.id == movieReviewVideoId }?.name
-                ?: movieReviewEntries.firstOrNull { it.id == editingId }?.title.orEmpty()
-        }
-        if (editingId == null) {
-            val newId = if (standaloneId != null) {
-                repository.addStandaloneMovieReview(standaloneId, content)
-            } else {
-                val videoId = movieReviewVideoId ?: return
-                repository.addMovieReview(videoId, workTitle, content)
-            } ?: return
-            if (standaloneId == null) movieReviewVideoId?.let(::restoreRecordCard)
-            selectedMovieReviewId = newId
-        } else {
-            if (!repository.updateMovieReview(editingId, workTitle, content)) return
-        }
-        movieReviewDraftContent = content
+        val isNewVideoReview = movieReviewStandaloneId == null && selectedMovieReviewId == null
+        val videoId = movieReviewVideoId
+        if (movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content) == null) return
+        if (isNewVideoReview) videoId?.let(::restoreRecordCard)
         refresh()
-        movieReviewEditorReturnToList = true
-        editingMovieReviewId = null
     }
     fun closeMovieReviewPages() {
-        movieReviewScreen = null
-        movieReviewVideoId = null
-        movieReviewStandaloneId = null
-        selectedMovieReviewId = null
-        editingMovieReviewId = null
-        movieReviewEditorReturnToList = true
+        movieReviewUiState.close()
     }
     fun startNewReview(video: VideoItem? = null, showVideoActions: Boolean = true, allowRating: Boolean = true) {
         showReviewVideoActions = showVideoActions
