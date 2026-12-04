@@ -210,7 +210,7 @@ private object StandaloneCoverBitmapCache {
 }
 
 @Composable
-private fun rememberStandaloneCoverBitmap(path: String?): Bitmap? {
+internal fun rememberStandaloneCoverBitmap(path: String?): Bitmap? {
     val targetMaxDimensionPx = with(LocalDensity.current) { 212.dp.roundToPx() }
     return produceState<Bitmap?>(initialValue = null, path, targetMaxDimensionPx) {
         value = path?.let { StandaloneCoverBitmapCache.load(it, targetMaxDimensionPx) }
