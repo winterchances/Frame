@@ -1929,27 +1929,24 @@ private fun FrameNativeApp(
                             val isLastShortResult = index == matchingReviewEntries.lastIndex && matchingUnreviewedVideos.isEmpty() && recordSearchResultCount in 1..4
                             key("review_search_${entry.id}") {
                                 val video = videoById[entry.videoId]
-                                RecordSearchResultCard(
+                                ReviewedRecordSearchResultItem(
+                                    entry = entry,
+                                    video = video,
                                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                                            .then(
-                                                if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
-                                                    if (!sheetKeyboardUp) {
-                                                        val desired = (coordinates.boundsInRoot().bottom + recordSearchBottomSpacerPx - searchSheetMidpointPx)
-                                                            .coerceIn(0f, searchSheetMidpointPx * .9f)
-                                                        if (abs(recordSearchBottomSpacerPx - desired) > 1f) recordSearchBottomSpacerPx = desired
-                                                    }
-                                                } else Modifier
-                                            )
-                                            .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .noRippleClickable {
-                                                targetRecordVideoId = null
-                                                targetReviewId = entry.id
-                                                recordSearch = ""
-                                                sheet = SheetType.NONE
-                                            },
-                                    content = {
-                                        ReviewedRecordSearchResultContent(entry = entry, video = video)
+                                        .then(
+                                            if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
+                                                if (!sheetKeyboardUp) {
+                                                    val desired = (coordinates.boundsInRoot().bottom + recordSearchBottomSpacerPx - searchSheetMidpointPx)
+                                                        .coerceIn(0f, searchSheetMidpointPx * .9f)
+                                                    if (abs(recordSearchBottomSpacerPx - desired) > 1f) recordSearchBottomSpacerPx = desired
+                                                }
+                                            } else Modifier
+                                        ),
+                                    onClick = {
+                                        targetRecordVideoId = null
+                                        targetReviewId = entry.id
+                                        recordSearch = ""
+                                        sheet = SheetType.NONE
                                     }
                                 )
                             }
@@ -1957,30 +1954,24 @@ private fun FrameNativeApp(
                         matchingUnreviewedVideos.forEachIndexed { index, video ->
                             val isLastShortResult = index == matchingUnreviewedVideos.lastIndex && recordSearchResultCount in 1..4
                             key("video_search_${video.id}") {
-                                RecordSearchResultCard(
+                                UnreviewedVideoSearchResultItem(
+                                    video = video,
+                                    matchingMetadata = matchingVideoDetailSearchValues(video, search).joinToString(" · "),
                                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                                            .then(
-                                                if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
-                                                    if (!sheetKeyboardUp) {
-                                                        val desired = (coordinates.boundsInRoot().bottom + recordSearchBottomSpacerPx - searchSheetMidpointPx)
-                                                            .coerceIn(0f, searchSheetMidpointPx * .9f)
-                                                        if (abs(recordSearchBottomSpacerPx - desired) > 1f) recordSearchBottomSpacerPx = desired
-                                                    }
-                                                } else Modifier
-                                            )
-                                            .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .noRippleClickable {
-                                                targetReviewId = null
-                                                targetRecordVideoId = video.id
-                                                recordSearch = ""
-                                                sheet = SheetType.NONE
-                                            },
-                                    content = {
-                                        UnreviewedVideoSearchResultContent(
-                                            video = video,
-                                            matchingMetadata = matchingVideoDetailSearchValues(video, search).joinToString(" · ")
-                                        )
+                                        .then(
+                                            if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
+                                                if (!sheetKeyboardUp) {
+                                                    val desired = (coordinates.boundsInRoot().bottom + recordSearchBottomSpacerPx - searchSheetMidpointPx)
+                                                        .coerceIn(0f, searchSheetMidpointPx * .9f)
+                                                    if (abs(recordSearchBottomSpacerPx - desired) > 1f) recordSearchBottomSpacerPx = desired
+                                                }
+                                            } else Modifier
+                                        ),
+                                    onClick = {
+                                        targetReviewId = null
+                                        targetRecordVideoId = video.id
+                                        recordSearch = ""
+                                        sheet = SheetType.NONE
                                     }
                                 )
                             }
