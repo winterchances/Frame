@@ -2844,7 +2844,7 @@ private fun FrameNativeApp(
                                             val json = VideoDetailsDraft.toJson(videoDetailsDraft)
                                             val standaloneId = videoDetailsStandaloneReviewId
                                             if (standaloneId != null) {
-                                                repository.updateStandaloneReviewDetails(standaloneId, json)
+                                                recordMutationCoordinator.updateStandaloneReviewDetails(standaloneId, json)
                                             } else {
                                                 repository.update(detailVideo.copy(detailsJson = json))
                                             }
