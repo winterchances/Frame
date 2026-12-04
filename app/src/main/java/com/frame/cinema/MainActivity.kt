@@ -189,15 +189,6 @@ import kotlin.math.roundToInt
 
 internal enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片库"), RECENT("最近"), RECORDS("记录") }
 private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_LOCAL_VIDEO, HIDE_STANDALONE_RECORD, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
-private data class VideoDetailsDraft(
-    val genre: String = "",
-    val production: String = "",
-    val platform: String = "",
-    val tips: String = "",
-    val tags: List<String> = emptyList()
-) {
-    fun isEmpty(): Boolean = listOf(genre, production, platform, tips).all { it.isBlank() } && tags.orEmpty().isEmpty()
-}
 internal enum class SortMode { ADDED, NAME }
 internal enum class SortDirection { ASCENDING, DESCENDING }
 internal enum class RecordSortMode { ADDED, RECORD_TIME, NAME, WATCHED, RATING }
@@ -505,16 +496,17 @@ private fun FrameNativeApp(
     var parentSheet by remember { mutableStateOf(SheetType.NONE) }
     var sheetKeyboardUp by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<VideoItem?>(null) }
-    var videoDetailsTarget by remember { mutableStateOf<VideoItem?>(null) }
-    var videoDetailsStandaloneReviewId by remember { mutableStateOf<Long?>(null) }
-    var videoDetailsGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
-    val videoDetailsSwipeOffset = remember { Animatable(0f) }
-    var videoDetailsSwipeWidthPx by remember { mutableFloatStateOf(0f) }
-    var videoDetailsCardBottomPx by remember { mutableFloatStateOf(0f) }
-    var videoDetailsSwipeSettling by remember { mutableStateOf(false) }
-    var videoDetailsEditing by remember { mutableStateOf(false) }
-    var videoDetailsDraft by remember { mutableStateOf(VideoDetailsDraft()) }
-    var videoDetailsTagInput by remember { mutableStateOf("") }
+    val videoDetailsUiState = rememberVideoDetailsUiState()
+    var videoDetailsTarget by videoDetailsUiState.target
+    var videoDetailsStandaloneReviewId by videoDetailsUiState.standaloneReviewId
+    var videoDetailsGroupVideos by videoDetailsUiState.groupVideos
+    val videoDetailsSwipeOffset = videoDetailsUiState.swipeOffset
+    var videoDetailsSwipeWidthPx by videoDetailsUiState.swipeWidthPx
+    var videoDetailsCardBottomPx by videoDetailsUiState.cardBottomPx
+    var videoDetailsSwipeSettling by videoDetailsUiState.swipeSettling
+    var videoDetailsEditing by videoDetailsUiState.editing
+    var videoDetailsDraft by videoDetailsUiState.draft
+    var videoDetailsTagInput by videoDetailsUiState.tagInput
     val recordCardVisibilityState = rememberRecordCardVisibilityState(context)
     val hiddenRecordCardVideoIds by recordCardVisibilityState.hiddenVideoIds
     val hiddenStandaloneReviewIds by recordCardVisibilityState.hiddenStandaloneReviewIds
@@ -820,7 +812,7 @@ private fun FrameNativeApp(
         videoDetailsSwipeSettling = false
         scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
         contextMenuGroupVideos = emptyList()
-        videoDetailsDraft = runCatching { video.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
+        videoDetailsDraft = VideoDetailsDraft.fromJson(video.detailsJson)
         videoDetailsTagInput = ""
         videoDetailsEditing = false
         selected = video
@@ -2975,7 +2967,7 @@ private fun FrameNativeApp(
                                                             videoDetailsSwipeOffset.animateTo(direction * (videoDetailsSwipeWidthPx + videoDetailsSwipeGapPx), tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                                                             val latest = videos.firstOrNull { it.id == target.id } ?: target
                                                             videoDetailsTarget = latest
-                                                            videoDetailsDraft = runCatching { latest.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
+                                                            videoDetailsDraft = VideoDetailsDraft.fromJson(latest.detailsJson)
                                                             videoDetailsTagInput = ""
                                                             videoDetailsSwipeOffset.snapTo(0f)
                                                         } else {
@@ -3010,13 +3002,13 @@ private fun FrameNativeApp(
                                         Text("影片详情", Modifier.weight(1f), color = MutedText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                         if (videoDetailsEditing) {
                                             Text("取消", color = MutedText, fontSize = 12.sp, fontWeight = FontWeight.Normal, modifier = Modifier.noRippleClickable {
-                                                videoDetailsDraft = runCatching { detailVideo.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
+                                                videoDetailsDraft = VideoDetailsDraft.fromJson(detailVideo.detailsJson)
                                                 videoDetailsTagInput = ""
                                                 videoDetailsEditing = false
                                                 sheetKeyboardUp = false
                                             }.padding(horizontal = 8.dp, vertical = 6.dp))
                                             Text("保存", color = ActiveAccent, fontSize = 12.sp, fontWeight = FontWeight.Normal, modifier = Modifier.noRippleClickable {
-                                                val json = if (videoDetailsDraft.isEmpty()) null else com.google.gson.Gson().toJson(videoDetailsDraft)
+                                                val json = VideoDetailsDraft.toJson(videoDetailsDraft)
                                                 val standaloneId = videoDetailsStandaloneReviewId
                                                 if (standaloneId != null) {
                                                     repository.updateStandaloneReviewDetails(standaloneId, json)
@@ -3755,7 +3747,7 @@ private fun FrameNativeApp(
 @Composable
 private fun VideoDetailsSwipePreview(video: VideoItem, modifier: Modifier = Modifier) {
     val details = remember(video.id, video.detailsJson) {
-        runCatching { video.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) } }.getOrNull() ?: VideoDetailsDraft()
+        VideoDetailsDraft.fromJson(video.detailsJson)
     }
     val bodyStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
     val labelStyle = bodyStyle.copy(color = MutedText)
