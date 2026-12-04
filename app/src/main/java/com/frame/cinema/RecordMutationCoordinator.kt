@@ -80,6 +80,10 @@ internal class RecordMutationCoordinator(
         repository.updateStandaloneReviewRating(reviewId, rating)
     }
 
+    fun updateStandaloneReviewDetails(reviewId: Long, detailsJson: String?) {
+        repository.updateStandaloneReviewDetails(reviewId, detailsJson)
+    }
+
     fun hideVideoRecordCard(
         videoId: Long,
         visibilityState: RecordCardVisibilityState
