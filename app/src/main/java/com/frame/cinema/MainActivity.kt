@@ -2927,57 +2927,24 @@ private fun FrameNativeApp(
                                 Modifier.fillMaxSize()
                                     .onGloballyPositioned { videoDetailsCardBottomPx = it.positionInWindow().y + it.size.height }
                                     .onSizeChanged { videoDetailsSwipeWidthPx = it.width.toFloat() }
-                                    .pointerInput(detailVideo.id, videoDetailsEditing, videoDetailsSwipeSettling, detailGroup, videoDetailsSwipeWidthPx) {
-                                        if (!videoDetailsEditing && !videoDetailsSwipeSettling && detailGroup.size > 1 && videoDetailsSwipeWidthPx > 0f) {
-                                            var lastX = 0f
-                                            var lastTime = 0L
-                                            var rawDragOffset = 0f
-                                            var velocity = 0f
-                                            detectHorizontalDragGestures(
-                                                onDragStart = { start -> lastX = start.x; lastTime = 0L; rawDragOffset = 0f; velocity = 0f },
-                                                onHorizontalDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    rawDragOffset += dragAmount
-                                                    val hasNeighbor = if (rawDragOffset < 0f) nextDetailVideo != null else previousDetailVideo != null
-                                                    val adjusted = if (hasNeighbor) rawDragOffset.coerceIn(-videoDetailsSwipeWidthPx, videoDetailsSwipeWidthPx)
-                                                        else rawDragOffset.coerceIn(-videoDetailsSwipeWidthPx * .2f, videoDetailsSwipeWidthPx * .2f) * .3f
-                                                    scope.launch { videoDetailsSwipeOffset.snapTo(adjusted) }
-                                                    val now = change.uptimeMillis
-                                                    if (lastTime > 0L && now > lastTime) velocity = (change.position.x - lastX) * 1000f / (now - lastTime)
-                                                    lastX = change.position.x
-                                                    lastTime = now
-                                                },
-                                                onDragEnd = {
-                                                    val offset = videoDetailsSwipeOffset.value
-                                                    val direction = when { offset < 0f -> -1; offset > 0f -> 1; velocity < 0f -> -1; else -> 1 }
-                                                    val target = if (direction < 0) nextDetailVideo else previousDetailVideo
-                                                    val byDistance = kotlin.math.abs(offset) >= videoDetailsSwipeWidthPx * .25f
-                                                    val byVelocity = kotlin.math.abs(velocity) >= swipeVelocityThreshold && velocity * direction > 0f
-                                                    videoDetailsSwipeSettling = true
-                                                    scope.launch {
-                                                        if (target != null && (byDistance || byVelocity)) {
-                                                            videoDetailsSwipeOffset.animateTo(direction * (videoDetailsSwipeWidthPx + videoDetailsSwipeGapPx), tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                                                            val latest = videos.firstOrNull { it.id == target.id } ?: target
-                                                            videoDetailsTarget = latest
-                                                            videoDetailsDraft = VideoDetailsDraft.fromJson(latest.detailsJson)
-                                                            videoDetailsTagInput = ""
-                                                            videoDetailsSwipeOffset.snapTo(0f)
-                                                        } else {
-                                                            videoDetailsSwipeOffset.animateTo(0f, tween(250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                                                        }
-                                                        videoDetailsSwipeSettling = false
-                                                    }
-                                                },
-                                                onDragCancel = {
-                                                    videoDetailsSwipeSettling = true
-                                                    scope.launch {
-                                                        videoDetailsSwipeOffset.animateTo(0f, tween(250, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                                                        videoDetailsSwipeSettling = false
-                                                    }
-                                                }
-                                            )
+                                    .videoDetailsSwipeGestures(
+                                        videoId = detailVideo.id,
+                                        editing = videoDetailsEditing,
+                                        settling = videoDetailsSwipeSettling,
+                                        groupVideos = detailGroup,
+                                        swipeWidthPx = videoDetailsSwipeWidthPx,
+                                        swipeGapPx = videoDetailsSwipeGapPx,
+                                        velocityThreshold = swipeVelocityThreshold,
+                                        swipeOffset = videoDetailsSwipeOffset,
+                                        scope = scope,
+                                        onSettlingChanged = { videoDetailsSwipeSettling = it },
+                                        onVideoSelected = { target ->
+                                            val latest = videos.firstOrNull { it.id == target.id } ?: target
+                                            videoDetailsTarget = latest
+                                            videoDetailsDraft = VideoDetailsDraft.fromJson(latest.detailsJson)
+                                            videoDetailsTagInput = ""
                                         }
-                                    }
+                                    )
                             ) {
                                 if (swipeNeighbor != null && kotlin.math.abs(swipeOffset) > .5f) {
                                     VideoDetailsSwipePreview(
@@ -2986,7 +2953,7 @@ private fun FrameNativeApp(
                                     )
                                 }
                                 Column(Modifier.offset { androidx.compose.ui.unit.IntOffset(swipeOffset.roundToInt(), 0) }.fillMaxSize()) {
-                                Column(Modifier.fillMaxSize().shadow(4.dp, RoundedCornerShape(24.dp), ambientColor = Color.Black.copy(alpha = .04f), spotColor = Color.Black.copy(alpha = .04f)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface)) {
+                                VideoDetailsCard {
                                     Box(Modifier.fillMaxWidth().height(184.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(PosterBrush(detailVideo.bgIndex)).verticalScroll(detailPosterScrollState)) {
                                         key(detailVideo.id) { Thumbnail(detailVideo, Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth) }
                                     }
