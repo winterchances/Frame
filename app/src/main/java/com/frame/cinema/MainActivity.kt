@@ -2900,16 +2900,10 @@ private fun FrameNativeApp(
                             val swipeNeighborBaseOffset = if (swipeOffset < 0f) videoDetailsSwipeWidthPx + videoDetailsSwipeGapPx else -videoDetailsSwipeWidthPx - videoDetailsSwipeGapPx
                             val swipeVelocityThreshold = with(LocalDensity.current) { 900.dp.toPx() }
                             val details = videoDetailsDraft
-                            val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform)
-                            val visibleFields = if (videoDetailsEditing) fields else fields.filter { it.second.isNotBlank() }
-                            val showTips = videoDetailsEditing || details.tips.isNotBlank()
-                            val showTags = videoDetailsEditing || details.tags.orEmpty().isNotEmpty()
                             val detailTextStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MainText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             val detailScrollState = rememberScrollState()
                             val detailPosterScrollState = key(detailVideo.id) { rememberScrollState() }
                             LaunchedEffect(detailVideo.id) { detailScrollState.scrollTo(0) }
-                            val tagInputBringIntoViewRequester = remember { BringIntoViewRequester() }
-                            val tipsBringIntoViewRequester = remember { BringIntoViewRequester() }
                             var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
                             val detailDensity = LocalDensity.current
                             val imeBottomPx = WindowInsets.ime.getBottom(detailDensity).toFloat()
@@ -3066,40 +3060,42 @@ private fun FrameNativeApp(
                                         Spacer(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider.copy(alpha = 0.65f)))
                                         Spacer(Modifier.height(8.dp))
 
-                                        visibleFields.forEachIndexed { index, field ->
-                                            val fieldBringIntoViewRequester = remember(field.first) { BringIntoViewRequester() }
-                                            if (index > 0) Spacer(Modifier.height(4.dp))
-                                            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text(field.first, Modifier.width(58.dp), style = detailLabelStyle)
-                                                if (videoDetailsEditing) {
-                                                    BasicTextField(
-                                                        value = field.second,
-                                                        onValueChange = { value ->
-                                                            videoDetailsDraft = when (field.first) {
-                                                                "类型" -> videoDetailsDraft.copy(genre = value)
-                                                                "制作" -> videoDetailsDraft.copy(production = value)
-                                                                else -> videoDetailsDraft.copy(platform = value)
-                                                            }
-                                                        },
-                                                        modifier = Modifier.weight(1f).fillMaxHeight().bringIntoViewRequester(fieldBringIntoViewRequester).onFocusChanged {
-                                                            sheetKeyboardUp = it.isFocused
-                                                            if (it.isFocused) focusedDetailBringIntoViewRequester = fieldBringIntoViewRequester
-                                                            else if (focusedDetailBringIntoViewRequester === fieldBringIntoViewRequester) focusedDetailBringIntoViewRequester = null
-                                                        },
-                                                        singleLine = true,
-                                                        decorationBox = { inner ->
-                                                            Box(Modifier.fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-                                                                if (field.second.isEmpty()) Text("填写" + field.first, style = detailTextStyle.copy(color = MutedText.copy(alpha = .65f)))
-                                                                inner()
-                                                            }
-                                                        },
-                                                        textStyle = detailTextStyle
-                                                    )
-                                                } else {
-                                                    Text(field.second, Modifier.weight(1f), style = detailTextStyle)
+                                        VideoDetailsFields(
+                                            details = details,
+                                            editing = videoDetailsEditing,
+                                            tagInput = videoDetailsTagInput,
+                                            textStyle = detailTextStyle,
+                                            labelStyle = detailLabelStyle,
+                                            mutedTextColor = MutedText,
+                                            secondarySurfaceColor = LocalFramePalette.current.secondarySurface,
+                                            onFieldChanged = { field, value ->
+                                                videoDetailsDraft = when (field) {
+                                                    "类型" -> videoDetailsDraft.copy(genre = value)
+                                                    "制作" -> videoDetailsDraft.copy(production = value)
+                                                    else -> videoDetailsDraft.copy(platform = value)
                                                 }
+                                            },
+                                            onTipsChanged = { videoDetailsDraft = videoDetailsDraft.copy(tips = it) },
+                                            onTagInputChanged = { value ->
+                                                if (value.any { it.isWhitespace() }) {
+                                                    val tag = value.trim().removePrefix("#")
+                                                    if (tag.isNotEmpty() && tag !in videoDetailsDraft.tags.orEmpty()) {
+                                                        videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() + tag)
+                                                    }
+                                                    videoDetailsTagInput = ""
+                                                } else {
+                                                    videoDetailsTagInput = value
+                                                }
+                                            },
+                                            onTagRemoved = { tag ->
+                                                videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
+                                            },
+                                            onFocusChanged = { requester, focused ->
+                                                sheetKeyboardUp = focused
+                                                if (focused) focusedDetailBringIntoViewRequester = requester
+                                                else if (focusedDetailBringIntoViewRequester === requester) focusedDetailBringIntoViewRequester = null
                                             }
-                                        }
+                                        )
 
                                         if (showTips) {
                                             Spacer(Modifier.height(4.dp))
