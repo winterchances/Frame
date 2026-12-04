@@ -518,16 +518,18 @@ private fun FrameNativeApp(
     val recordCardVisibilityState = rememberRecordCardVisibilityState(context)
     val hiddenRecordCardVideoIds by recordCardVisibilityState.hiddenVideoIds
     val hiddenStandaloneReviewIds by recordCardVisibilityState.hiddenStandaloneReviewIds
-    var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
+    val recordPendingActionsUiState = rememberRecordPendingActionsUiState()
+    var pendingRecordCardHideId by recordPendingActionsUiState.recordCardHideId
     var pendingLocalVideoDeleteId by remember { mutableStateOf<Long?>(null) }
-    var pendingStandaloneRecordId by remember { mutableStateOf<Long?>(null) }
-    var pendingStandaloneRenameId by remember { mutableStateOf<Long?>(null) }
-    var pendingStandaloneCoverId by remember { mutableStateOf<Long?>(null) }
-    var contextMenuStandaloneEntry by remember { mutableStateOf<ReviewEntry?>(null) }
+    var pendingStandaloneRecordId by recordPendingActionsUiState.standaloneRecordId
+    var pendingStandaloneRenameId by recordPendingActionsUiState.standaloneRenameId
+    var pendingStandaloneCoverId by recordPendingActionsUiState.standaloneCoverId
+    val recordContextMenuUiState = rememberRecordContextMenuUiState()
+    var contextMenuStandaloneEntry by recordContextMenuUiState.standaloneEntry
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
-    var contextMenuRecordExpanded by remember { mutableStateOf(true) }
+    var contextMenuRecordExpanded by recordContextMenuUiState.expanded
     var contextMenuRecordVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuStartBounds by remember { mutableStateOf<Rect?>(null) }
