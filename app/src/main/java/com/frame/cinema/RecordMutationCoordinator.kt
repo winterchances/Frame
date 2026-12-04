@@ -65,9 +65,21 @@ internal class RecordMutationCoordinator(
         repository.deleteReview(reviewId)
     }
 
-    fun deleteVideoRecords(videoId: Long) {
-        repository.deleteVideoRecords(videoId)
+    fun updateStandaloneReviewCover(entry: ReviewEntry, uri: Uri): Boolean {
+        return repository.updateStandaloneReview(
+            entry.id,
+            entry.title,
+            entry.content,
+            entry.rating,
+            uri,
+            entry.coverPath
+        )
     }
+
+    fun updateStandaloneReviewRating(reviewId: Long, rating: Float) {
+        repository.updateStandaloneReviewRating(reviewId, rating)
+    }
+
     fun hideVideoRecordCard(
         videoId: Long,
         visibilityState: RecordCardVisibilityState
@@ -96,5 +108,4 @@ internal class RecordMutationCoordinator(
     ) {
         visibilityState.restoreVideoCard(videoId)
     }
-
 }
