@@ -1929,13 +1929,8 @@ private fun FrameNativeApp(
                             val isLastShortResult = index == matchingReviewEntries.lastIndex && matchingUnreviewedVideos.isEmpty() && recordSearchResultCount in 1..4
                             key("review_search_${entry.id}") {
                                 val video = videoById[entry.videoId]
-                                AnimatedVisibility(
-                                    visible = true,
-                                    enter = fadeIn(tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))) +
-                                        androidx.compose.animation.slideInVertically(tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))) { it / 10 }
-                                ) {
-                                    Surface(
-                                        Modifier.fillMaxWidth().padding(top = 12.dp)
+                                RecordSearchResultCard(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                                             .then(
                                                 if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
                                                     if (!sheetKeyboardUp) {
@@ -1953,10 +1948,7 @@ private fun FrameNativeApp(
                                                 recordSearch = ""
                                                 sheet = SheetType.NONE
                                             },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        shadowElevation = 0.dp
-                                    ) {
+                                    content = {
                                         Row(
                                             Modifier.fillMaxWidth().padding(12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -2030,20 +2022,16 @@ private fun FrameNativeApp(
                                                 }
                                             }
                                         }
+                                    
                                     }
-                                }
+                                )
                             }
                         }
                         matchingUnreviewedVideos.forEachIndexed { index, video ->
                             val isLastShortResult = index == matchingUnreviewedVideos.lastIndex && recordSearchResultCount in 1..4
                             key("video_search_${video.id}") {
-                                AnimatedVisibility(
-                                    visible = true,
-                                    enter = fadeIn(tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))) +
-                                        androidx.compose.animation.slideInVertically(tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))) { it / 10 }
-                                ) {
-                                    Surface(
-                                        Modifier.fillMaxWidth().padding(top = 12.dp)
+                                RecordSearchResultCard(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
                                             .then(
                                                 if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
                                                     if (!sheetKeyboardUp) {
@@ -2061,10 +2049,7 @@ private fun FrameNativeApp(
                                                 recordSearch = ""
                                                 sheet = SheetType.NONE
                                             },
-                                        shape = RoundedCornerShape(16.dp),
-                                        color = MaterialTheme.colorScheme.surface,
-                                        shadowElevation = 0.dp
-                                    ) {
+                                    content = {
                                         Row(
                                             Modifier.fillMaxWidth().padding(12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -2104,8 +2089,9 @@ private fun FrameNativeApp(
                                                 }
                                             }
                                         }
+                                    
                                     }
-                                }
+                                )
                             }
                         }
                         if (!sheetKeyboardUp && recordSearchResultCount in 1..4) {
