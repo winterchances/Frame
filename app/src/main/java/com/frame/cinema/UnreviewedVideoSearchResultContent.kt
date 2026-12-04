@@ -3,6 +3,7 @@ package com.frame.cinema
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -40,7 +41,7 @@ internal fun UnreviewedVideoSearchResultContent(
                         lineHeight = 21.sp,
                         maxLines = 1,
                         showEnglish = true,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxWidth()
                     )
                 },
                 matchingMetadata = matchingMetadata
