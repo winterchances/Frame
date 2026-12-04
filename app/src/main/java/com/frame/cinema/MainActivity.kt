@@ -592,16 +592,17 @@ private fun FrameNativeApp(
     var recordSortMode by recordPageUiState.sortMode
     var recordSortDirection by recordPageUiState.sortDirection
     var editName by remember { mutableStateOf("") }
-    var editReview by remember { mutableStateOf("") }
-    var editRating by remember { mutableFloatStateOf(0f) }
-    var editReviewTitle by remember { mutableStateOf("") }
-    var editReviewCoverUri by remember { mutableStateOf<Uri?>(null) }
-    var editReviewCoverPath by remember { mutableStateOf<String?>(null) }
-    var editReviewId by remember { mutableStateOf<Long?>(null) }
-    var editReviewVideoId by remember { mutableStateOf<Long?>(null) }
-    var editStandaloneGroupId by remember { mutableStateOf<Long?>(null) }
-    var showReviewVideoActions by remember { mutableStateOf(true) }
-    var allowReviewRating by remember { mutableStateOf(true) }
+    val recordEditorUiState = rememberRecordEditorUiState()
+    var editReview by recordEditorUiState.content
+    var editRating by recordEditorUiState.rating
+    var editReviewTitle by recordEditorUiState.title
+    var editReviewCoverUri by recordEditorUiState.coverUri
+    var editReviewCoverPath by recordEditorUiState.coverPath
+    var editReviewId by recordEditorUiState.reviewId
+    var editReviewVideoId by recordEditorUiState.videoId
+    var editStandaloneGroupId by recordEditorUiState.standaloneGroupId
+    var showReviewVideoActions by recordEditorUiState.showVideoActions
+    var allowReviewRating by recordEditorUiState.allowRating
     var newCategoryName by remember { mutableStateOf("") }
     val videoById = remember(videos) { videos.associateBy { it.id } }
     val sortedLibraryVideos = remember(videos, sort, sortDirection) {
@@ -794,45 +795,21 @@ private fun FrameNativeApp(
         movieReviewUiState.close()
     }
     fun startNewReview(video: VideoItem? = null, showVideoActions: Boolean = true, allowRating: Boolean = true) {
-        showReviewVideoActions = showVideoActions
-        allowReviewRating = allowRating
+        recordEditorUiState.startNew(video, showVideoActions, allowRating)
         selected = video
-        editReviewId = null
-        editReviewVideoId = video?.id
-        editStandaloneGroupId = null
-        editReview = ""
-        editRating = video?.rating ?: 0f
-        editReviewTitle = ""
-        editReviewCoverUri = null
-        editReviewCoverPath = null
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
     fun openReviewEditor(entry: ReviewEntry) {
-        editReviewId = entry.id
-        editReviewVideoId = entry.videoId
-        editStandaloneGroupId = entry.standaloneGroupId
+        recordEditorUiState.edit(entry)
         selected = videos.firstOrNull { it.id == entry.videoId }
-        editReview = entry.content
-        editRating = entry.rating
-        editReviewTitle = entry.title
-        editReviewCoverUri = null
-        editReviewCoverPath = entry.coverPath
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
     fun startStandaloneChildReview(groupId: Long) {
         val parent = reviewEntries.firstOrNull { it.id == groupId && it.videoId == null && it.standaloneGroupId == null } ?: return
-        showReviewVideoActions = false
+        recordEditorUiState.startStandaloneChild(parent)
         selected = null
-        editReviewId = null
-        editReviewVideoId = null
-        editStandaloneGroupId = parent.id
-        editReview = ""
-        editRating = 0f
-        editReviewTitle = parent.title
-        editReviewCoverUri = null
-        editReviewCoverPath = null
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
