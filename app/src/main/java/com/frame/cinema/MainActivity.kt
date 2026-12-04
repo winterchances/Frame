@@ -506,6 +506,7 @@ private fun FrameNativeApp(
     var videoDetailsDraft by videoDetailsUiState.draft
     var videoDetailsTagInput by videoDetailsUiState.tagInput
     val recordCardVisibilityState = rememberRecordCardVisibilityState(context)
+    val recordMutationCoordinator = remember(repository) { RecordMutationCoordinator(repository) }
     val hiddenRecordCardVideoIds by recordCardVisibilityState.hiddenVideoIds
     val hiddenStandaloneReviewIds by recordCardVisibilityState.hiddenStandaloneReviewIds
     val recordPendingActionsUiState = rememberRecordPendingActionsUiState()
@@ -2223,8 +2224,11 @@ private fun FrameNativeApp(
                                         .background(if (canSaveChild) ActiveAccent else LocalFramePalette.current.secondarySurface)
                                         .then(if (canSaveChild) Modifier.noRippleClickable {
                                             val groupId = editStandaloneGroupId!!
-                                            val saved = if (editReviewId == null) repository.addStandaloneChildReview(groupId, editReview)
-                                                else repository.updateStandaloneChildReview(editReviewId!!, groupId, editReview)
+                                            val saved = recordMutationCoordinator.saveStandaloneChild(
+                                                reviewId = editReviewId,
+                                                groupId = groupId,
+                                                content = editReview
+                                            )
                                             if (saved) { refresh(); sheet = SheetType.NONE }
                                         } else Modifier),
                                     contentAlignment = Alignment.Center
@@ -2233,7 +2237,7 @@ private fun FrameNativeApp(
                                 }
                                 if (editReviewId != null) {
                                     Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                        editReviewId?.let { repository.deleteReview(it) }; refresh(); sheet = SheetType.NONE
+                                        editReviewId?.let(recordMutationCoordinator::deleteReview); refresh(); sheet = SheetType.NONE
                                     }, contentAlignment = Alignment.Center) {
                                         Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                     }
@@ -2298,11 +2302,14 @@ private fun FrameNativeApp(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(if (canSaveStandalone) ActiveAccent else LocalFramePalette.current.secondarySurface)
                                     .then(if (canSaveStandalone) Modifier.noRippleClickable {
-                                        val saved = if (editReviewId == null) {
-                                            repository.addStandaloneReview(editReviewTitle, editReview, editRating, editReviewCoverUri)
-                                        } else {
-                                            repository.updateStandaloneReview(editReviewId!!, editReviewTitle, editReview, editRating, editReviewCoverUri, editReviewCoverPath)
-                                        }
+                                        val saved = recordMutationCoordinator.saveStandalone(
+                                            reviewId = editReviewId,
+                                            title = editReviewTitle,
+                                            content = editReview,
+                                            rating = editRating,
+                                            coverUri = editReviewCoverUri,
+                                            coverPath = editReviewCoverPath
+                                        )
                                         if (saved) { refresh(); sheet = SheetType.NONE }
                                     } else Modifier),
                                 contentAlignment = Alignment.Center
@@ -2311,7 +2318,7 @@ private fun FrameNativeApp(
                             }
                             if (editReviewId != null) {
                                 Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                    editReviewId?.let { repository.deleteReview(it) }; refresh(); sheet = SheetType.NONE
+                                    editReviewId?.let(recordMutationCoordinator::deleteReview); refresh(); sheet = SheetType.NONE
                                 }, contentAlignment = Alignment.Center) {
                                     Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 }
@@ -2398,14 +2405,12 @@ private fun FrameNativeApp(
                             } else if (canSetVideoRating && editRating == 0f) {
                                 notify("请先为视频评分")
                             } else {
-                                val entryId = editReviewId
-                                if (entryId == null) {
-                                    val newReviewId = repository.addReview(editReviewVideoId, editReview, if (canSetVideoRating) editRating else 0f)
-                                    if (newReviewId > 0L) editReviewVideoId?.let(::restoreRecordCard)
-                                } else {
-                                    repository.updateReview(entryId, editReviewVideoId, editReview, 0f)
-                                    editReviewVideoId?.let(::restoreRecordCard)
-                                }
+                                recordMutationCoordinator.saveVideoReview(
+                                    reviewId = editReviewId,
+                                    videoId = editReviewVideoId,
+                                    content = editReview,
+                                    rating = if (canSetVideoRating) editRating else 0f
+                                )?.let(::restoreRecordCard)
                                 refresh()
                                 sheet = SheetType.NONE
                             }
@@ -2419,7 +2424,7 @@ private fun FrameNativeApp(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .noRippleClickable {
-                                        editReviewId?.let { repository.deleteReview(it) }
+                                        editReviewId?.let(recordMutationCoordinator::deleteReview)
                                         refresh()
                                         sheet = SheetType.NONE
                                     },
@@ -2540,7 +2545,7 @@ private fun FrameNativeApp(
                             confirmOnRight = true,
                             onConfirm = {
                                 pendingRecordCardHideId?.let { videoId ->
-                                    repository.deleteVideoRecords(videoId)
+                                    recordMutationCoordinator.deleteVideoRecords(videoId)
                                     recordCardVisibilityState.hideVideoCard(videoId)
                                 }
                                 pendingRecordCardHideId = null
@@ -2659,7 +2664,7 @@ private fun FrameNativeApp(
                             confirmDanger = true,
                             confirmOnRight = true,
                             onConfirm = {
-                                pendingStandaloneRecordId?.let(repository::deleteReview)
+                                pendingStandaloneRecordId?.let(recordMutationCoordinator::deleteReview)
                                 pendingStandaloneRecordId = null
                                 refresh()
                                 sheet = SheetType.NONE
