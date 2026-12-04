@@ -1902,21 +1902,23 @@ private fun FrameNativeApp(
                         )
                         val recordQuery = recordSearch.trim()
                         val matchingReviewEntries = remember(recordQuery, reviewEntries, videoById) {
-                            if (recordQuery.isBlank()) emptyList() else reviewEntries.filter { entry ->
-                                val linkedVideo = videoById[entry.videoId]
-                                entry.content.contains(recordQuery, true) || entry.title.contains(recordQuery, true) ||
-                                    linkedVideo?.let { matchesVideoFilenameSearch(it, recordQuery) } == true
-                            }.take(30)
+                            findMatchingRecordReviews(
+                                query = recordQuery,
+                                entries = reviewEntries,
+                                videoForEntry = { videoById[it.videoId] },
+                                contentForEntry = { it.content },
+                                titleForEntry = { it.title },
+                                matchesVideoName = ::matchesVideoFilenameSearch
+                            )
                         }
                         val matchingUnreviewedVideos = remember(recordQuery, videos, reviewEntries) {
-                            if (recordQuery.isBlank()) emptyList() else {
-                                val reviewedVideoIds = reviewEntries.mapNotNull { it.videoId }.toSet()
-                                videos.filter { video ->
-                                    (video.status == "watched" || video.progress >= 100f) &&
-                                        video.id !in reviewedVideoIds &&
-                                        matchesVideoFilenameSearch(video, recordQuery)
-                                }.take(30)
-                            }
+                            findMatchingUnreviewedRecordVideos(
+                                query = recordQuery,
+                                videos = videos,
+                                entries = reviewEntries,
+                                videoIdForEntry = { it.videoId },
+                                matchesVideoName = ::matchesVideoFilenameSearch
+                            )
                         }
                         val recordSearchResultCount = matchingReviewEntries.size + matchingUnreviewedVideos.size
                         var recordSearchBottomSpacerPx by remember(recordSearch) { mutableFloatStateOf(0f) }
