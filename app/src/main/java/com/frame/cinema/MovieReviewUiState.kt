@@ -71,7 +71,7 @@ internal class MovieReviewUiState(
                 ?: movieReviewEntries.firstOrNull { it.id == editingId }?.title.orEmpty()
         }
 
-        val savedId = if (editingId == null) {
+        val savedId = (if (editingId == null) {
             if (standaloneReviewId != null) {
                 repository.addStandaloneMovieReview(standaloneReviewId, content)
             } else {
@@ -81,7 +81,7 @@ internal class MovieReviewUiState(
         } else {
             if (!repository.updateMovieReview(editingId, workTitle, content)) return null
             editingId
-        } ?: return null
+        }) ?: return null
 
         selectedReviewId.value = savedId
         draftContent.value = content
