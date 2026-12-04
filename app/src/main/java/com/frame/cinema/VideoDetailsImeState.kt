@@ -1,7 +1,6 @@
 package com.frame.cinema
 
 import android.app.Activity
-import android.content.Context
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,9 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.toDp
-import androidx.compose.ui.unit.toPx
-import androidx.compose.ui.unit.WindowInsets
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import kotlinx.coroutines.delay
@@ -51,11 +47,9 @@ internal fun rememberVideoDetailsImeState(
         }
     }
 
-    return remember(bottomPadding) {
-        VideoDetailsImeState(bottomPadding) { requester, focused ->
-            onKeyboardVisibilityChanged(focused)
-            if (focused) focusedRequester = requester
-            else if (focusedRequester === requester) focusedRequester = null
-        }
+    return VideoDetailsImeState(bottomPadding) { requester, focused ->
+        onKeyboardVisibilityChanged(focused)
+        if (focused) focusedRequester = requester
+        else if (focusedRequester === requester) focusedRequester = null
     }
 }
