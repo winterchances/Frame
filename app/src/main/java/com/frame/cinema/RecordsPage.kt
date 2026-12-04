@@ -297,7 +297,6 @@ internal fun RecordsPage(
     val sortedReviewsByVideo = pageData.sortedReviewsByVideo
     val sortedReviewsByStandaloneGroup = pageData.sortedReviewsByStandaloneGroup
     val targetReviewStandaloneGroupId = pageData.targetReviewStandaloneGroupId
-    val displayVideos = pageData.displayVideos
     val standaloneReviews = pageData.standaloneReviews
     val recordItems = pageData.recordItems
     val recordGroupVideos = pageData.recordGroupVideos
