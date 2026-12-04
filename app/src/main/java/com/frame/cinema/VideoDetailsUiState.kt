@@ -21,16 +21,6 @@ internal class VideoDetailsUiState {
     val draft: MutableState<VideoDetailsDraft> = mutableStateOf(VideoDetailsDraft())
     val tagInput: MutableState<String> = mutableStateOf("")
 
-    fun loadDraft(json: String?) {
-        draft.value = VideoDetailsDraft.fromJson(json)
-        tagInput.value = ""
-    }
-
-    fun resetEditor() {
-        draft.value = VideoDetailsDraft()
-        tagInput.value = ""
-        editing.value = false
-    }
 }
 
 @Composable
