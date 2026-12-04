@@ -10,7 +10,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 internal fun Modifier.videoDetailsSwipeGestures(
     videoId: Long,
