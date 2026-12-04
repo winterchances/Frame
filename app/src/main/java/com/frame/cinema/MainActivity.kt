@@ -1908,7 +1908,7 @@ private fun FrameNativeApp(
                                 videoForEntry = { videoById[it.videoId] },
                                 contentForEntry = { it.content },
                                 titleForEntry = { it.title },
-                                matchesVideoName = ::matchesVideoFilenameSearch
+                                matchesVideoName = { video, query -> matchesVideoFilenameSearch(video, query) }
                             )
                         }
                         val matchingUnreviewedVideos = remember(recordQuery, videos, reviewEntries) {
@@ -1917,7 +1917,7 @@ private fun FrameNativeApp(
                                 videos = videos,
                                 entries = reviewEntries,
                                 videoIdForEntry = { it.videoId },
-                                matchesVideoName = ::matchesVideoFilenameSearch
+                                matchesVideoName = { video, query -> matchesVideoFilenameSearch(video, query) }
                             )
                         }
                         val recordSearchResultCount = matchingReviewEntries.size + matchingUnreviewedVideos.size
