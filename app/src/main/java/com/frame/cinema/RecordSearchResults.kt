@@ -1,5 +1,9 @@
 package com.frame.cinema
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+
+
 internal fun <Entry> findMatchingRecordReviews(
     query: String,
     entries: List<Entry>,
@@ -31,4 +35,42 @@ internal fun <Entry> findMatchingUnreviewedRecordVideos(
             video.id !in reviewedVideoIds &&
             matchesVideoName(video, query)
     }.take(30)
+}
+
+internal data class RecordSearchResults(
+    val reviewedEntries: List<ReviewEntry>,
+    val unreviewedVideos: List<VideoItem>
+)
+
+@Composable
+internal fun rememberRecordSearchResults(
+    query: String,
+    reviewEntries: List<ReviewEntry>,
+    videos: List<VideoItem>,
+    videoById: Map<Long, VideoItem>,
+    matchesVideoName: (VideoItem, String) -> Boolean
+): RecordSearchResults {
+    val matchingReviewEntries = remember(query, reviewEntries, videoById) {
+        findMatchingRecordReviews(
+            query = query,
+            entries = reviewEntries,
+            videoForEntry = { videoById[it.videoId] },
+            contentForEntry = { it.content },
+            titleForEntry = { it.title },
+            matchesVideoName = matchesVideoName
+        )
+    }
+    val matchingUnreviewedVideos = remember(query, videos, reviewEntries) {
+        findMatchingUnreviewedRecordVideos(
+            query = query,
+            videos = videos,
+            entries = reviewEntries,
+            videoIdForEntry = { it.videoId },
+            matchesVideoName = matchesVideoName
+        )
+    }
+    return RecordSearchResults(
+        reviewedEntries = matchingReviewEntries,
+        unreviewedVideos = matchingUnreviewedVideos
+    )
 }
