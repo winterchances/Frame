@@ -333,8 +333,8 @@ class MainActivity : ComponentActivity() {
                             )
                             }
                         }
-                    
-        }
+
+                                    }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -2022,7 +2022,7 @@ private fun FrameNativeApp(
                                                 }
                                             }
                                         }
-                                    
+
                                     }
                                 )
                             }
@@ -2089,7 +2089,7 @@ private fun FrameNativeApp(
                                                 }
                                             }
                                         }
-                                    
+
                                     }
                                 )
                             }
