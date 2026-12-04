@@ -1901,25 +1901,15 @@ private fun FrameNativeApp(
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = MainText)
                         )
                         val recordQuery = recordSearch.trim()
-                        val matchingReviewEntries = remember(recordQuery, reviewEntries, videoById) {
-                            findMatchingRecordReviews(
-                                query = recordQuery,
-                                entries = reviewEntries,
-                                videoForEntry = { videoById[it.videoId] },
-                                contentForEntry = { it.content },
-                                titleForEntry = { it.title },
-                                matchesVideoName = { video, query -> matchesVideoFilenameSearch(video, query) }
-                            )
-                        }
-                        val matchingUnreviewedVideos = remember(recordQuery, videos, reviewEntries) {
-                            findMatchingUnreviewedRecordVideos(
-                                query = recordQuery,
-                                videos = videos,
-                                entries = reviewEntries,
-                                videoIdForEntry = { it.videoId },
-                                matchesVideoName = { video, query -> matchesVideoFilenameSearch(video, query) }
-                            )
-                        }
+                        val recordSearchResults = rememberRecordSearchResults(
+                            query = recordQuery,
+                            reviewEntries = reviewEntries,
+                            videos = videos,
+                            videoById = videoById,
+                            matchesVideoName = { video, query -> matchesVideoFilenameSearch(video, query) }
+                        )
+                        val matchingReviewEntries = recordSearchResults.reviewedEntries
+                        val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
                         val recordSearchResultCount = matchingReviewEntries.size + matchingUnreviewedVideos.size
                         var recordSearchBottomSpacerPx by remember(recordSearch) { mutableFloatStateOf(0f) }
                         val searchSheetMidpointPx = with(LocalDensity.current) {
