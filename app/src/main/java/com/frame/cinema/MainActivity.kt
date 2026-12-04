@@ -936,7 +936,7 @@ private fun FrameNativeApp(
         val standaloneId = pendingStandaloneCoverId
         if (uri != null && standaloneId != null) {
             reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
-                if (repository.updateStandaloneReview(entry.id, entry.title, entry.content, entry.rating, uri, entry.coverPath)) {
+                if (recordMutationCoordinator.updateStandaloneReviewCover(entry, uri)) {
                     refresh()
                     notify("封面已更新")
                 }
@@ -1435,7 +1435,7 @@ private fun FrameNativeApp(
                                             onDelete = { sheet = SheetType.DELETE_MOVIE_REVIEW },
                                             onRate = { rating ->
                                                 if (movieReviewStandaloneId != null) {
-                                                    repository.updateStandaloneReviewRating(movieReviewStandaloneId!!, rating)
+                                                    recordMutationCoordinator.updateStandaloneReviewRating(movieReviewStandaloneId!!, rating)
                                                 } else {
                                                     repository.updateVideoRating(reviewVideo.id, rating)
                                                 }
