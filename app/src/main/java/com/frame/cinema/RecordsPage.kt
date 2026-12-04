@@ -592,94 +592,15 @@ internal fun RecordsPage(
                                 onTargetHandled()
                             }
                         }
-                        AnimatedVisibility(
-                            visible = expanded,
-                            enter = expandVertically(
-                                animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeIn(tween(220)),
-                            exit = shrinkVertically(
-                                animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeOut(tween(220)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(Modifier.fillMaxWidth()) {
-                                entries.forEachIndexed { index, entry ->
-                                    val entryHighlight = entry.id == highlightedEntryId
-                                    val entryTextColor = if (entryHighlight) highlightedTextColor else MainText.copy(alpha = 0.78f)
-                                    val timelineAccent = ActiveAccent
-                                    Row(
-                                        Modifier.fillMaxWidth().drawBehind {
-                                            val axisX = 7.dp.toPx()
-                                            val dotCenterY = 8.dp.toPx()
-                                            val lineWidth = 0.8.dp.toPx()
-                                            val lineColor = timelineAccent.copy(alpha = 0.32f)
-                                            val dotColor = timelineAccent.copy(alpha = 0.48f)
-                                            if (entries.size > 1) {
-                                                val dotRadius = 3.dp.toPx()
-                                                if (index > 0) {
-                                                    drawLine(
-                                                        lineColor,
-                                                        Offset(axisX, 0f),
-                                                        Offset(axisX, dotCenterY - dotRadius),
-                                                        strokeWidth = lineWidth
-                                                    )
-                                                }
-                                                if (index < entries.lastIndex) {
-                                                    drawLine(
-                                                        lineColor,
-                                                        Offset(axisX, dotCenterY + dotRadius),
-                                                        Offset(axisX, size.height),
-                                                        strokeWidth = lineWidth
-                                                    )
-                                                }
-                                            }
-                                            drawCircle(
-                                                color = dotColor,
-                                                radius = 3.dp.toPx(),
-                                                center = Offset(axisX, dotCenterY)
-                                            )
-                                        }
-                                    ) {
-                                        Spacer(Modifier.width(14.dp))
-                                        Column(
-                                            Modifier.weight(1f).padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                                                .then(if (entryHighlight) targetEntryBringIntoViewRequester?.let { Modifier.bringIntoViewRequester(it) } ?: Modifier else Modifier)
-                                                .noRippleClickable { onEdit(entry) }
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                            ) {
-                                                Text(
-                                                    SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
-                                                    color = MutedText.copy(alpha = 0.8f),
-                                                    fontSize = 10.sp,
-                                                    lineHeight = 14.sp,
-                                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                                )
-                                                entry.playbackPositionMs?.let { positionMs ->
-                                                    Text(
-                                                        "|",
-                                                        color = MutedText.copy(alpha = 0.28f),
-                                                         fontSize = 10.sp,
-                                                        lineHeight = 14.sp,
-                                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                                    )
-                                                    Text(
-                                                        formatTime(positionMs),
-                                                        modifier = if (video.fileDeleted) Modifier else Modifier.noRippleClickable { onSeekToTimestamp(video, positionMs) },
-                                                        color = if (video.fileDeleted) MutedText else ActiveAccent,
-                                                        fontSize = 10.sp,
-                                                        lineHeight = 14.sp,
-                                                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                                    )
-                                                }
-                                            }
-                                            Text(entry.content, color = entryTextColor, fontSize = 14.sp, lineHeight = 21.sp, modifier = Modifier.padding(top = 7.dp))
-                                        }
-                                    }
-                                }
-                            }
+                        RecordVideoTimeline(
+                            entries = entries,
+                            highlightedEntryId = highlightedEntryId,
+                            highlightedTextColor = highlightedTextColor,
+                            targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
+                            video = video,
+                            onEdit = onEdit,
+                            onSeekToTimestamp = onSeekToTimestamp
+                        )
                         }
                     }
                 
