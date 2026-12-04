@@ -278,188 +278,33 @@ internal fun RecordsPage(
             }
         }
     }
-    val completedVideos = remember(videos) {
-        videos.filter { it.status == "watched" || it.progress >= 100f }
+    val pageData = remember(videos, hiddenVideoIds, hiddenStandaloneReviewIds, reviews, movieReviews, targetReviewId, sortMode, sortDirection) {
+        buildRecordsPageData(
+            videos = videos,
+            hiddenVideoIds = hiddenVideoIds,
+            hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
+            reviews = reviews,
+            movieReviews = movieReviews,
+            targetReviewId = targetReviewId,
+            sortMode = sortMode,
+            sortDirection = sortDirection
+        )
     }
-    val reviewsByVideo = remember(reviews) {
-        reviews.filter { it.videoId != null }.groupBy { it.videoId!! }
-    }
-    val movieReviewsByVideo = remember(movieReviews) {
-        movieReviews.filter { it.standaloneReviewId == null }.groupBy { it.videoId }
-    }
-    val movieReviewsByStandalone = remember(movieReviews) {
-        movieReviews.filter { it.standaloneReviewId != null }.associateBy { it.standaloneReviewId!! }
-    }
-    val movieReviewCounts = remember(movieReviewsByVideo) {
-        movieReviewsByVideo.mapValues { (_, entries) -> entries.size }
-    }
-    val sortedReviewsByVideo = remember(reviewsByVideo) {
-        reviewsByVideo.mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
-    }
-    val sortedReviewsByStandaloneGroup = remember(reviews) {
-        reviews.asSequence()
-            .filter { it.standaloneGroupId != null }
-            .groupBy { it.standaloneGroupId!! }
-            .mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
-    }
-    val targetReviewStandaloneGroupId = remember(reviews, targetReviewId) {
-        targetReviewId?.let { targetId ->
-            reviews.firstOrNull { it.id == targetId }?.standaloneGroupId
-        }
-    }
-    val displayVideos = remember(videos, hiddenVideoIds, reviewsByVideo, movieReviewsByVideo, sortMode, sortDirection) {
-        videos.filter { video ->
-            if (video.id in hiddenVideoIds) return@filter false
-            val completed = video.status == "watched" || video.progress >= 100f
-            val hasReviews = reviewsByVideo[video.id].orEmpty().isNotEmpty()
-            val hasMovieReviews = movieReviewsByVideo[video.id].orEmpty().isNotEmpty()
-            completed || hasReviews || hasMovieReviews
-        }.sortedWith { a, b ->
-            val primary = when (sortMode) {
-                RecordSortMode.ADDED -> a.addedAt.compareTo(b.addedAt)
-                RecordSortMode.RECORD_TIME -> {
-                    val aRecordTime = maxOf(
-                        reviewsByVideo[a.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                        movieReviewsByVideo[a.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                        a.lastPlayedAt
-                    )
-                    val bRecordTime = maxOf(
-                        reviewsByVideo[b.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                        movieReviewsByVideo[b.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                        b.lastPlayedAt
-                    )
-                    aRecordTime.compareTo(bRecordTime)
-                }
-                RecordSortMode.NAME -> compareNaturalVideoNames(a.name, b.name)
-                RecordSortMode.RATING -> a.rating.compareTo(b.rating)
-                RecordSortMode.WATCHED -> a.lastPlayedAt.compareTo(b.lastPlayedAt)
-            }
-            val directed = if (sortMode == RecordSortMode.RATING && (a.rating == 0f || b.rating == 0f)) {
-                when {
-                    a.rating == 0f && b.rating > 0f -> 1
-                    a.rating > 0f && b.rating == 0f -> -1
-                    else -> 0
-                }
-            } else if (sortDirection == SortDirection.ASCENDING) primary else -primary
-            if (directed != 0) directed else {
-                val addedComparison = a.addedAt.compareTo(b.addedAt)
-                if (addedComparison != 0) addedComparison else a.id.compareTo(b.id)
-            }
-        }
-    }
-    val standaloneReviews = remember(reviews, hiddenStandaloneReviewIds, sortMode, sortDirection) {
-        val roots = reviews.filter {
-            it.videoId == null && it.standaloneGroupId == null && it.id !in hiddenStandaloneReviewIds
-        }
-        roots.sortedWith { a, b ->
-            val primary = when (sortMode) {
-                RecordSortMode.NAME -> compareNaturalVideoNames(a.title, b.title)
-                RecordSortMode.RATING -> a.rating.compareTo(b.rating)
-                RecordSortMode.ADDED, RecordSortMode.RECORD_TIME, RecordSortMode.WATCHED -> a.createdAt.compareTo(b.createdAt)
-            }
-            val directed = if (sortMode == RecordSortMode.RATING && (a.rating == 0f || b.rating == 0f)) {
-                when {
-                    a.rating == 0f && b.rating > 0f -> 1
-                    a.rating > 0f && b.rating == 0f -> -1
-                    else -> 0
-                }
-            } else if (sortDirection == SortDirection.ASCENDING) primary else -primary
-            if (directed != 0) directed else a.createdAt.compareTo(b.createdAt)
-        }
-    }
-    val recordItems = remember(displayVideos, standaloneReviews, reviewsByVideo, movieReviewsByVideo, sortMode, sortDirection) {
-        (displayVideos.map { Pair<VideoItem?, ReviewEntry?>(it, null) } + standaloneReviews.map { Pair<VideoItem?, ReviewEntry?>(null, it) })
-            .sortedWith { a, b ->
-                val aVideo = a.first
-                val bVideo = b.first
-                val aReview = a.second
-                val bReview = b.second
-                val primary = when (sortMode) {
-                    RecordSortMode.ADDED -> (aVideo?.addedAt ?: aReview!!.createdAt).compareTo(bVideo?.addedAt ?: bReview!!.createdAt)
-                    RecordSortMode.RECORD_TIME -> {
-                        val aTime = aVideo?.let { video ->
-                            maxOf(
-                                reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                                movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                                video.lastPlayedAt
-                            )
-                        } ?: aReview!!.createdAt
-                        val bTime = bVideo?.let { video ->
-                            maxOf(
-                                reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                                movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                                video.lastPlayedAt
-                            )
-                        } ?: bReview!!.createdAt
-                        aTime.compareTo(bTime)
-                    }
-                    RecordSortMode.NAME -> compareNaturalVideoNames(
-                        aVideo?.name ?: aReview!!.title,
-                        bVideo?.name ?: bReview!!.title
-                    )
-                    RecordSortMode.RATING -> (aVideo?.rating ?: aReview!!.rating).compareTo(bVideo?.rating ?: bReview!!.rating)
-                    RecordSortMode.WATCHED -> (aVideo?.lastPlayedAt ?: aReview!!.createdAt).compareTo(bVideo?.lastPlayedAt ?: bReview!!.createdAt)
-                }
-                val aRating = aVideo?.rating ?: aReview!!.rating
-                val bRating = bVideo?.rating ?: bReview!!.rating
-                val directed = if (sortMode == RecordSortMode.RATING && (aRating == 0f || bRating == 0f)) {
-                    when {
-                        aRating == 0f && bRating > 0f -> 1
-                        aRating > 0f && bRating == 0f -> -1
-                        else -> 0
-                    }
-                } else if (sortDirection == SortDirection.ASCENDING) primary else -primary
-                if (directed != 0) directed else {
-                    val aTie = aVideo?.addedAt ?: aReview!!.createdAt
-                    val bTie = bVideo?.addedAt ?: bReview!!.createdAt
-                    val tie = aTie.compareTo(bTie)
-                    if (tie != 0) tie else {
-                        val aId = aVideo?.id ?: aReview!!.id
-                        val bId = bVideo?.id ?: bReview!!.id
-                        aId.compareTo(bId)
-                    }
-                }
-            }
-    }
-    val recordGroupVideos = remember(recordItems) { recordItems.mapNotNull { it.first } }
+    val reviewsByVideo = pageData.reviewsByVideo
+    val movieReviewsByVideo = pageData.movieReviewsByVideo
+    val movieReviewsByStandalone = pageData.movieReviewsByStandalone
+    val movieReviewCounts = pageData.movieReviewCounts
+    val sortedReviewsByVideo = pageData.sortedReviewsByVideo
+    val sortedReviewsByStandaloneGroup = pageData.sortedReviewsByStandaloneGroup
+    val targetReviewStandaloneGroupId = pageData.targetReviewStandaloneGroupId
+    val displayVideos = pageData.displayVideos
+    val standaloneReviews = pageData.standaloneReviews
+    val recordItems = pageData.recordItems
+    val recordGroupVideos = pageData.recordGroupVideos
     val hasRecords = recordItems.isNotEmpty()
-    LaunchedEffect(targetReviewId, targetVideoId, recordItems) {
-        val videoTargetId = targetVideoId
-        if (videoTargetId != null) {
-            val videoIndex = recordItems.indexOfFirst { it.first?.id == videoTargetId }
-            if (videoIndex >= 0) {
-                listState.animateScrollToItem(5 + videoIndex)
-                onTargetHandled()
-            } else onTargetHandled()
-            return@LaunchedEffect
-        }
-        val targetId = targetReviewId ?: return@LaunchedEffect
-        val videoIndex = recordItems.indexOfFirst { item -> item.first?.let { video -> reviewsByVideo[video.id].orEmpty().any { it.id == targetId } } == true }
-        if (videoIndex >= 0) {
-            setVideoReviewsExpanded(recordItems[videoIndex].first!!.id, true)
-            listState.animateScrollToItem(5 + videoIndex)
-        } else {
-            val standaloneRootId = standaloneReviews.firstOrNull { root ->
-                root.id == targetId || sortedReviewsByStandaloneGroup[root.id].orEmpty().any { it.id == targetId }
-            }?.id
-            val standaloneIndex = recordItems.indexOfFirst { it.second?.id == standaloneRootId }
-            if (standaloneIndex >= 0) {
-                setStandaloneReviewExpanded(standaloneRootId!!, true)
-                listState.animateScrollToItem(5 + standaloneIndex)
-            } else onTargetHandled()
-        }
-    }
-    val recordedVideoIds = remember(videos, reviews, movieReviews) {
-        buildSet {
-            videos.filter { it.rating > 0f }.forEach { add(it.id) }
-            reviews.mapNotNullTo(this) { it.videoId }
-            movieReviews.filter { it.standaloneReviewId == null }.mapTo(this) { it.videoId }
-        }
-    }
-    val recordedWorksCount = recordedVideoIds.size +
-        reviews.count { it.videoId == null && it.standaloneGroupId == null }
-    val noteCount = reviews.size
-    val movieReviewCount = movieReviews.size
+    val recordedWorksCount = pageData.recordedWorksCount
+    val noteCount = pageData.noteCount
+    val movieReviewCount = pageData.movieReviewCount
     Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { onViewportBoundsChanged(it.boundsInRoot()) }) {
         AnimatedVisibility(
             visible = showTopBar,
