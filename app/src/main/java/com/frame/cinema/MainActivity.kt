@@ -845,9 +845,7 @@ private fun FrameNativeApp(
         videoDetailsTarget = detailVideo
         videoDetailsSwipeSettling = false
         scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
-        videoDetailsDraft = runCatching {
-            entry.detailsJson?.let { com.google.gson.Gson().fromJson(it, VideoDetailsDraft::class.java) }
-        }.getOrNull() ?: VideoDetailsDraft()
+        videoDetailsDraft = VideoDetailsDraft.fromJson(entry.detailsJson)
         videoDetailsTagInput = ""
         videoDetailsEditing = false
         selected = detailVideo
