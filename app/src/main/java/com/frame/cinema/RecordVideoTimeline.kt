@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.drawBehind
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -35,6 +35,7 @@ import java.util.Locale
 internal fun RecordVideoTimeline(
     entries: List<ReviewEntry>,
     highlightedEntryId: Long?,
+    expanded: Boolean,
     highlightedTextColor: Color,
     targetEntryBringIntoViewRequester: BringIntoViewRequester?,
     video: VideoItem,
