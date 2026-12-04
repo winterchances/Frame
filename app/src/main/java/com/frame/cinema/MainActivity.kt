@@ -516,8 +516,8 @@ private fun FrameNativeApp(
     var videoDetailsDraft by remember { mutableStateOf(VideoDetailsDraft()) }
     var videoDetailsTagInput by remember { mutableStateOf("") }
     val recordCardVisibilityState = rememberRecordCardVisibilityState(context)
-    val hiddenRecordCardVideoIds = recordCardVisibilityState.hiddenVideoIds
-    val hiddenStandaloneReviewIds = recordCardVisibilityState.hiddenStandaloneReviewIds
+    val hiddenRecordCardVideoIds by recordCardVisibilityState.hiddenVideoIds
+    val hiddenStandaloneReviewIds by recordCardVisibilityState.hiddenStandaloneReviewIds
     var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
     var pendingLocalVideoDeleteId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRecordId by remember { mutableStateOf<Long?>(null) }
