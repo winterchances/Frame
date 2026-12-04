@@ -3643,172 +3643,70 @@ private fun FrameNativeApp(
         }
     if (playing == null) {
     Box(Modifier.fillMaxSize().zIndex(if (sheet == SheetType.DELETE_CATEGORY || sheet == SheetType.NEW_CATEGORY) 2f else 10f)) {
-            AnimatedVisibility(
+            LibraryCategoryDrawer(
                 visible = showCategoryDrawer,
-                enter = fadeIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
-                exit = fadeOut(tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
-                modifier = Modifier.fillMaxSize().zIndex(0f)
-            ) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f)).noRippleClickable {
+                videos = videos,
+                categories = categories,
+                selectedCategory = category,
+                editMode = categoryEditMode,
+                editingCategoryName = editingCategoryName,
+                editingCategoryDraft = editingCategoryDraft,
+                renameFocusRequester = categoryRenameFocusRequester,
+                onBackdropClick = {
                     showCategoryDrawer = false
                     categoryEditMode = false
-                })
-            }
-            AnimatedVisibility(
-                visible = showCategoryDrawer,
-                enter = slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) + fadeIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
-                exit = slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)) + fadeOut(tween(280, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
-                modifier = Modifier.align(Alignment.CenterStart).zIndex(1f)
-            ) {
-                BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                    Column(
-                        Modifier.width(maxWidth * 0.75f).padding(start = 12.dp).fillMaxHeight().padding(vertical = 40.dp)
-                            .shadow(12.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
-                            .background(PageBg).noRippleClickable { }.padding(horizontal = 18.dp, vertical = 20.dp)
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("分类管理", Modifier.weight(1f), color = MainText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                            ActionIcon(if (categoryEditMode) Icons.Outlined.Check else Icons.Outlined.Edit, if (categoryEditMode) "完成编辑" else "编辑分类", { categoryEditMode = !categoryEditMode; editingCategoryName = null })
-                            Spacer(Modifier.width(8.dp))
-                            ActionIcon(Icons.Outlined.Add, "新建分类", { newCategoryName = ""; sheet = SheetType.NEW_CATEGORY })
-                            Spacer(Modifier.width(8.dp))
-                            ActionIcon(Icons.Outlined.Close, "关闭分类管理", { showCategoryDrawer = false; categoryEditMode = false; editingCategoryName = null })
-                        }
-                        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            items(listOf("全部", "全部分类", "我的最爱"), key = { it }) { value ->
-                                val count = when (value) {
-                                    "全部" -> videos.size
-                                    "全部分类" -> videos.count { it.category == "全部分类" }
-                                    else -> videos.count { it.isFav }
-                                }
-                                val label = when (value) {
-                                    "全部" -> "全部"
-                                    "全部分类" -> "未分类"
-                                    else -> "收藏"
-                                }
-                                val itemIcon = when (value) {
-                                    "全部" -> Icons.Outlined.Apps
-                                    "全部分类" -> Icons.Outlined.FolderOpen
-                                    else -> Icons.Outlined.FavoriteBorder
-                                }
-                                Row(
-                                    Modifier.fillMaxWidth().height(46.dp).padding(vertical = 3.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (!categoryEditMode && category == value) Color.White else Color.Transparent)
-                                        .then(if (!categoryEditMode) Modifier.noRippleClickable { category = value; showCategoryDrawer = false } else Modifier)
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(itemIcon, null, tint = MainText, modifier = Modifier.size(21.dp))
-                                    Text(label, Modifier.weight(1f).padding(start = 12.dp), color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                                    Text(count.toString(), color = MutedText, fontSize = 13.sp)
-                                }
-                            }
-                            item(key = "category-fixed-divider") {
-                                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                    Spacer(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(LocalFramePalette.current.divider))
-                                }
-                            }
-                            items(categories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct(), key = { it }) { value ->
-                                var dragRemainder by remember(value) { mutableFloatStateOf(0f) }
-                                val latestCategories = rememberUpdatedState(categories)
-                                val count = videos.count { it.category == value }
-                                Row(
-                                    Modifier.fillMaxWidth().height(46.dp).padding(vertical = 3.dp).animateItemPlacement(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
-                                        .then(if (categoryEditMode && editingCategoryName != value) Modifier.pointerInput(value) {
-                                            detectDragGesturesAfterLongPress(onDragEnd = { dragRemainder = 0f }, onDragCancel = { dragRemainder = 0f }) { change, dragAmount ->
-                                                change.consume()
-                                                dragRemainder += dragAmount.y
-                                                val threshold = 25.dp.toPx()
-                                                val step = when { dragRemainder >= threshold -> 1; dragRemainder <= -threshold -> -1; else -> 0 }
-                                                if (step != 0) {
-                                                    val currentCategories = latestCategories.value
-                                                    val from = currentCategories.indexOf(value)
-                                                    val to = (from + step).coerceIn(1, currentCategories.lastIndex - 1)
-                                                    if (from != to) {
-                                                        val reordered = currentCategories.toMutableList()
-                                                        val moved = reordered.removeAt(from)
-                                                        reordered.add(to, moved)
-                                                        categories = reordered
-                                                        repository.saveCategories(reordered)
-                                                    }
-                                                    dragRemainder = 0f
-                                                }
-                                            }
-                                        } else Modifier)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (!categoryEditMode && category == value) Color.White else Color.Transparent)
-                                        .then(if (!categoryEditMode) Modifier.noRippleClickable { category = value; showCategoryDrawer = false } else Modifier)
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(Modifier.size(21.dp), contentAlignment = Alignment.Center) {
-                                        if (categoryEditMode) Icon(Icons.Outlined.Menu, "拖动排序", tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(18.dp))
-                                        else Icon(Icons.Outlined.Folder, null, tint = MainText, modifier = Modifier.size(21.dp))
-                                    }
-                                    if (editingCategoryName == value) {
-                                        BasicTextField(
-                                            value = editingCategoryDraft,
-                                            onValueChange = { editingCategoryDraft = it },
-                                            modifier = Modifier.weight(1f).padding(start = 12.dp).focusRequester(categoryRenameFocusRequester),
-                                            singleLine = true,
-                                            textStyle = TextStyle(fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium, color = MainText, platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                        )
-                                        Box(Modifier.size(28.dp).noRippleClickable {
-                                            val renamed = editingCategoryDraft.trim()
-                                            when {
-                                                renamed.isEmpty() -> notify("分类名称不能为空")
-                                                renamed != value && renamed in categories -> notify("分类名称已存在")
-                                                else -> {
-                                                    val renamedCategories = categories.map { if (it == value) renamed else it }
-                                                    repository.saveCategories(renamedCategories)
-                                                    videos.filter { it.category == value }.forEach { repository.update(it.copy(category = renamed)) }
-                                                    if (category == value) category = renamed
-                                                    editingCategoryName = null
-                                                    editingCategoryDraft = ""
-                                                    refresh()
-                                                }
-                                            }
-                                        }, contentAlignment = Alignment.CenterEnd) {
-                                            Icon(Icons.Outlined.Check, "保存分类名称", tint = ActiveAccent, modifier = Modifier.size(18.dp))
-                                        }
-                                        Box(Modifier.size(28.dp).noRippleClickable {
-                                            editingCategoryName = null
-                                            editingCategoryDraft = ""
-                                        }, contentAlignment = Alignment.CenterEnd) {
-                                            Icon(Icons.Outlined.Close, "取消重命名", tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(18.dp))
-                                        }
-                                    } else {
-                                        Text(
-                                            value,
-                                            Modifier.weight(1f).padding(start = 12.dp).then(
-                                                if (categoryEditMode) Modifier.pointerInput(value) {
-                                                    detectTapGestures(onDoubleTap = {
-                                                        editingCategoryName = value
-                                                        editingCategoryDraft = value
-                                                    })
-                                                } else Modifier
-                                            ),
-                                            color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Medium,
-                                            maxLines = 1, overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                    if (categoryEditMode && editingCategoryName != value) {
-                                        Box(Modifier.size(28.dp).noRippleClickable {
-                                            pendingCategoryDelete = value
-                                            sheet = SheetType.DELETE_CATEGORY
-                                        }, contentAlignment = Alignment.CenterEnd) {
-                                            Icon(Icons.Outlined.DeleteOutline, "删除分类", tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(18.dp))
-                                        }
-                                    } else if (editingCategoryName != value) {
-                                        Text(count.toString(), color = MutedText, fontSize = 13.sp)
-                                    }
-                                }
-                            }
+                },
+                onToggleEditMode = {
+                    categoryEditMode = !categoryEditMode
+                    editingCategoryName = null
+                },
+                onNewCategory = {
+                    newCategoryName = ""
+                    sheet = SheetType.NEW_CATEGORY
+                },
+                onClose = {
+                    showCategoryDrawer = false
+                    categoryEditMode = false
+                    editingCategoryName = null
+                },
+                onSelectCategory = {
+                    category = it
+                    showCategoryDrawer = false
+                },
+                onReorderCategories = { reordered ->
+                    categories = reordered
+                    repository.saveCategories(reordered)
+                },
+                onEditingCategoryDraftChange = { editingCategoryDraft = it },
+                onStartRename = { value ->
+                    editingCategoryName = value
+                    editingCategoryDraft = value
+                },
+                onSaveRename = { value, draft ->
+                    val renamed = draft.trim()
+                    when {
+                        renamed.isEmpty() -> notify("分类名称不能为空")
+                        renamed != value && renamed in categories -> notify("分类名称已存在")
+                        else -> {
+                            val renamedCategories = categories.map { if (it == value) renamed else it }
+                            repository.saveCategories(renamedCategories)
+                            videos.filter { it.category == value }.forEach { repository.update(it.copy(category = renamed)) }
+                            if (category == value) category = renamed
+                            editingCategoryName = null
+                            editingCategoryDraft = ""
+                            refresh()
                         }
                     }
+                },
+                onCancelRename = {
+                    editingCategoryName = null
+                    editingCategoryDraft = ""
+                },
+                onDeleteCategory = {
+                    pendingCategoryDelete = it
+                    sheet = SheetType.DELETE_CATEGORY
                 }
-            }
+            )
 
             if (showNestedCategorySheet) {
                 Box(Modifier.fillMaxSize().zIndex(2f)) {
