@@ -1966,58 +1966,52 @@ private fun FrameNativeApp(
                                                 }
                                             },
                                             details = {
-                                                if (video != null && entry.content.isNotBlank()) {
-                                                    VideoCardTitle(
-                                                        name = video.name,
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        fontWeight = FontWeight.Medium,
-                                                        fontSize = 16.sp,
-                                                        color = MainText,
-                                                        englishFontSize = 14.sp,
-                                                        englishColor = MutedText,
-                                                        lineHeight = 21.sp,
-                                                        maxLines = 1,
-                                                        showEnglish = true,
-                                                        textAlign = TextAlign.Start
-                                                    )
-                                                } else {
-                                                    if (video == null) {
-                                                        VideoCardTitle(
-                                                            name = entry.title.ifBlank { "未命名" },
-                                                            modifier = Modifier.fillMaxWidth(),
-                                                            fontWeight = FontWeight.Medium,
-                                                            fontSize = 16.sp,
-                                                            color = if (entry.title.isBlank()) MutedText else MainText,
-                                                            englishFontSize = 14.sp,
-                                                            englishColor = MutedText,
-                                                            lineHeight = 21.sp,
-                                                            maxLines = 1,
-                                                            showEnglish = true,
-                                                            textAlign = TextAlign.Start
-                                                        )
-                                                    } else {
-                                                        Text(
-                                                            displayVideoName(video.name),
-                                                            color = MainText,
-                                                            fontSize = 16.sp,
-                                                            fontWeight = FontWeight.Medium,
-                                                            lineHeight = 21.sp,
-                                                            maxLines = 1,
-                                                            overflow = TextOverflow.Ellipsis
-                                                        )
-                                                    }
-                                                }
-                                                if (entry.content.isNotBlank()) {
-                                                    Text(
-                                                        entry.content,
-                                                        color = MutedText,
-                                                        fontSize = 13.sp,
-                                                        lineHeight = 19.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.padding(top = 3.dp)
-                                                    )
-                                                }
+                                                ReviewedRecordSearchResultDetails(
+                                                    title = {
+                                                        if (video != null && entry.content.isNotBlank()) {
+                                                            VideoCardTitle(
+                                                                name = video.name,
+                                                                modifier = Modifier.fillMaxWidth(),
+                                                                fontWeight = FontWeight.Medium,
+                                                                fontSize = 16.sp,
+                                                                color = MainText,
+                                                                englishFontSize = 14.sp,
+                                                                englishColor = MutedText,
+                                                                lineHeight = 21.sp,
+                                                                maxLines = 1,
+                                                                showEnglish = true,
+                                                                textAlign = TextAlign.Start
+                                                            )
+                                                        } else {
+                                                            if (video == null) {
+                                                                VideoCardTitle(
+                                                                    name = entry.title.ifBlank { "未命名" },
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    fontWeight = FontWeight.Medium,
+                                                                    fontSize = 16.sp,
+                                                                    color = if (entry.title.isBlank()) MutedText else MainText,
+                                                                    englishFontSize = 14.sp,
+                                                                    englishColor = MutedText,
+                                                                    lineHeight = 21.sp,
+                                                                    maxLines = 1,
+                                                                    showEnglish = true,
+                                                                    textAlign = TextAlign.Start
+                                                                )
+                                                            } else {
+                                                                Text(
+                                                                    displayVideoName(video.name),
+                                                                    color = MainText,
+                                                                    fontSize = 16.sp,
+                                                                    fontWeight = FontWeight.Medium,
+                                                                    lineHeight = 21.sp,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis
+                                                                )
+                                                            }
+                                                        }
+                                                    },
+                                                    content = entry.content
+                                                )
                                             }
                                         )
                                     }
@@ -2058,30 +2052,23 @@ private fun FrameNativeApp(
                                                 }
                                             },
                                             details = {
-                                                VideoCardTitle(
-                                                    video.name,
-                                                    color = MainText,
-                                                    fontSize = 16.sp,
-                                                    englishFontSize = 14.sp,
-                                                    englishColor = MutedText,
-                                                    fontWeight = FontWeight.Medium,
-                                                    lineHeight = 21.sp,
-                                                    maxLines = 1,
-                                                    showEnglish = true,
-                                                    modifier = Modifier.fillMaxWidth()
+                                                UnreviewedVideoSearchResultDetails(
+                                                    title = {
+                                                        VideoCardTitle(
+                                                            video.name,
+                                                            color = MainText,
+                                                            fontSize = 16.sp,
+                                                            englishFontSize = 14.sp,
+                                                            englishColor = MutedText,
+                                                            fontWeight = FontWeight.Medium,
+                                                            lineHeight = 21.sp,
+                                                            maxLines = 1,
+                                                            showEnglish = true,
+                                                            modifier = Modifier.fillMaxWidth()
+                                                        )
+                                                    },
+                                                    matchingMetadata = matchingVideoDetailSearchValues(video, search).joinToString(" · ")
                                                 )
-                                                val matchingDetailValues = matchingVideoDetailSearchValues(video, search)
-                                                if (matchingDetailValues.isNotEmpty()) {
-                                                    Text(
-                                                        matchingDetailValues.joinToString(" · "),
-                                                        color = MutedText,
-                                                        fontSize = 13.sp,
-                                                        lineHeight = 19.sp,
-                                                        maxLines = 1,
-                                                        overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.padding(top = 3.dp)
-                                                    )
-                                                }
                                             }
                                         )
                                     }
