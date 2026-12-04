@@ -2904,24 +2904,10 @@ private fun FrameNativeApp(
                             val detailScrollState = rememberScrollState()
                             val detailPosterScrollState = key(detailVideo.id) { rememberScrollState() }
                             LaunchedEffect(detailVideo.id) { detailScrollState.scrollTo(0) }
-                            var focusedDetailBringIntoViewRequester by remember { mutableStateOf<BringIntoViewRequester?>(null) }
-                            val detailDensity = LocalDensity.current
-                            val imeBottomPx = WindowInsets.ime.getBottom(detailDensity).toFloat()
-                            val detailWindowHeightPx = (context as? Activity)?.window?.decorView?.height?.toFloat() ?: 0f
-                            val detailImeOverlapPx = if (detailWindowHeightPx > 0f && videoDetailsCardBottomPx > 0f) {
-                                (imeBottomPx - (detailWindowHeightPx - videoDetailsCardBottomPx).coerceAtLeast(0f)).coerceAtLeast(0f)
-                            } else 0f
-                            val detailImeBottomPadding = if (imeBottomPx > 0f && detailImeOverlapPx > 0f) {
-                                with(detailDensity) { detailImeOverlapPx.toDp() } + 20.dp
-                            } else 0.dp
-                            val imeVisible = imeBottomPx > 0f
-                            LaunchedEffect(imeVisible, focusedDetailBringIntoViewRequester) {
-                                val focusedRequester = focusedDetailBringIntoViewRequester
-                                if (imeVisible && focusedRequester != null) {
-                                    delay(250)
-                                    focusedRequester.bringIntoView()
-                                }
+                            val detailImeState = rememberVideoDetailsImeState(videoDetailsCardBottomPx) {
+                                sheetKeyboardUp = it
                             }
+                            val detailImeBottomPadding = detailImeState.bottomPadding
                             val detailLabelStyle = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, color = MutedText, letterSpacing = 0.sp, platformStyle = PlatformTextStyle(includeFontPadding = false))
                             Box(
                                 Modifier.fillMaxSize()
@@ -3046,11 +3032,7 @@ private fun FrameNativeApp(
                                             onTagRemoved = { tag ->
                                                 videoDetailsDraft = videoDetailsDraft.copy(tags = videoDetailsDraft.tags.orEmpty() - tag)
                                             },
-                                            onFocusChanged = { requester, focused ->
-                                                sheetKeyboardUp = focused
-                                                if (focused) focusedDetailBringIntoViewRequester = requester
-                                                else if (focusedDetailBringIntoViewRequester === requester) focusedDetailBringIntoViewRequester = null
-                                            }
+                                            onFocusChanged = detailImeState.onFocusChanged
                                         )
 
                                     }
