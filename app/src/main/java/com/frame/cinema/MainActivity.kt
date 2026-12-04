@@ -1949,21 +1949,21 @@ private fun FrameNativeApp(
                                                 sheet = SheetType.NONE
                                             },
                                     content = {
-                                                                                RecordSearchResultRow(
+                                        RecordSearchResultRow(
                                             poster = {
                                                 val standaloneCoverBitmap = remember(entry.coverPath, video?.id) {
                                                     if (video == null) entry.coverPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() } else null
                                                 }
                                                 Box(
-                                                Modifier.size(width = 84.dp, height = 58.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (video != null) PosterBrush(video.bgIndex) else Brush.linearGradient(listOf(LocalFramePalette.current.secondarySurface, LocalFramePalette.current.secondarySurface))),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (video != null) Thumbnail(video, Modifier.fillMaxSize())
-                                                else if (standaloneCoverBitmap != null) Image(standaloneCoverBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                                else Text("感想", color = ActiveAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                                            }
+                                                    Modifier.size(width = 84.dp, height = 58.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(if (video != null) PosterBrush(video.bgIndex) else Brush.linearGradient(listOf(LocalFramePalette.current.secondarySurface, LocalFramePalette.current.secondarySurface))),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (video != null) Thumbnail(video, Modifier.fillMaxSize())
+                                                    else if (standaloneCoverBitmap != null) Image(standaloneCoverBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                                    else Text("感想", color = ActiveAccent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                                                }
                                             },
                                             details = {
                                                 if (video != null && entry.content.isNotBlank()) {
@@ -2018,10 +2018,8 @@ private fun FrameNativeApp(
                                                         modifier = Modifier.padding(top = 3.dp)
                                                     )
                                                 }
-                                            
                                             }
                                         )
-
                                     }
                                 )
                             }
@@ -2049,15 +2047,15 @@ private fun FrameNativeApp(
                                                 sheet = SheetType.NONE
                                             },
                                     content = {
-                                                                                RecordSearchResultRow(
+                                        RecordSearchResultRow(
                                             poster = {
-Box(
-                                                Modifier.size(width = 84.dp, height = 58.dp)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(PosterBrush(video.bgIndex))
-                                            ) {
-                                                Thumbnail(video, Modifier.fillMaxSize())
-                                            }
+                                                Box(
+                                                    Modifier.size(width = 84.dp, height = 58.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(PosterBrush(video.bgIndex))
+                                                ) {
+                                                    Thumbnail(video, Modifier.fillMaxSize())
+                                                }
                                             },
                                             details = {
                                                 VideoCardTitle(
@@ -2084,10 +2082,8 @@ Box(
                                                         modifier = Modifier.padding(top = 3.dp)
                                                     )
                                                 }
-                                            
                                             }
                                         )
-
                                     }
                                 )
                             }
