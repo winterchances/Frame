@@ -1,0 +1,71 @@
+package com.frame.cinema
+
+import android.net.Uri
+
+/**
+ * Coordinates record mutations while keeping UI state and sheet navigation in the caller.
+ */
+internal class RecordMutationCoordinator(
+    private val repository: NativeLibraryRepository
+) {
+    fun saveStandaloneChild(
+        reviewId: Long?,
+        groupId: Long,
+        content: String
+    ): Boolean {
+        return if (reviewId == null) {
+            repository.addStandaloneChildReview(groupId, content)
+        } else {
+            repository.updateStandaloneChildReview(reviewId, groupId, content)
+        }
+    }
+
+    fun saveStandalone(
+        reviewId: Long?,
+        title: String,
+        content: String,
+        rating: Float,
+        coverUri: Uri?,
+        coverPath: String?
+    ): Boolean {
+        return if (reviewId == null) {
+            repository.addStandaloneReview(title, content, rating, coverUri)
+        } else {
+            repository.updateStandaloneReview(
+                reviewId,
+                title,
+                content,
+                rating,
+                coverUri,
+                coverPath
+            )
+        }
+    }
+
+    /**
+     * Returns the video whose record card should be restored after the save.
+     * A newly created record only restores its card when persistence returns a valid ID.
+     */
+    fun saveVideoReview(
+        reviewId: Long?,
+        videoId: Long?,
+        content: String,
+        rating: Float
+    ): Long? {
+        return if (reviewId == null) {
+            val newReviewId = repository.addReview(videoId, content, rating)
+            videoId.takeIf { newReviewId > 0L }
+        } else {
+            repository.updateReview(reviewId, videoId, content, 0f)
+            videoId
+        }
+    }
+
+    fun deleteReview(reviewId: Long) {
+        repository.deleteReview(reviewId)
+    }
+
+    fun deleteVideoRecords(videoId: Long) {
+        repository.deleteVideoRecords(videoId)
+    }
+}
