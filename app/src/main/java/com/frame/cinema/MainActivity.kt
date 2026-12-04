@@ -515,21 +515,9 @@ private fun FrameNativeApp(
     var videoDetailsEditing by remember { mutableStateOf(false) }
     var videoDetailsDraft by remember { mutableStateOf(VideoDetailsDraft()) }
     var videoDetailsTagInput by remember { mutableStateOf("") }
-    val recordCardVisibilityPreferences = remember(context) {
-        context.getSharedPreferences("frame_record_card_visibility", Context.MODE_PRIVATE)
-    }
-    var hiddenRecordCardVideoIds by remember {
-        mutableStateOf(
-            recordCardVisibilityPreferences.getStringSet("removed_card_video_ids", emptySet())
-                .orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-        )
-    }
-    var hiddenStandaloneReviewIds by remember {
-        mutableStateOf(
-            recordCardVisibilityPreferences.getStringSet("removed_standalone_review_ids", emptySet())
-                .orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-        )
-    }
+    val recordCardVisibilityState = rememberRecordCardVisibilityState(context)
+    val hiddenRecordCardVideoIds = recordCardVisibilityState.hiddenVideoIds
+    val hiddenStandaloneReviewIds = recordCardVisibilityState.hiddenStandaloneReviewIds
     var pendingRecordCardHideId by remember { mutableStateOf<Long?>(null) }
     var pendingLocalVideoDeleteId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRecordId by remember { mutableStateOf<Long?>(null) }
@@ -594,12 +582,13 @@ private fun FrameNativeApp(
         label = "fab-rotation"
     )
     var search by remember { mutableStateOf("") }
-    var recordSearch by remember { mutableStateOf("") }
-    var reviewVideoSearch by remember { mutableStateOf("") }
-    var targetReviewId by remember { mutableStateOf<Long?>(null) }
-    var targetRecordVideoId by remember { mutableStateOf<Long?>(null) }
-    var recordSortMode by rememberSaveable { mutableStateOf(RecordSortMode.WATCHED) }
-    var recordSortDirection by rememberSaveable { mutableStateOf(SortDirection.DESCENDING) }
+    val recordPageUiState = rememberRecordPageUiState()
+    var recordSearch by recordPageUiState.search
+    var reviewVideoSearch by recordPageUiState.reviewVideoSearch
+    var targetReviewId by recordPageUiState.targetReviewId
+    var targetRecordVideoId by recordPageUiState.targetVideoId
+    var recordSortMode by recordPageUiState.sortMode
+    var recordSortDirection by recordPageUiState.sortDirection
     var editName by remember { mutableStateOf("") }
     var editReview by remember { mutableStateOf("") }
     var editRating by remember { mutableFloatStateOf(0f) }
@@ -768,16 +757,7 @@ private fun FrameNativeApp(
         weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
     }
     fun restoreRecordCard(videoId: Long) {
-        val storedIds = recordCardVisibilityPreferences
-            .getStringSet("removed_card_video_ids", emptySet())
-            .orEmpty()
-            .mapNotNull { it.toLongOrNull() }
-            .toSet()
-        val updatedIds = storedIds - videoId
-        hiddenRecordCardVideoIds = updatedIds
-        recordCardVisibilityPreferences.edit()
-            .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
-            .apply()
+        recordCardVisibilityState.restoreVideoCard(videoId)
     }
     LaunchedEffect(playerVisibility.currentState, playerVisibility.targetState) {
         if (!playerVisibility.currentState && !playerVisibility.targetState && playing != null) {
@@ -2756,11 +2736,7 @@ private fun FrameNativeApp(
                     SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这张记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingRecordCardHideId?.let { videoId ->
-                                val updatedIds = hiddenRecordCardVideoIds + videoId
-                                hiddenRecordCardVideoIds = updatedIds
-                                recordCardVisibilityPreferences.edit()
-                                    .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
-                                    .apply()
+                                recordCardVisibilityState.hideVideoCard(videoId)
                             }
                             pendingRecordCardHideId = null
                             sheet = SheetType.NONE
@@ -2782,11 +2758,7 @@ private fun FrameNativeApp(
                             onConfirm = {
                                 pendingRecordCardHideId?.let { videoId ->
                                     repository.deleteVideoRecords(videoId)
-                                    val updatedIds = hiddenRecordCardVideoIds + videoId
-                                    hiddenRecordCardVideoIds = updatedIds
-                                    recordCardVisibilityPreferences.edit()
-                                        .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
-                                        .apply()
+                                    recordCardVisibilityState.hideVideoCard(videoId)
                                 }
                                 pendingRecordCardHideId = null
                                 refresh()
@@ -2884,11 +2856,7 @@ private fun FrameNativeApp(
                     SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingStandaloneRecordId?.let { id ->
-                                val updatedIds = hiddenStandaloneReviewIds + id
-                                hiddenStandaloneReviewIds = updatedIds
-                                recordCardVisibilityPreferences.edit()
-                                    .putStringSet("removed_standalone_review_ids", updatedIds.map { it.toString() }.toSet())
-                                    .apply()
+                                recordCardVisibilityState.hideStandaloneCard(id)
                             }
                             pendingStandaloneRecordId = null
                             sheet = SheetType.NONE
