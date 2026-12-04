@@ -751,7 +751,7 @@ private fun FrameNativeApp(
         weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
     }
     fun restoreRecordCard(videoId: Long) {
-        recordCardVisibilityState.restoreVideoCard(videoId)
+        recordMutationCoordinator.restoreVideoRecordCard(videoId, recordCardVisibilityState)
     }
     LaunchedEffect(playerVisibility.currentState, playerVisibility.targetState) {
         if (!playerVisibility.currentState && !playerVisibility.targetState && playing != null) {
@@ -2524,7 +2524,7 @@ private fun FrameNativeApp(
                     SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这张记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingRecordCardHideId?.let { videoId ->
-                                recordCardVisibilityState.hideVideoCard(videoId)
+                                recordMutationCoordinator.hideVideoRecordCard(videoId, recordCardVisibilityState)
                             }
                             pendingRecordCardHideId = null
                             sheet = SheetType.NONE
@@ -2545,8 +2545,7 @@ private fun FrameNativeApp(
                             confirmOnRight = true,
                             onConfirm = {
                                 pendingRecordCardHideId?.let { videoId ->
-                                    recordMutationCoordinator.deleteVideoRecords(videoId)
-                                    recordCardVisibilityState.hideVideoCard(videoId)
+                                    recordMutationCoordinator.deleteVideoRecordCard(videoId, recordCardVisibilityState)
                                 }
                                 pendingRecordCardHideId = null
                                 refresh()
@@ -2644,7 +2643,7 @@ private fun FrameNativeApp(
                     SheetType.HIDE_STANDALONE_RECORD -> SheetContent("隐藏这张记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingStandaloneRecordId?.let { id ->
-                                recordCardVisibilityState.hideStandaloneCard(id)
+                                recordMutationCoordinator.hideStandaloneRecordCard(id, recordCardVisibilityState)
                             }
                             pendingStandaloneRecordId = null
                             sheet = SheetType.NONE
