@@ -595,6 +595,7 @@ internal fun RecordsPage(
                         RecordVideoTimeline(
                             entries = entries,
                             highlightedEntryId = highlightedEntryId,
+                            expanded = expanded,
                             highlightedTextColor = highlightedTextColor,
                             targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
                             video = video,
