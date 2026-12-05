@@ -1796,9 +1796,8 @@ private fun FrameNativeApp(
                             bottom = when {
                                 displayedSheet == SheetType.VIDEO_DETAILS -> 0.dp
                                 sheetKeyboardUp && displayedSheet != SheetType.SEARCH && displayedSheet != SheetType.RECORD_SEARCH -> 400.dp
-                                displayedSheet == SheetType.SETTINGS || displayedSheet == SheetType.SEARCH ||
-                                    displayedSheet == SheetType.RECORD_SEARCH || displayedSheet == SheetType.MOVE -> 24.dp
-                                else -> 50.dp
+                                displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH -> 24.dp
+                                else -> 0.dp
                             }
                         )
                         .then(if (displayedSheet == SheetType.VIDEO_DETAILS) Modifier else Modifier.navigationBarsPadding())
