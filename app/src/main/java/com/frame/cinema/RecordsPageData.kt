@@ -27,7 +27,7 @@ internal fun buildRecordsPageData(
     sortDirection: SortDirection
 ): RecordsPageData {
     val reviewsByVideo = reviews.filter { it.videoId != null }.groupBy { it.videoId!! }
-    val movieReviewsByVideo = movieReviews.filter { it.standaloneReviewId == null && it.videoId != null }.groupBy { it.videoId!! }
+    val movieReviewsByVideo = movieReviews.filter { it.standaloneReviewId == null }.groupBy { it.videoId }
     val movieReviewsByStandalone = movieReviews.filter { it.standaloneReviewId != null }.associateBy { it.standaloneReviewId!! }
     val movieReviewCounts = movieReviewsByVideo.mapValues { (_, entries) -> entries.size }
     val sortedReviewsByVideo = reviewsByVideo.mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
