@@ -3034,6 +3034,22 @@ private fun FrameNativeApp(
                 } else {
                     menuAnchorTop - menuHeight - 8.dp
                 }
+                val libraryMenuPosition = if (!contextMenuFromRecords) {
+                    calculateLibraryContextMenuPosition(
+                        anchorLeft = menuAnchorLeft,
+                        anchorTop = menuAnchorTop,
+                        anchorRight = menuAnchorLeft + menuAnchorWidth,
+                        anchorBottom = menuAnchorBottom,
+                        menuWidth = menuWidth,
+                        menuHeight = menuHeight,
+                        viewportWidth = maxWidth,
+                        viewportHeight = maxHeight
+                    )
+                } else {
+                    null
+                }
+                val displayedMenuX = libraryMenuPosition?.x ?: menuX
+                val displayedMenuY = libraryMenuPosition?.y ?: menuY
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f * contextMenuProgress)).noRippleClickable { contextMenuOpen = false })
                 if (!contextMenuFromRecords) {
                     Box(
@@ -3188,8 +3204,8 @@ private fun FrameNativeApp(
                 val menuShadowOutset = 24.dp
                 Box(
                     Modifier.offset(
-                        x = menuX - menuShadowOutset,
-                        y = menuY - menuShadowOutset
+                        x = displayedMenuX - menuShadowOutset,
+                        y = displayedMenuY - menuShadowOutset
                     )
                         .width(menuWidth + menuShadowOutset * 2)
                         .graphicsLayer {
