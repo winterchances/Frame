@@ -1888,7 +1888,7 @@ private fun FrameNativeApp(
                         BasicTextField(
                             recordSearch,
                             { recordSearch = it },
-                            Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                            Modifier.fillMaxWidth().height(50.dp)
                                 .onFocusChanged { sheetKeyboardUp = it.isFocused }
                                 .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                 .clip(RoundedCornerShape(16.dp))
@@ -1984,7 +1984,7 @@ private fun FrameNativeApp(
                         BasicTextField(
                             search,
                             { search = it },
-                            Modifier.fillMaxWidth().heightIn(min = 50.dp)
+                            Modifier.fillMaxWidth().height(50.dp)
                                 .onFocusChanged { sheetKeyboardUp = it.isFocused }
                                 .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                 .clip(RoundedCornerShape(16.dp))
