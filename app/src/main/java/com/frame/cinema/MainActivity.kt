@@ -1899,11 +1899,13 @@ private fun FrameNativeApp(
                                 .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(MaterialTheme.colorScheme.surface)
-                                .padding(15.dp),
+                                .padding(horizontal = 15.dp),
                             singleLine = true,
                             decorationBox = { inner ->
-                                if (recordSearch.isEmpty()) Text("搜索视频名称或观影感想...", color = MutedText, fontSize = 16.sp)
-                                inner()
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                                    if (recordSearch.isEmpty()) Text("搜索视频名称或观影感想...", color = MutedText, fontSize = 16.sp)
+                                    inner()
+                                }
                             },
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = MainText)
                         )
@@ -2058,11 +2060,13 @@ private fun FrameNativeApp(
                                 .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                 .clip(RoundedCornerShape(16.dp))
                                 .background(MaterialTheme.colorScheme.surface)
-                                .padding(15.dp),
+                                .padding(horizontal = 15.dp),
                             singleLine = true,
                             decorationBox = { inner ->
-                                if (search.isEmpty()) Text("搜索本地视频...", color = MutedText, fontSize = 16.sp)
-                                inner()
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                                    if (search.isEmpty()) Text("搜索本地视频...", color = MutedText, fontSize = 16.sp)
+                                    inner()
+                                }
                             },
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = MainText)
                         )
