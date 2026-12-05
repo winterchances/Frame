@@ -1,19 +1,12 @@
 package com.frame.cinema
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateDpAsState
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
@@ -24,9 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -43,9 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 internal fun VideoRecordCard(
@@ -438,54 +426,14 @@ internal fun StandaloneRecordCard(
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }
-                        val timelineTopSpacing by animateDpAsState(
-                            targetValue = if (expanded) 16.dp else 0.dp,
-                            animationSpec = tween(
-                                durationMillis = 300,
-                                easing = androidx.compose.animation.core.FastOutSlowInEasing
-                            ),
-                            label = "standalone-timeline-spacing-${entry.id}"
-                        )
-                        Spacer(Modifier.height(timelineTopSpacing))
-                        AnimatedVisibility(
-                            visible = expanded,
-                            enter = expandVertically(
-                                animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeIn(tween(220)),
-                            exit = shrinkVertically(
-                                animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)
-                            ) + fadeOut(tween(220)),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            val timelineEntries = listOf(entry) +
-                                childReviews
-                            Column(Modifier.fillMaxWidth()) {
-                                timelineEntries.forEachIndexed { index, timelineEntry ->
-                                    val timelineAccent = ActiveAccent
-                                    Row(
-                                        Modifier.fillMaxWidth().drawBehind {
-                                            val axisX = 7.dp.toPx()
-                                            val dotCenterY = 8.dp.toPx()
-                                            val lineWidth = 0.8.dp.toPx()
-                                            val lineColor = timelineAccent.copy(alpha = 0.32f)
-                                            val dotColor = timelineAccent.copy(alpha = 0.48f)
-                                            if (timelineEntries.size > 1) {
-                                                val dotRadius = 3.dp.toPx()
-                                                if (index > 0) {
-                                                    drawLine(
-                                                        lineColor,
-                                                        Offset(axisX, 0f),
-                                                        Offset(axisX, dotCenterY - dotRadius),
-                                                        strokeWidth = lineWidth
-                                                    )
-                                                }
-                                                if (index < timelineEntries.lastIndex) {
-                                                    drawLine(
-                                                        lineColor,
-                                                        Offset(axisX, dotCenterY + dotRadius),
-                                                        Offset(axisX, size.height),
-                                                        strokeWidth = lineWidth
-                                                    )
+        StandaloneRecordTimeline(
+            entry = entry,
+            childReviews = childReviews,
+            expanded = expanded,
+            entryBringIntoView = entryBringIntoView,
+            entryTextColor = entryTextColor,
+            onEdit = onEdit
+        )
                                                 }
                                             }
                                             drawCircle(
