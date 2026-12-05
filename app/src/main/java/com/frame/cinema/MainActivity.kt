@@ -3083,10 +3083,20 @@ private fun FrameNativeApp(
                                 val localTop = bounds.top - contextMenuOverlayOrigin.y
                                 val localRight = bounds.right - contextMenuOverlayOrigin.x
                                 val localBottom = bounds.bottom - contextMenuOverlayOrigin.y
-                                drawRect(scrimColor, topLeft = Offset.Zero, size = Size(size.width, localTop.coerceIn(0f, size.height)))
-                                drawRect(scrimColor, topLeft = Offset(0f, localBottom.coerceIn(0f, size.height)), size = Size(size.width, (size.height - localBottom).coerceAtLeast(0f)))
-                                drawRect(scrimColor, topLeft = Offset.Zero, size = Size(localLeft.coerceIn(0f, size.width), size.height))
-                                drawRect(scrimColor, topLeft = Offset(localRight.coerceIn(0f, size.width), 0f), size = Size((size.width - localRight).coerceAtLeast(0f), size.height))
+                                val highlightPath = androidx.compose.ui.graphics.Path().apply {
+                                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                                    addRoundRect(
+                                        androidx.compose.ui.geometry.RoundRect(
+                                            left = localLeft.coerceIn(0f, size.width),
+                                            top = localTop.coerceIn(0f, size.height),
+                                            right = localRight.coerceIn(0f, size.width),
+                                            bottom = localBottom.coerceIn(0f, size.height),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx())
+                                        )
+                                    )
+                                }
+                                drawPath(highlightPath, scrimColor)
                             } else {
                                 drawRect(scrimColor)
                             }
