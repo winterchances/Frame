@@ -1798,7 +1798,8 @@ private fun FrameNativeApp(
                                 displayedSheet == SheetType.VIDEO_DETAILS -> 0.dp
                                 sheetKeyboardUp && displayedSheet != SheetType.SEARCH && displayedSheet != SheetType.RECORD_SEARCH -> 400.dp
                                 displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH -> 0.dp
-                                displayedSheet == SheetType.SETTINGS || displayedSheet == SheetType.MOVE -> 0.dp
+                                displayedSheet == SheetType.SETTINGS -> 24.dp
+                                displayedSheet == SheetType.MOVE -> 0.dp
                                 else -> 50.dp
                             }
                         )
@@ -1891,7 +1892,7 @@ private fun FrameNativeApp(
                             )
                     ) {
                         SheetHeading("搜索")
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                         BasicTextField(
                             recordSearch,
                             { recordSearch = it },
@@ -1921,27 +1922,13 @@ private fun FrameNativeApp(
                         val matchingReviewEntries = recordSearchResults.reviewedEntries
                         val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
                         val recordSearchResultCount = matchingReviewEntries.size + matchingUnreviewedVideos.size
-                        var recordSearchBottomSpacerPx by remember(recordSearch) { mutableFloatStateOf(0f) }
-                        val searchSheetMidpointPx = with(LocalDensity.current) {
-                            LocalConfiguration.current.screenHeightDp.dp.toPx() * .55f
-                        }
                         matchingReviewEntries.forEachIndexed { index, entry ->
-                            val isLastShortResult = index == matchingReviewEntries.lastIndex && matchingUnreviewedVideos.isEmpty() && recordSearchResultCount in 1..4
                             key("review_search_${entry.id}") {
                                 val video = videoById[entry.videoId]
                                 ReviewedRecordSearchResultItem(
                                     entry = entry,
                                     video = video,
-                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                                        .then(
-                                            if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
-                                                if (!sheetKeyboardUp) {
-                                                    val desired = (coordinates.boundsInRoot().bottom + recordSearchBottomSpacerPx - searchSheetMidpointPx)
-                                                        .coerceIn(0f, searchSheetMidpointPx * .9f)
-                                                    if (abs(recordSearchBottomSpacerPx - desired) > 1f) recordSearchBottomSpacerPx = desired
-                                                }
-                                            } else Modifier
-                                        ),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                                     onClick = {
                                         targetRecordVideoId = null
                                         targetReviewId = entry.id
@@ -1998,21 +1985,11 @@ private fun FrameNativeApp(
                             }
                         }
                         matchingUnreviewedVideos.forEachIndexed { index, video ->
-                            val isLastShortResult = index == matchingUnreviewedVideos.lastIndex && recordSearchResultCount in 1..4
                             key("video_search_${video.id}") {
                                 UnreviewedVideoSearchResultItem(
                                     video = video,
                                     matchingMetadata = matchingVideoDetailSearchValues(video, search).joinToString(" · "),
-                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
-                                        .then(
-                                            if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
-                                                if (!sheetKeyboardUp) {
-                                                    val desired = (coordinates.boundsInRoot().bottom + recordSearchBottomSpacerPx - searchSheetMidpointPx)
-                                                        .coerceIn(0f, searchSheetMidpointPx * .9f)
-                                                    if (abs(recordSearchBottomSpacerPx - desired) > 1f) recordSearchBottomSpacerPx = desired
-                                                }
-                                            } else Modifier
-                                        ),
+                                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                                     onClick = {
                                         targetReviewId = null
                                         targetRecordVideoId = video.id
@@ -2039,9 +2016,6 @@ private fun FrameNativeApp(
                                 )
                             }
                         }
-                        if (!sheetKeyboardUp && recordSearchResultCount in 1..4) {
-                            Spacer(Modifier.height(with(LocalDensity.current) { recordSearchBottomSpacerPx.toDp() }))
-                        }
                         }
                     }
                     SheetType.SEARCH -> Column(
@@ -2052,7 +2026,7 @@ private fun FrameNativeApp(
                             )
                     ) {
                         SheetHeading("搜索")
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                         BasicTextField(
                             search,
                             { search = it },
@@ -2080,12 +2054,7 @@ private fun FrameNativeApp(
                                 .take(30)
                                 .toList()
                         }
-                        var videoSearchBottomSpacerPx by remember(search) { mutableFloatStateOf(0f) }
-                        val searchSheetMidpointPx = with(LocalDensity.current) {
-                            LocalConfiguration.current.screenHeightDp.dp.toPx() * .55f
-                        }
                         searchResults.forEachIndexed { index, video ->
-                            val isLastShortResult = index == searchResults.lastIndex && searchResults.size <= 4
                             key(video.id) {
                                 var searchCardBounds by remember(video.id) { mutableStateOf(Rect.Zero) }
                                 AnimatedVisibility(
@@ -2095,15 +2064,6 @@ private fun FrameNativeApp(
                                 ) {
                                     Surface(
                                         Modifier.fillMaxWidth().padding(top = 12.dp)
-                                            .then(
-                                                if (isLastShortResult) Modifier.onGloballyPositioned { coordinates ->
-                                                    if (!sheetKeyboardUp) {
-                                                        val desired = (coordinates.boundsInRoot().bottom + videoSearchBottomSpacerPx - searchSheetMidpointPx)
-                                                            .coerceIn(0f, searchSheetMidpointPx * .9f)
-                                                        if (abs(videoSearchBottomSpacerPx - desired) > 1f) videoSearchBottomSpacerPx = desired
-                                                    }
-                                                } else Modifier
-                                            )
                                             .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                             .clip(RoundedCornerShape(16.dp))
                                             .onGloballyPositioned { searchCardBounds = it.boundsInRoot() }
@@ -2182,9 +2142,6 @@ private fun FrameNativeApp(
                                 }
                             }
                         }
-                        if (!sheetKeyboardUp && searchResults.size in 1..4) {
-                            Spacer(Modifier.height(with(LocalDensity.current) { videoSearchBottomSpacerPx.toDp() }))
-                        }
                         }
                     }
                     SheetType.RENAME -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -2243,7 +2200,7 @@ private fun FrameNativeApp(
                         SheetHeading("移动到分类")
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                         ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
