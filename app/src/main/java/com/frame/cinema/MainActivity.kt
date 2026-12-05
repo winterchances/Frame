@@ -1814,7 +1814,7 @@ private fun FrameNativeApp(
                         SheetAction("扫描整个文件夹", bottomPadding = 0.dp) { folderPicker.launch(null) }
                     }
                     SheetType.SETTINGS -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("设置", bottomPadding = 16.dp)
+                        SheetHeading("设置", bottomPadding = 20.dp)
                         Column(
                             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                         ) {
@@ -1891,7 +1891,7 @@ private fun FrameNativeApp(
                                 tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))
                             )
                     ) {
-                        SheetHeading("搜索", bottomPadding = 16.dp)
+                        SheetHeading("搜索", bottomPadding = 20.dp)
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                         BasicTextField(
                             recordSearch,
@@ -2024,7 +2024,7 @@ private fun FrameNativeApp(
                                 tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))
                             )
                     ) {
-                        SheetHeading("搜索", bottomPadding = 16.dp)
+                        SheetHeading("搜索", bottomPadding = 20.dp)
                         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                         BasicTextField(
                             search,
@@ -2200,7 +2200,7 @@ private fun FrameNativeApp(
                             .wrapContentHeight()
                             .padding(horizontal = 20.dp)
                     ) {
-                        SheetHeading("移动到分类", bottomPadding = 16.dp)
+                        SheetHeading("移动到分类", bottomPadding = 20.dp)
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
                             Modifier.fillMaxWidth()
