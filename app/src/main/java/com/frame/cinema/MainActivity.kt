@@ -524,6 +524,7 @@ private fun FrameNativeApp(
     var contextMenuRecordExpanded by recordContextMenuUiState.expanded
     var contextMenuRecordVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
+    var contextMenuOverlayOrigin by remember { mutableStateOf(Offset.Zero) }
     var contextMenuStartBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuViewportBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuStickyHeaderBounds by remember { mutableStateOf<Rect?>(null) }
@@ -3013,7 +3014,11 @@ private fun FrameNativeApp(
                 startBounds.right + (targetBounds.right - startBounds.right) * p,
                 startBounds.bottom + (targetBounds.bottom - startBounds.bottom) * p
             )
-            BoxWithConstraints(Modifier.fillMaxSize().zIndex(20f)) {
+            BoxWithConstraints(
+                Modifier.fillMaxSize()
+                    .onGloballyPositioned { contextMenuOverlayOrigin = it.positionInRoot() }
+                    .zIndex(20f)
+            ) {
                 val density = LocalDensity.current
                 val cardLeft = with(density) { bounds.left.toDp() }
                 val cardTop = with(density) { bounds.top.toDp() }
@@ -3063,21 +3068,27 @@ private fun FrameNativeApp(
                 val displayedMenuY = libraryMenuPosition?.y ?: menuY
                 Box(
                     Modifier.fillMaxSize()
-                        .background(Color.Black.copy(alpha = .28f * contextMenuProgress))
-                        .then(
-                            if (contextMenuFromSearchResults) Modifier
-                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
-                                .drawWithContent {
-                                drawContent()
-                                drawRoundRect(
-                                    color = Color.Transparent,
-                                    topLeft = Offset(bounds.left, bounds.top),
-                                    size = Size(bounds.width, bounds.height),
-                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx()),
-                                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                )
-                            } else Modifier
-                        )
+                        .drawWithContent {
+                            drawContent()
+                            val scrimColor = Color.Black.copy(alpha = .28f * contextMenuProgress)
+                            if (contextMenuFromSearchResults) {
+                                val localLeft = bounds.left - contextMenuOverlayOrigin.x
+                                val localTop = bounds.top - contextMenuOverlayOrigin.y
+                                val localRight = bounds.right - contextMenuOverlayOrigin.x
+                                val localBottom = bounds.bottom - contextMenuOverlayOrigin.y
+                                drawRect(scrimColor, topLeft = Offset.Zero, size = Size(size.width, localTop.coerceIn(0f, size.height)))
+                                drawRect(scrimColor, topLeft = Offset(0f, localBottom.coerceIn(0f, size.height)), size = Size(size.width, (size.height - localBottom).coerceAtLeast(0f)))
+                                val holeTop = localTop.coerceIn(0f, size.height)
+                                val holeBottom = localBottom.coerceIn(holeTop, size.height)
+                                drawRect(scrimColor, topLeft = Offset.Zero, size = Size(localLeft.coerceIn(0f, size.width), size.height))
+                                drawRect(scrimColor, topLeft = Offset(localRight.coerceIn(0f, size.width), 0f), size = Size((size.width - localRight).coerceAtLeast(0f), size.height))
+                                // Repaint the center band only outside the selected result.
+                                drawRect(scrimColor, topLeft = Offset(0f, holeTop), size = Size(localLeft.coerceIn(0f, size.width), (holeBottom - holeTop).coerceAtLeast(0f)))
+                                drawRect(scrimColor, topLeft = Offset(localRight.coerceIn(0f, size.width), holeTop), size = Size((size.width - localRight).coerceAtLeast(0f), (holeBottom - holeTop).coerceAtLeast(0f)))
+                            } else {
+                                drawRect(scrimColor)
+                            }
+                        }
                         .noRippleClickable { contextMenuOpen = false }
                 )
                 if (!contextMenuFromRecords && !contextMenuFromSearchResults) {
@@ -3137,7 +3148,7 @@ private fun FrameNativeApp(
                             },
                         content = { PosterCardVisual(video, compact) }
                     )
-                } else if (contextMenuFromRecords) {
+                } else if (contextMenuFromRecords && !contextMenuFromSearchResults) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
