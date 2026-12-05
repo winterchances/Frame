@@ -520,6 +520,7 @@ private fun FrameNativeApp(
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
+    var contextMenuFromSearchResults by remember { mutableStateOf(false) }
     var contextMenuRecordExpanded by recordContextMenuUiState.expanded
     var contextMenuRecordVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
@@ -1270,7 +1271,7 @@ private fun FrameNativeApp(
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { showCategoryDrawer = true },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
                                 onPlay = { selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
@@ -1972,7 +1973,8 @@ private fun FrameNativeApp(
                                         pendingStandaloneRenameId = null
                                         contextMenuStandaloneEntry = standaloneRoot
                                         contextMenuFromRecords = true
-                                        contextMenuGroupVideos = emptyList()
+                                        contextMenuFromSearchResults = true
+contextMenuGroupVideos = emptyList()
                                         contextMenuRecordExpanded = true
                                         contextMenuRecordVideoBounds = null
                                         contextMenuVideo = menuVideo
@@ -2011,7 +2013,8 @@ private fun FrameNativeApp(
                                         pendingStandaloneRenameId = null
                                         contextMenuStandaloneEntry = null
                                         contextMenuFromRecords = true
-                                        contextMenuGroupVideos = emptyList()
+                                        contextMenuFromSearchResults = true
+contextMenuGroupVideos = emptyList()
                                         contextMenuRecordExpanded = true
                                         contextMenuRecordVideoBounds = null
                                         contextMenuVideo = video
@@ -2104,7 +2107,8 @@ private fun FrameNativeApp(
                                                             pendingStandaloneRenameId = null
                                                             contextMenuStandaloneEntry = null
                                                             contextMenuFromRecords = false
-                                                            contextMenuGroupVideos = emptyList()
+                                                            contextMenuFromSearchResults = true
+contextMenuGroupVideos = emptyList()
                                                             contextMenuRecordVideoBounds = null
                                                             contextMenuVideo = video
                                                             contextMenuBounds = searchCardBounds
@@ -3050,8 +3054,24 @@ private fun FrameNativeApp(
                 }
                 val displayedMenuX = libraryMenuPosition?.x ?: menuX
                 val displayedMenuY = libraryMenuPosition?.y ?: menuY
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f * contextMenuProgress)).noRippleClickable { contextMenuOpen = false })
-                if (!contextMenuFromRecords) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(Color.Black.copy(alpha = .28f * contextMenuProgress))
+                        .then(
+                            if (contextMenuFromSearchResults) Modifier.drawWithContent {
+                                drawContent()
+                                drawRoundRect(
+                                    color = Color.Transparent,
+                                    topLeft = Offset(bounds.left, bounds.top),
+                                    size = Size(bounds.width, bounds.height),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx()),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                )
+                            } else Modifier
+                        )
+                        .noRippleClickable { contextMenuOpen = false }
+                )
+                if (!contextMenuFromRecords && !contextMenuFromSearchResults) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
@@ -3108,7 +3128,7 @@ private fun FrameNativeApp(
                             },
                         content = { PosterCardVisual(video, compact) }
                     )
-                } else {
+                } else if (contextMenuFromRecords) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
