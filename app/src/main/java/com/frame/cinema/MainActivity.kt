@@ -3323,8 +3323,8 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
                         ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.Edit, "重命名", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
