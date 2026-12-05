@@ -43,9 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-
-
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun RecordsPage(
@@ -332,7 +329,7 @@ internal fun RecordsPage(
                                 onExport = { item, timeline -> exportVideoRecord(item, timeline) }
                             )
                         }
-                        
+
                     } else {
                         item(key = "review_${recordItem.second!!.id}") {
                             val entry = recordItem.second!!
@@ -351,7 +348,7 @@ internal fun RecordsPage(
                                 onExpandedChange = { setStandaloneReviewExpanded(entry.id, it) },
                                 onExport = { item, timeline -> exportStandaloneRecord(item, timeline) }
                             )
-                
+
                         }
                     }
                 }
