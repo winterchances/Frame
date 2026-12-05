@@ -1921,7 +1921,7 @@ private fun FrameNativeApp(
                         )
                         val matchingReviewEntries = recordSearchResults.reviewedEntries
                         val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
-remove obsolete record search count                        matchingReviewEntries.forEach { entry ->
+                        matchingReviewEntries.forEach { entry ->
                             key("review_search_${entry.id}") {
                                 val video = videoById[entry.videoId]
                                 ReviewedRecordSearchResultItem(
