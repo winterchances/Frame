@@ -1798,7 +1798,7 @@ private fun FrameNativeApp(
                                 displayedSheet == SheetType.VIDEO_DETAILS -> 0.dp
                                 sheetKeyboardUp && displayedSheet != SheetType.SEARCH && displayedSheet != SheetType.RECORD_SEARCH -> 400.dp
                                 displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH -> 0.dp
-                                displayedSheet == SheetType.SETTINGS -> 24.dp
+                                displayedSheet == SheetType.SETTINGS -> 0.dp
                                 displayedSheet == SheetType.MOVE -> 0.dp
                                 else -> 50.dp
                             }
@@ -1814,9 +1814,9 @@ private fun FrameNativeApp(
                         SheetAction("扫描整个文件夹", bottomPadding = 0.dp) { folderPicker.launch(null) }
                     }
                     SheetType.SETTINGS -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("设置")
+                        SheetHeading("设置", bottomPadding = 16.dp)
                         Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                            Modifier.fillMaxWidth().padding(bottom = 24.dp).verticalScroll(rememberScrollState())
                         ) {
                         Text("播放偏好", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
                         Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
@@ -1891,8 +1891,8 @@ private fun FrameNativeApp(
                                 tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))
                             )
                     ) {
-                        SheetHeading("搜索")
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                        SheetHeading("搜索", bottomPadding = 16.dp)
+                        Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
                         BasicTextField(
                             recordSearch,
                             { recordSearch = it },
@@ -2024,8 +2024,8 @@ private fun FrameNativeApp(
                                 tween(320, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))
                             )
                     ) {
-                        SheetHeading("搜索")
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                        SheetHeading("搜索", bottomPadding = 16.dp)
+                        Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
                         BasicTextField(
                             search,
                             { search = it },
@@ -2196,13 +2196,12 @@ private fun FrameNativeApp(
                         }
                     }
                     SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("移动到分类")
+                        SheetHeading("移动到分类", bottomPadding = 16.dp)
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
                             Modifier.fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState())
                                 .padding(bottom = 24.dp)
+                                .verticalScroll(rememberScrollState())
                         ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
