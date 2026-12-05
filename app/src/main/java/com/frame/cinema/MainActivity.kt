@@ -2199,7 +2199,10 @@ private fun FrameNativeApp(
                         SheetHeading("移动到分类")
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
+                            Modifier.fillMaxWidth()
+                                .weight(1f, fill = false)
+                                .verticalScroll(rememberScrollState())
+                                .padding(bottom = 24.dp)
                         ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
