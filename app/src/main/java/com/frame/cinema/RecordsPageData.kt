@@ -2,9 +2,9 @@ package com.frame.cinema
 
 internal data class RecordsPageData(
     val reviewsByVideo: Map<Long, List<ReviewEntry>>,
-    val movieReviewsByVideo: Map<Long?, List<MovieReviewEntry>>,
+    val movieReviewsByVideo: Map<Long, List<MovieReviewEntry>>,
     val movieReviewsByStandalone: Map<Long, MovieReviewEntry>,
-    val movieReviewCounts: Map<Long?, Int>,
+    val movieReviewCounts: Map<Long, Int>,
     val sortedReviewsByVideo: Map<Long, List<ReviewEntry>>,
     val sortedReviewsByStandaloneGroup: Map<Long, List<ReviewEntry>>,
     val targetReviewStandaloneGroupId: Long?,
@@ -27,7 +27,7 @@ internal fun buildRecordsPageData(
     sortDirection: SortDirection
 ): RecordsPageData {
     val reviewsByVideo = reviews.filter { it.videoId != null }.groupBy { it.videoId!! }
-    val movieReviewsByVideo = movieReviews.filter { it.standaloneReviewId == null }.groupBy { it.videoId }
+    val movieReviewsByVideo = movieReviews.filter { it.standaloneReviewId == null && it.videoId != null }.groupBy { it.videoId!! }
     val movieReviewsByStandalone = movieReviews.filter { it.standaloneReviewId != null }.associateBy { it.standaloneReviewId!! }
     val movieReviewCounts = movieReviewsByVideo.mapValues { (_, entries) -> entries.size }
     val sortedReviewsByVideo = reviewsByVideo.mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
