@@ -1762,7 +1762,7 @@ private fun FrameNativeApp(
                         .then(
                             when (displayedSheet) {
                                 SheetType.SETTINGS ->
-                                    Modifier.height(LocalConfiguration.current.screenHeightDp.dp * .5f)
+                                    Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
                                 SheetType.VIDEO_DETAILS -> Modifier.fillMaxHeight(.78f)
                                 SheetType.SEARCH, SheetType.RECORD_SEARCH ->
                                     Modifier.fillMaxHeight(.85f)
@@ -1813,7 +1813,7 @@ private fun FrameNativeApp(
                     SheetType.SETTINGS -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("设置")
                         Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                         ) {
                         Text("播放偏好", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
                         Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
@@ -2232,7 +2232,6 @@ private fun FrameNativeApp(
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
                             Modifier.fillMaxWidth()
-                                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .55f)
                                 .verticalScroll(rememberScrollState())
                         ) {
                             moveCategories.forEachIndexed { index, cat ->
