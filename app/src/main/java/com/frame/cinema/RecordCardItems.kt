@@ -355,7 +355,7 @@ internal fun StandaloneRecordCard(
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
-                                                        Text(
+                    Text(
                         " · ",
                         color = MutedText,
                         fontSize = 12.sp,
@@ -428,7 +428,7 @@ internal fun StandaloneRecordCard(
                 fontWeight = FontWeight.Medium,
                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
             )
-                        }
+        }
         StandaloneRecordTimeline(
             entry = entry,
             childReviews = childReviews,
