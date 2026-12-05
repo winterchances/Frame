@@ -3079,8 +3079,6 @@ private fun FrameNativeApp(
                                 val localBottom = bounds.bottom - contextMenuOverlayOrigin.y
                                 drawRect(scrimColor, topLeft = Offset.Zero, size = Size(size.width, localTop.coerceIn(0f, size.height)))
                                 drawRect(scrimColor, topLeft = Offset(0f, localBottom.coerceIn(0f, size.height)), size = Size(size.width, (size.height - localBottom).coerceAtLeast(0f)))
-                                val holeTop = localTop.coerceIn(0f, size.height)
-                                val holeBottom = localBottom.coerceIn(holeTop, size.height)
                                 drawRect(scrimColor, topLeft = Offset.Zero, size = Size(localLeft.coerceIn(0f, size.width), size.height))
                                 drawRect(scrimColor, topLeft = Offset(localRight.coerceIn(0f, size.width), 0f), size = Size((size.width - localRight).coerceAtLeast(0f), size.height))
                             } else {
