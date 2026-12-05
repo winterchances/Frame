@@ -1783,6 +1783,7 @@ private fun FrameNativeApp(
                             if (displayedSheet == SheetType.SETTINGS ||
                                 displayedSheet == SheetType.RECORD_SEARCH ||
                                 displayedSheet == SheetType.SEARCH ||
+                                displayedSheet == SheetType.MOVE ||
                                 displayedSheet == SheetType.VIDEO_DETAILS
                             ) Modifier
                             else Modifier.verticalScroll(rememberScrollState())
@@ -2240,7 +2241,13 @@ private fun FrameNativeApp(
                     SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("移动到分类")
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
-                        Column(Modifier.fillMaxWidth()) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .heightIn(
+                                    max = (LocalConfiguration.current.screenHeightDp.dp * .85f - 80.dp).coerceAtLeast(0.dp)
+                                )
+                                .verticalScroll(rememberScrollState())
+                        ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
                             }
