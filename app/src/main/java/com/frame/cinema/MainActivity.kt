@@ -1938,6 +1938,49 @@ private fun FrameNativeApp(
                                         targetReviewId = entry.id
                                         recordSearch = ""
                                         sheet = SheetType.NONE
+                                    },
+                                    onLongPress = { bounds ->
+                                        val standaloneRoot = when {
+                                            entry.standaloneGroupId != null ->
+                                                reviewEntries.firstOrNull { it.id == entry.standaloneGroupId } ?: entry
+                                            entry.videoId == null -> entry
+                                            else -> null
+                                        }
+                                        val menuVideo = if (standaloneRoot != null) {
+                                            VideoItem(
+                                                id = standaloneRoot.id,
+                                                uri = "",
+                                                name = standaloneRoot.title.ifBlank { "未命名" },
+                                                size = "",
+                                                date = "",
+                                                addedAt = standaloneRoot.createdAt,
+                                                rating = standaloneRoot.rating,
+                                                thumbPath = standaloneRoot.coverPath
+                                            )
+                                        } else {
+                                            video ?: recordVideos.firstOrNull { it.id == entry.videoId } ?: VideoItem(
+                                                id = entry.videoId ?: entry.id,
+                                                uri = "",
+                                                name = entry.title.ifBlank { "未命名" },
+                                                size = "",
+                                                date = "",
+                                                addedAt = entry.createdAt,
+                                                rating = entry.rating,
+                                                thumbPath = entry.coverPath
+                                            )
+                                        }
+                                        pendingStandaloneRenameId = null
+                                        contextMenuStandaloneEntry = standaloneRoot
+                                        contextMenuFromRecords = true
+                                        contextMenuGroupVideos = emptyList()
+                                        contextMenuRecordExpanded = true
+                                        contextMenuRecordVideoBounds = null
+                                        contextMenuVideo = menuVideo
+                                        selected = menuVideo
+                                        contextMenuBounds = bounds
+                                        contextMenuStartBounds = bounds
+                                        contextMenuOpen = true
+                                        showFab = false
                                     }
                                 )
                             }
@@ -1963,6 +2006,20 @@ private fun FrameNativeApp(
                                         targetRecordVideoId = video.id
                                         recordSearch = ""
                                         sheet = SheetType.NONE
+                                    },
+                                    onLongPress = { bounds ->
+                                        pendingStandaloneRenameId = null
+                                        contextMenuStandaloneEntry = null
+                                        contextMenuFromRecords = true
+                                        contextMenuGroupVideos = emptyList()
+                                        contextMenuRecordExpanded = true
+                                        contextMenuRecordVideoBounds = null
+                                        contextMenuVideo = video
+                                        selected = video
+                                        contextMenuBounds = bounds
+                                        contextMenuStartBounds = bounds
+                                        contextMenuOpen = true
+                                        showFab = false
                                     }
                                 )
                             }
@@ -2013,6 +2070,7 @@ private fun FrameNativeApp(
                         searchResults.forEachIndexed { index, video ->
                             val isLastShortResult = index == searchResults.lastIndex && searchResults.size <= 4
                             key(video.id) {
+                                var searchCardBounds by remember(video.id) { mutableStateOf(Rect.Zero) }
                                 AnimatedVisibility(
                                     visible = true,
                                     enter = fadeIn(tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))) +
@@ -2031,11 +2089,31 @@ private fun FrameNativeApp(
                                             )
                                             .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                             .clip(RoundedCornerShape(16.dp))
-                                            .noRippleClickable {
-                                                selected = video
-                                                sheet = SheetType.NONE
-                                                sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
-                                                playVideo(video)
+                                            .onGloballyPositioned { searchCardBounds = it.boundsInRoot() }
+                                            .pointerInput(video.id) {
+                                                detectTapGestures(
+                                                    onTap = {
+                                                        selected = video
+                                                        sheet = SheetType.NONE
+                                                        sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
+                                                        playVideo(video)
+                                                    },
+                                                    onLongPress = {
+                                                        if (searchCardBounds != Rect.Zero) {
+                                                            selected = video
+                                                            pendingStandaloneRenameId = null
+                                                            contextMenuStandaloneEntry = null
+                                                            contextMenuFromRecords = false
+                                                            contextMenuGroupVideos = emptyList()
+                                                            contextMenuRecordVideoBounds = null
+                                                            contextMenuVideo = video
+                                                            contextMenuBounds = searchCardBounds
+                                                            contextMenuStartBounds = searchCardBounds
+                                                            contextMenuOpen = true
+                                                            showFab = false
+                                                        }
+                                                    }
+                                                )
                                             },
                                         shape = RoundedCornerShape(16.dp),
                                         color = MaterialTheme.colorScheme.surface,
