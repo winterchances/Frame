@@ -1921,8 +1921,7 @@ private fun FrameNativeApp(
                         )
                         val matchingReviewEntries = recordSearchResults.reviewedEntries
                         val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
-                        val recordSearchResultCount = matchingReviewEntries.size + matchingUnreviewedVideos.size
-                        matchingReviewEntries.forEachIndexed { index, entry ->
+remove obsolete record search count                        matchingReviewEntries.forEach { entry ->
                             key("review_search_${entry.id}") {
                                 val video = videoById[entry.videoId]
                                 ReviewedRecordSearchResultItem(
@@ -1984,7 +1983,7 @@ private fun FrameNativeApp(
                                 )
                             }
                         }
-                        matchingUnreviewedVideos.forEachIndexed { index, video ->
+                        matchingUnreviewedVideos.forEach { video ->
                             key("video_search_${video.id}") {
                                 UnreviewedVideoSearchResultItem(
                                     video = video,
@@ -2054,7 +2053,7 @@ private fun FrameNativeApp(
                                 .take(30)
                                 .toList()
                         }
-                        searchResults.forEachIndexed { index, video ->
+                        searchResults.forEach { video ->
                             key(video.id) {
                                 var searchCardBounds by remember(video.id) { mutableStateOf(Rect.Zero) }
                                 AnimatedVisibility(
