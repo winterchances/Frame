@@ -72,7 +72,14 @@ internal fun buildRecordsPageData(
             RecordSortMode.RATING -> a.rating.compareTo(b.rating)
             RecordSortMode.WATCHED -> a.lastPlayedAt.compareTo(b.lastPlayedAt)
         }
-        val directed = if (sortMode == RecordSortMode.RATING && (a.rating == 0f || b.rating == 0f)) {
+        val recordGroupOrder = if (sortMode == RecordSortMode.RECORD_TIME) {
+            val aHasRecords = reviewsByVideo[a.id].orEmpty().isNotEmpty() ||
+                movieReviewsByVideo[a.id].orEmpty().isNotEmpty()
+            val bHasRecords = reviewsByVideo[b.id].orEmpty().isNotEmpty() ||
+                movieReviewsByVideo[b.id].orEmpty().isNotEmpty()
+            if (aHasRecords == bHasRecords) 0 else if (aHasRecords) -1 else 1
+        } else 0
+        val directed = if (recordGroupOrder != 0) recordGroupOrder else if (sortMode == RecordSortMode.RATING && (a.rating == 0f || b.rating == 0f)) {
             when {
                 a.rating == 0f && b.rating > 0f -> 1
                 a.rating > 0f && b.rating == 0f -> -1
@@ -149,7 +156,18 @@ internal fun buildRecordsPageData(
             }
             val aRating = aVideo?.rating ?: aReview!!.rating
             val bRating = bVideo?.rating ?: bReview!!.rating
-            val directed = if (sortMode == RecordSortMode.RATING && (aRating == 0f || bRating == 0f)) {
+            val recordGroupOrder = if (sortMode == RecordSortMode.RECORD_TIME) {
+                val aHasRecords = aReview != null || aVideo?.let { video ->
+                    reviewsByVideo[video.id].orEmpty().isNotEmpty() ||
+                        movieReviewsByVideo[video.id].orEmpty().isNotEmpty()
+                } == true
+                val bHasRecords = bReview != null || bVideo?.let { video ->
+                    reviewsByVideo[video.id].orEmpty().isNotEmpty() ||
+                        movieReviewsByVideo[video.id].orEmpty().isNotEmpty()
+                } == true
+                if (aHasRecords == bHasRecords) 0 else if (aHasRecords) -1 else 1
+            } else 0
+            val directed = if (recordGroupOrder != 0) recordGroupOrder else if (sortMode == RecordSortMode.RATING && (aRating == 0f || bRating == 0f)) {
                 when {
                     aRating == 0f && bRating > 0f -> 1
                     aRating > 0f && bRating == 0f -> -1
