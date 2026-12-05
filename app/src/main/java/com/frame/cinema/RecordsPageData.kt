@@ -48,17 +48,25 @@ internal fun buildRecordsPageData(
         val primary = when (sortMode) {
             RecordSortMode.ADDED -> a.addedAt.compareTo(b.addedAt)
             RecordSortMode.RECORD_TIME -> {
-                val aRecordTime = maxOf(
-                    reviewsByVideo[a.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                    movieReviewsByVideo[a.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                    a.lastPlayedAt
-                )
-                val bRecordTime = maxOf(
-                    reviewsByVideo[b.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                    movieReviewsByVideo[b.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                    b.lastPlayedAt
-                )
-                aRecordTime.compareTo(bRecordTime)
+                val aHasRecords = reviewsByVideo[a.id].orEmpty().isNotEmpty() ||
+                    movieReviewsByVideo[a.id].orEmpty().isNotEmpty()
+                val bHasRecords = reviewsByVideo[b.id].orEmpty().isNotEmpty() ||
+                    movieReviewsByVideo[b.id].orEmpty().isNotEmpty()
+                when {
+                    aHasRecords != bHasRecords -> if (aHasRecords) -1 else 1
+                    aHasRecords -> {
+                        val aRecordTime = maxOf(
+                            reviewsByVideo[a.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
+                            movieReviewsByVideo[a.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
+                        )
+                        val bRecordTime = maxOf(
+                            reviewsByVideo[b.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
+                            movieReviewsByVideo[b.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
+                        )
+                        aRecordTime.compareTo(bRecordTime)
+                    }
+                    else -> a.addedAt.compareTo(b.addedAt)
+                }
             }
             RecordSortMode.NAME -> compareNaturalVideoNames(a.name, b.name)
             RecordSortMode.RATING -> a.rating.compareTo(b.rating)
@@ -103,21 +111,34 @@ internal fun buildRecordsPageData(
             val primary = when (sortMode) {
                 RecordSortMode.ADDED -> (aVideo?.addedAt ?: aReview!!.createdAt).compareTo(bVideo?.addedAt ?: bReview!!.createdAt)
                 RecordSortMode.RECORD_TIME -> {
-                    val aTime = aVideo?.let { video ->
-                        maxOf(
-                            reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                            movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                            video.lastPlayedAt
-                        )
-                    } ?: aReview!!.createdAt
-                    val bTime = bVideo?.let { video ->
-                        maxOf(
-                            reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                            movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-                            video.lastPlayedAt
-                        )
-                    } ?: bReview!!.createdAt
-                    aTime.compareTo(bTime)
+                    val aHasRecords = aReview != null || aVideo?.let { video ->
+                        reviewsByVideo[video.id].orEmpty().isNotEmpty() ||
+                            movieReviewsByVideo[video.id].orEmpty().isNotEmpty()
+                    } == true
+                    val bHasRecords = bReview != null || bVideo?.let { video ->
+                        reviewsByVideo[video.id].orEmpty().isNotEmpty() ||
+                            movieReviewsByVideo[video.id].orEmpty().isNotEmpty()
+                    } == true
+                    when {
+                        aHasRecords != bHasRecords -> if (aHasRecords) -1 else 1
+                        aHasRecords -> {
+                            val aTime = aVideo?.let { video ->
+                                maxOf(
+                                    reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
+                                    movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
+                                )
+                            } ?: aReview!!.createdAt
+                            val bTime = bVideo?.let { video ->
+                                maxOf(
+                                    reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
+                                    movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
+                                )
+                            } ?: bReview!!.createdAt
+                            aTime.compareTo(bTime)
+                        }
+                        else -> (aVideo?.addedAt ?: aReview!!.createdAt)
+                            .compareTo(bVideo?.addedAt ?: bReview!!.createdAt)
+                    }
                 }
                 RecordSortMode.NAME -> compareNaturalVideoNames(
                     aVideo?.name ?: aReview!!.title,
