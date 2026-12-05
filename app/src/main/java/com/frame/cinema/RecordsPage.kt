@@ -428,64 +428,62 @@ internal fun RecordsPage(
                     if (recordVideo != null) {
                         item(key = "video_${recordVideo.id}") {
                             val video = recordVideo
-                    val entries = sortedReviewsByVideo[video.id].orEmpty()
-                    val completed = video.status == "watched" || video.progress >= 100f
-                    val expanded = expandedVideoReviews[video.id] ?: true
-                    val density = LocalDensity.current
-                    val highlightedEntryId = entries.firstOrNull {
-                        it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
-                    }?.id
-                    val targetEntryBringIntoViewRequester = remember(video.id, highlightedEntryId) {
-                        if (highlightedEntryId != null) BringIntoViewRequester() else null
+                            val entries = sortedReviewsByVideo[video.id].orEmpty()
+                            val completed = video.status == "watched" || video.progress >= 100f
+                            val expanded = expandedVideoReviews[video.id] ?: true
+                            val highlightedEntryId = entries.firstOrNull {
+                                it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
+                            }?.id
+                            val targetEntryBringIntoViewRequester = remember(video.id, highlightedEntryId) {
+                                if (highlightedEntryId != null) BringIntoViewRequester() else null
                     }
-                    val highlightedTextColor by androidx.compose.animation.animateColorAsState(
-                        if (highlightedEntryId != null && expanded) ActiveAccent else MainText.copy(alpha = 0.78f),
-                        animationSpec = tween(420),
-                        label = "record-review-highlight-${video.id}"
-                    )
-                    VideoRecordCard(
-                        video = video,
-                        entries = entries,
-                        completed = completed,
-                        expanded = expanded,
-                        highlightedEntryId = highlightedEntryId,
-                        highlightedTextColor = highlightedTextColor,
-                        targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
-                        recordGroupVideos = recordGroupVideos,
-                        movieReviewCount = movieReviewCounts[video.id] ?: 0,
-                        isExporting = exportingReviewVideoId != null,
-                        onRateVideo = onRateVideo,
-                        onOpenMovieReviews = onOpenMovieReviews,
-                        onPlayVideo = onPlayVideo,
-                        onCreate = onCreate,
-                        onLongRecordCard = onLongRecordCard,
-                        onTargetHandled = onTargetHandled,
-                        onEdit = onEdit,
-                        onSeekToTimestamp = onSeekToTimestamp,
-                        onExpandedChange = { setVideoReviewsExpanded(video.id, it) },
-                        onExport = { item, timeline -> exportVideoRecord(item, timeline) }
-                    )
-                    }
-                
+                            val highlightedTextColor by androidx.compose.animation.animateColorAsState(
+                                if (highlightedEntryId != null && expanded) ActiveAccent else MainText.copy(alpha = 0.78f),
+                                animationSpec = tween(420),
+                                label = "record-review-highlight-${video.id}"
+                        )
+                            VideoRecordCard(
+                                video = video,
+                                entries = entries,
+                                completed = completed,
+                                expanded = expanded,
+                                highlightedEntryId = highlightedEntryId,
+                                highlightedTextColor = highlightedTextColor,
+                                targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
+                                recordGroupVideos = recordGroupVideos,
+                                movieReviewCount = movieReviewCounts[video.id] ?: 0,
+                                isExporting = exportingReviewVideoId != null,
+                                onRateVideo = onRateVideo,
+                                onOpenMovieReviews = onOpenMovieReviews,
+                                onPlayVideo = onPlayVideo,
+                                onCreate = onCreate,
+                                onLongRecordCard = onLongRecordCard,
+                                onTargetHandled = onTargetHandled,
+                                onEdit = onEdit,
+                                onSeekToTimestamp = onSeekToTimestamp,
+                                onExpandedChange = { setVideoReviewsExpanded(video.id, it) },
+                                onExport = { item, timeline -> exportVideoRecord(item, timeline) }
+                        )
                         }
+                        
                     } else {
                         item(key = "review_${recordItem.second!!.id}") {
                             val entry = recordItem.second!!
-                    StandaloneRecordCard(
-                        entry = entry,
-                        expanded = expandedStandaloneReviews[entry.id] ?: true,
-                        targetReviewId = targetReviewId,
-                        childReviews = sortedReviewsByStandaloneGroup[entry.id].orEmpty(),
-                        standaloneMovieReview = movieReviewsByStandalone[entry.id],
-                        isExporting = exportingStandaloneReviewId != null,
-                        onTargetHandled = onTargetHandled,
-                        onEdit = onEdit,
-                        onOpenStandaloneMovieReview = onOpenStandaloneMovieReview,
-                        onLongPress = onLongStandaloneRecordCard,
-                        onCreateChild = onCreateStandalone,
-                        onExpandedChange = { setStandaloneReviewExpanded(entry.id, it) },
-                        onExport = { item, timeline -> exportStandaloneRecord(item, timeline) }
-                    )
+                            StandaloneRecordCard(
+                                entry = entry,
+                                expanded = expandedStandaloneReviews[entry.id] ?: true,
+                                targetReviewId = targetReviewId,
+                                childReviews = sortedReviewsByStandaloneGroup[entry.id].orEmpty(),
+                                standaloneMovieReview = movieReviewsByStandalone[entry.id],
+                                isExporting = exportingStandaloneReviewId != null,
+                                onTargetHandled = onTargetHandled,
+                                onEdit = onEdit,
+                                onOpenStandaloneMovieReview = onOpenStandaloneMovieReview,
+                                onLongPress = onLongStandaloneRecordCard,
+                                onCreateChild = onCreateStandalone,
+                                onExpandedChange = { setStandaloneReviewExpanded(entry.id, it) },
+                                onExport = { item, timeline -> exportStandaloneRecord(item, timeline) }
+                            )
                 
                         }
                     }
