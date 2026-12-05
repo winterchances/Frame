@@ -3182,21 +3182,6 @@ private fun FrameNativeApp(
                                 }
                             }
                         )
-                    } else if (contextMenuFromRecords) {
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
-                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片", compact = true) {
-                            pendingRecordCardHideId = video.id
-                            contextMenuOpen = false
-                            sheet = SheetType.HIDE_RECORD_CARD
-                        }
-                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true, compact = true) {
-                            pendingRecordCardHideId = video.id
-                            contextMenuOpen = false
-                            sheet = SheetType.DELETE_RECORD_DATA
-                        }
                     } else {
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refresh(); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
