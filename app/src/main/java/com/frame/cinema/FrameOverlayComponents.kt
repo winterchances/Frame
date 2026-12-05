@@ -202,14 +202,14 @@ internal fun SheetContent(title: String, content: @Composable ColumnScope.() -> 
 }
 
 @Composable
-internal fun SheetHeading(title: String) {
+internal fun SheetHeading(title: String, bottomPadding: androidx.compose.ui.unit.Dp = 26.dp) {
     Text(
         title,
         fontSize = 20.sp,
         fontWeight = FontWeight.Bold,
         color = MainText,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 26.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 0.dp, bottom = bottomPadding)
     )
 }
 
