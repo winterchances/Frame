@@ -1,6 +1,7 @@
 package com.frame.cinema
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.background
@@ -434,40 +435,5 @@ internal fun StandaloneRecordCard(
             entryTextColor = entryTextColor,
             onEdit = onEdit
         )
-                                                }
-                                            }
-                                            drawCircle(
-                                                color = dotColor,
-                                                radius = 3.dp.toPx(),
-                                                center = Offset(axisX, dotCenterY)
-                                            )
-                                        }
-                                    ) {
-                                        Spacer(Modifier.width(14.dp))
-                                        Column(
-                                            Modifier.weight(1f)
-                                                .padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                                                .then(if (timelineEntry.id == entry.id) Modifier.bringIntoViewRequester(entryBringIntoView) else Modifier)
-                                                .noRippleClickable { onEdit(timelineEntry) }
-                                        ) {
-                                            Text(
-                                                SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(timelineEntry.createdAt)),
-                                                color = MutedText.copy(alpha = 0.8f),
-                                                fontSize = 10.sp,
-                                                lineHeight = 14.sp,
-                                                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                            )
-                                            Text(
-                                                timelineEntry.content,
-                                                color = entryTextColor,
-                                                fontSize = 14.sp,
-                                                lineHeight = 21.sp,
-                                                modifier = Modifier.padding(top = 7.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+    }
 }
