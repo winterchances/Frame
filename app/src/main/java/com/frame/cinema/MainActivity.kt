@@ -1980,6 +1980,8 @@ private fun FrameNativeApp(
                                         contextMenuStandaloneEntry = standaloneRoot
                                         contextMenuFromRecords = true
                                         contextMenuFromSearchResults = true
+                                        contextMenuNavigationBounds = null
+                                        contextMenuFabBounds = null
                                         contextMenuGroupVideos = emptyList()
                                         contextMenuRecordExpanded = true
                                         contextMenuRecordVideoBounds = null
@@ -2020,6 +2022,8 @@ private fun FrameNativeApp(
                                         contextMenuStandaloneEntry = null
                                         contextMenuFromRecords = true
                                         contextMenuFromSearchResults = true
+                                        contextMenuNavigationBounds = null
+                                        contextMenuFabBounds = null
                                         contextMenuGroupVideos = emptyList()
                                         contextMenuRecordExpanded = true
                                         contextMenuRecordVideoBounds = null
@@ -2114,6 +2118,8 @@ private fun FrameNativeApp(
                                                             contextMenuStandaloneEntry = null
                                                             contextMenuFromRecords = false
                                                             contextMenuFromSearchResults = true
+                                                            contextMenuNavigationBounds = null
+                                                            contextMenuFabBounds = null
                                                             contextMenuGroupVideos = emptyList()
                                                             contextMenuRecordVideoBounds = null
                                                             contextMenuVideo = video
