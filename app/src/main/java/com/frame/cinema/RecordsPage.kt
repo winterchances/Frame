@@ -436,12 +436,12 @@ internal fun RecordsPage(
                             }?.id
                             val targetEntryBringIntoViewRequester = remember(video.id, highlightedEntryId) {
                                 if (highlightedEntryId != null) BringIntoViewRequester() else null
-                    }
+                            }
                             val highlightedTextColor by androidx.compose.animation.animateColorAsState(
                                 if (highlightedEntryId != null && expanded) ActiveAccent else MainText.copy(alpha = 0.78f),
                                 animationSpec = tween(420),
                                 label = "record-review-highlight-${video.id}"
-                        )
+                            )
                             VideoRecordCard(
                                 video = video,
                                 entries = entries,
@@ -463,7 +463,7 @@ internal fun RecordsPage(
                                 onSeekToTimestamp = onSeekToTimestamp,
                                 onExpandedChange = { setVideoReviewsExpanded(video.id, it) },
                                 onExport = { item, timeline -> exportVideoRecord(item, timeline) }
-                        )
+                            )
                         }
                         
                     } else {
