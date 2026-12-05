@@ -2226,7 +2226,11 @@ contextMenuGroupVideos = emptyList()
                     SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("移动到分类")
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .55f)
+                                .verticalScroll(rememberScrollState())
+                        ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
                             }
