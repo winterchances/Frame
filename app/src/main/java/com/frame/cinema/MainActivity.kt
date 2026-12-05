@@ -2110,7 +2110,7 @@ private fun FrameNativeApp(
                                                             contextMenuStandaloneEntry = null
                                                             contextMenuFromRecords = false
                                                             contextMenuFromSearchResults = true
-                                        contextMenuGroupVideos = emptyList()
+                                                            contextMenuGroupVideos = emptyList()
                                                             contextMenuRecordVideoBounds = null
                                                             contextMenuVideo = video
                                                             contextMenuBounds = searchCardBounds
