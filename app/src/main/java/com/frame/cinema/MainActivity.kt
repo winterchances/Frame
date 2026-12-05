@@ -1389,6 +1389,7 @@ private fun FrameNativeApp(
                                             pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = null
                                             contextMenuFromRecords = true
+                                            contextMenuFromSearchResults = false
                                             contextMenuGroupVideos = groupVideos
                                             contextMenuRecordExpanded = expanded
                                             contextMenuRecordVideoBounds = videoBounds
@@ -1402,6 +1403,7 @@ private fun FrameNativeApp(
                                             pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = entry
                                             contextMenuFromRecords = true
+                                            contextMenuFromSearchResults = false
                                             contextMenuGroupVideos = emptyList()
                                             contextMenuRecordExpanded = expanded
                                             contextMenuRecordVideoBounds = null
