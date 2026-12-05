@@ -1783,6 +1783,7 @@ private fun FrameNativeApp(
                             if (displayedSheet == SheetType.SETTINGS ||
                                 displayedSheet == SheetType.RECORD_SEARCH ||
                                 displayedSheet == SheetType.SEARCH ||
+                                displayedSheet == SheetType.MOVE ||
                                 displayedSheet == SheetType.VIDEO_DETAILS
                             ) Modifier
                             else Modifier.verticalScroll(rememberScrollState())
@@ -1796,7 +1797,7 @@ private fun FrameNativeApp(
                             bottom = when {
                                 displayedSheet == SheetType.VIDEO_DETAILS -> 0.dp
                                 sheetKeyboardUp && displayedSheet != SheetType.SEARCH && displayedSheet != SheetType.RECORD_SEARCH -> 400.dp
-                                displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH -> 24.dp
+                                displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH -> 0.dp
                                 displayedSheet == SheetType.SETTINGS || displayedSheet == SheetType.MOVE -> 0.dp
                                 else -> 50.dp
                             }
@@ -2241,8 +2242,12 @@ private fun FrameNativeApp(
                     SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("移动到分类")
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
-                        moveCategories.forEachIndexed { index, cat ->
-                            SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                        ) {
+                            moveCategories.forEachIndexed { index, cat ->
+                                SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
+                            }
                         }
                     }
                     SheetType.REVIEW_CREATE_OPTIONS -> Column(
