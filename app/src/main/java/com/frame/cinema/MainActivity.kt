@@ -1816,7 +1816,7 @@ private fun FrameNativeApp(
                     SheetType.SETTINGS -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("设置", bottomPadding = 16.dp)
                         Column(
-                            Modifier.fillMaxWidth().padding(bottom = 24.dp).verticalScroll(rememberScrollState())
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                         ) {
                         Text("播放偏好", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
                         Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
@@ -1892,7 +1892,7 @@ private fun FrameNativeApp(
                             )
                     ) {
                         SheetHeading("搜索", bottomPadding = 16.dp)
-                        Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                         BasicTextField(
                             recordSearch,
                             { recordSearch = it },
@@ -2025,7 +2025,7 @@ private fun FrameNativeApp(
                             )
                     ) {
                         SheetHeading("搜索", bottomPadding = 16.dp)
-                        Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 24.dp).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                         BasicTextField(
                             search,
                             { search = it },
@@ -2200,8 +2200,8 @@ private fun FrameNativeApp(
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
                             Modifier.fillMaxWidth()
-                                .padding(bottom = 24.dp)
                                 .verticalScroll(rememberScrollState())
+                                .padding(bottom = 24.dp)
                         ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
