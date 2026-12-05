@@ -2,6 +2,7 @@ package com.frame.cinema
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image as ComposeImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -38,6 +39,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun VideoRecordCard(
     video: VideoItem,
@@ -249,6 +251,7 @@ internal fun VideoRecordCard(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun StandaloneRecordCard(
     entry: ReviewEntry,
@@ -411,7 +414,7 @@ internal fun StandaloneRecordCard(
             Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Text(
                 "添加",
-                modifier = Modifier.noRippleClickable { onCreateStandalone(entry.id) },
+                modifier = Modifier.noRippleClickable { onCreateChild(entry.id) },
                 color = MutedText,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
