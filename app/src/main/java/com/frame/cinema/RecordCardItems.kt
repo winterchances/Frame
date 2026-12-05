@@ -16,7 +16,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Image as OutlinedImage
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -327,7 +327,7 @@ internal fun StandaloneRecordCard(
                                 if (coverBitmap != null) {
                                     Image(coverBitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                                 } else {
-                                    Icon(Icons.Outlined.Image, null, tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(25.dp))
+                                    Icon(Icons.Outlined.OutlinedImage, null, tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(25.dp))
                                 }
                             }
                             Column(Modifier.weight(1f).height(106.dp)) {
