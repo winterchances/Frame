@@ -717,6 +717,7 @@ private fun FrameNativeApp(
             contextMenuStandaloneEntry = null
             contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
+            contextMenuFromSearchResults = false
             contextMenuBounds = null
             contextMenuStartBounds = null
             contextMenuViewportBounds = null
@@ -820,6 +821,7 @@ private fun FrameNativeApp(
         contextMenuVideo = null
         contextMenuStandaloneEntry = null
         contextMenuFromRecords = false
+        contextMenuFromSearchResults = false
         contextMenuBounds = null
         contextMenuStartBounds = null
         contextMenuViewportBounds = null
@@ -1974,7 +1976,7 @@ private fun FrameNativeApp(
                                         contextMenuStandaloneEntry = standaloneRoot
                                         contextMenuFromRecords = true
                                         contextMenuFromSearchResults = true
-contextMenuGroupVideos = emptyList()
+                                        contextMenuGroupVideos = emptyList()
                                         contextMenuRecordExpanded = true
                                         contextMenuRecordVideoBounds = null
                                         contextMenuVideo = menuVideo
@@ -2014,7 +2016,7 @@ contextMenuGroupVideos = emptyList()
                                         contextMenuStandaloneEntry = null
                                         contextMenuFromRecords = true
                                         contextMenuFromSearchResults = true
-contextMenuGroupVideos = emptyList()
+                                        contextMenuGroupVideos = emptyList()
                                         contextMenuRecordExpanded = true
                                         contextMenuRecordVideoBounds = null
                                         contextMenuVideo = video
@@ -2108,7 +2110,7 @@ contextMenuGroupVideos = emptyList()
                                                             contextMenuStandaloneEntry = null
                                                             contextMenuFromRecords = false
                                                             contextMenuFromSearchResults = true
-contextMenuGroupVideos = emptyList()
+                                        contextMenuGroupVideos = emptyList()
                                                             contextMenuRecordVideoBounds = null
                                                             contextMenuVideo = video
                                                             contextMenuBounds = searchCardBounds
@@ -3062,7 +3064,9 @@ contextMenuGroupVideos = emptyList()
                     Modifier.fillMaxSize()
                         .background(Color.Black.copy(alpha = .28f * contextMenuProgress))
                         .then(
-                            if (contextMenuFromSearchResults) Modifier.drawWithContent {
+                            if (contextMenuFromSearchResults) Modifier
+                                .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                                .drawWithContent {
                                 drawContent()
                                 drawRoundRect(
                                     color = Color.Transparent,
