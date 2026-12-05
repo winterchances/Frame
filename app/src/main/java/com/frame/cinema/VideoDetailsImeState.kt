@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import kotlinx.coroutines.delay
 
+@OptIn(ExperimentalFoundationApi::class)
 internal class VideoDetailsImeState(
     val bottomPadding: Dp,
     val onFocusChanged: (BringIntoViewRequester, Boolean) -> Unit
