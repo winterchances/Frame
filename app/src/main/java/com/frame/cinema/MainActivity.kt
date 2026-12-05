@@ -88,6 +88,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.combinedClickable
@@ -3082,9 +3083,6 @@ private fun FrameNativeApp(
                                 val holeBottom = localBottom.coerceIn(holeTop, size.height)
                                 drawRect(scrimColor, topLeft = Offset.Zero, size = Size(localLeft.coerceIn(0f, size.width), size.height))
                                 drawRect(scrimColor, topLeft = Offset(localRight.coerceIn(0f, size.width), 0f), size = Size((size.width - localRight).coerceAtLeast(0f), size.height))
-                                // Repaint the center band only outside the selected result.
-                                drawRect(scrimColor, topLeft = Offset(0f, holeTop), size = Size(localLeft.coerceIn(0f, size.width), (holeBottom - holeTop).coerceAtLeast(0f)))
-                                drawRect(scrimColor, topLeft = Offset(localRight.coerceIn(0f, size.width), holeTop), size = Size((size.width - localRight).coerceAtLeast(0f), (holeBottom - holeTop).coerceAtLeast(0f)))
                             } else {
                                 drawRect(scrimColor)
                             }
