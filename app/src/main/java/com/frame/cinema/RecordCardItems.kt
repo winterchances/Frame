@@ -149,7 +149,6 @@ internal fun VideoRecordCard(
                                         overflow = TextOverflow.Ellipsis,
                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                     )
-                                    val movieReviewCount = movieReviewCount
                                     Text(
                                         " · ",
                                         color = MutedText,
