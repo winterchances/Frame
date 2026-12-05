@@ -3134,34 +3134,54 @@ private fun FrameNativeApp(
                             .background(MaterialTheme.colorScheme.surface)
                             .padding(vertical = 4.dp)
                     ) {
-                    if (contextMenuStandaloneEntry != null) {
-                        val entry = contextMenuStandaloneEntry!!
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) {
-                            pendingStandaloneCoverId = entry.id
-                            contextMenuOpen = false
-                            coverPicker.launch("image/*")
-                        }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) {
-                            pendingStandaloneRenameId = entry.id
-                            editName = entry.title
-                            parentSheet = SheetType.NONE
-                            contextMenuOpen = false
-                            sheet = SheetType.RENAME
-                        }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
-                            openStandaloneRecordDetails(entry)
-                        }
-                        ContextMenuAction(Icons.Outlined.VisibilityOff, "隐藏记录卡片", compact = true) {
-                            pendingStandaloneRecordId = entry.id
-                            contextMenuOpen = false
-                            sheet = SheetType.HIDE_STANDALONE_RECORD
-                        }
-                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "彻底删除记录", danger = true, compact = true) {
-                            pendingStandaloneRecordId = entry.id
-                            contextMenuOpen = false
-                            sheet = SheetType.DELETE_STANDALONE_RECORD
-                        }
+                    if (contextMenuFromRecords) {
+                        val entry = contextMenuStandaloneEntry
+                        RecordContextMenuActions(
+                            onChangeCover = {
+                                if (entry != null) pendingStandaloneCoverId = entry.id else selected = video
+                                contextMenuOpen = false
+                                coverPicker.launch("image/*")
+                            },
+                            onRename = {
+                                if (entry != null) {
+                                    pendingStandaloneRenameId = entry.id
+                                    editName = entry.title
+                                } else {
+                                    pendingStandaloneRenameId = null
+                                    selected = video
+                                    editName = displayVideoName(video.name)
+                                }
+                                parentSheet = SheetType.NONE
+                                contextMenuOpen = false
+                                sheet = SheetType.RENAME
+                            },
+                            onViewDetails = {
+                                if (entry != null) openStandaloneRecordDetails(entry)
+                                else openVideoDetails(video, contextMenuGroupVideos)
+                            },
+                            onHide = {
+                                if (entry != null) {
+                                    pendingStandaloneRecordId = entry.id
+                                    contextMenuOpen = false
+                                    sheet = SheetType.HIDE_STANDALONE_RECORD
+                                } else {
+                                    pendingRecordCardHideId = video.id
+                                    contextMenuOpen = false
+                                    sheet = SheetType.HIDE_RECORD_CARD
+                                }
+                            },
+                            onDelete = {
+                                if (entry != null) {
+                                    pendingStandaloneRecordId = entry.id
+                                    contextMenuOpen = false
+                                    sheet = SheetType.DELETE_STANDALONE_RECORD
+                                } else {
+                                    pendingRecordCardHideId = video.id
+                                    contextMenuOpen = false
+                                    sheet = SheetType.DELETE_RECORD_DATA
+                                }
+                            }
+                        )
                     } else if (contextMenuFromRecords) {
                         ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
