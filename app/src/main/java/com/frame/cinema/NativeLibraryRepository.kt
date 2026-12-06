@@ -98,7 +98,7 @@ class NativeLibraryRepository(context: Context) {
         store.allReviews().forEach { review ->
             review.coverPath?.let { addAsset("review_cover", review.id, it) }
         }
-        movieReviews().forEach { review ->
+        store.allMovieReviews().forEach { review ->
             review.coverPath?.let { addAsset("movie_review_cover", review.id, it) }
         }
     }
