@@ -213,17 +213,27 @@ class VideoStoreIntegrationTest {
                 categories = listOf("我的最爱", "原分类", "全部分类")
             )
 
+            store.writableDatabase.execSQL(
+                """
+                CREATE TRIGGER fail_restore_category
+                BEFORE INSERT ON categories
+                BEGIN
+                    SELECT RAISE(ABORT, 'simulated restore failure');
+                END
+                """.trimIndent()
+            )
+
             var failed = false
             try {
                 store.replaceAll(
                     videos = listOf(video(2L)),
-                    categories = listOf("重复分类", "重复分类")
+                    categories = listOf("新分类", "全部分类")
                 )
             } catch (_: Exception) {
                 failed = true
             }
 
-            assertTrue("The duplicate category should abort the transaction", failed)
+            assertTrue("A failed database insert should abort the transaction", failed)
             assertEquals(listOf(1L), store.allVideos().map { it.id })
             assertEquals(listOf("我的最爱", "原分类", "全部分类"), store.categories())
         } finally {
