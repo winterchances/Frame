@@ -2,6 +2,7 @@ package com.frame.cinema
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -68,6 +69,33 @@ class RecordSearchAndSortingTest {
             matchesVideoName = ::matchesVideoLibrarySearch
         )
         assertEquals(listOf(linkedVideo), unreviewed)
+    }
+
+    @Test
+    fun backupRoundTripsHiddenRecordCardIds() {
+        val backup = LibraryBackup(
+            videos = listOf(video(1L)),
+            reviews = emptyList(),
+            hiddenVideoIds = listOf(1L),
+            hiddenStandaloneReviewIds = listOf(22L)
+        )
+
+        val json = com.google.gson.Gson().toJson(backup)
+        val restored = com.google.gson.Gson().fromJson(json, LibraryBackup::class.java)
+
+        assertEquals(listOf(1L), restored.hiddenVideoIds)
+        assertEquals(listOf(22L), restored.hiddenStandaloneReviewIds)
+    }
+
+    @Test
+    fun olderBackupsLeaveHiddenIdsAbsentForImportToClear() {
+        val restored = com.google.gson.Gson().fromJson(
+            """{"videos":[],"reviews":[]}""",
+            LibraryBackup::class.java
+        )
+
+        assertNull(restored.hiddenVideoIds)
+        assertNull(restored.hiddenStandaloneReviewIds)
     }
 
     @Test
