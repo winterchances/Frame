@@ -290,14 +290,12 @@ class NativeLibraryRepository(context: Context) {
 
     private fun deleteOwnedReviewCoverIfUnreferenced(path: String?) {
         if (path.isNullOrBlank()) return
-        val candidate = runCatching { File(path).canonicalPath }.getOrNull() ?: return
-        fun referencesCandidate(reference: String?): Boolean =
-            !reference.isNullOrBlank() &&
-                runCatching { File(reference).canonicalPath == candidate }.getOrDefault(false)
-
-        val isReferenced = store.allReviews().any { referencesCandidate(it.coverPath) } ||
-            store.allMovieReviews().any { referencesCandidate(it.coverPath) } ||
-            store.allVideos().any { referencesCandidate(it.thumbPath) }
+        val isReferenced = isReviewCoverReferenced(
+            candidatePath = path,
+            reviewCoverPaths = store.allReviews().map { it.coverPath },
+            movieReviewCoverPaths = store.allMovieReviews().map { it.coverPath },
+            videoThumbnailPaths = store.allVideos().map { it.thumbPath }
+        )
         if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
@@ -310,24 +308,10 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    private fun saveReviewCover(uri: Uri, reviewId: Long): String? = runCatching {
-        val directory = File(app.filesDir, "review_covers")
-        check(directory.isDirectory || directory.mkdirs()) { "无法创建影评封面目录" }
-        val token = UUID.randomUUID().toString()
-        val temporary = File(directory, ".review_" + reviewId + "_" + token + ".tmp")
-        val target = File(directory, "review_" + reviewId + "_" + token + ".jpg")
-        try {
-            val input = app.contentResolver.openInputStream(uri) ?: return null
-            input.use { source ->
-                temporary.outputStream().use { output -> source.copyTo(output) }
-            }
-            check(temporary.isFile && temporary.length() > 0L) { "影评封面为空" }
-            check(temporary.renameTo(target)) { "无法保存影评封面" }
-            target.absolutePath
-        } finally {
-            temporary.delete()
+    private fun saveReviewCover(uri: Uri, reviewId: Long): String? =
+        writeReviewCoverAtomically(File(app.filesDir, "review_covers"), reviewId) {
+            app.contentResolver.openInputStream(uri)
         }
-    }.getOrNull()
 
     fun importUris(
         uris: List<Uri>,
