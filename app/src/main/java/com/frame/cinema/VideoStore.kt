@@ -59,7 +59,9 @@ data class LibraryBackup(
     val appPreferences: BackupAppPreferences? = null,
     val movieReviews: List<MovieReviewEntry>? = null,
     val hiddenVideoIds: List<Long>? = null,
-    val hiddenStandaloneReviewIds: List<Long>? = null
+    val hiddenStandaloneReviewIds: List<Long>? = null,
+    // Missing values identify backups created before explicit schema versioning.
+    val schemaVersion: Int? = 1
 )
 
 data class VideoItem(
