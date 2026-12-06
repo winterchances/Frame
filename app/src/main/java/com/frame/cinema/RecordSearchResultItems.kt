@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 internal fun ReviewedRecordSearchResultItem(
     entry: ReviewEntry,
     video: VideoItem?,
+    matchingMetadata: String = "",
     modifier: Modifier,
     onClick: () -> Unit,
     onLongPress: (androidx.compose.ui.geometry.Rect) -> Unit
@@ -42,7 +43,11 @@ internal fun ReviewedRecordSearchResultItem(
                 )
             },
         content = {
-            ReviewedRecordSearchResultContent(entry = entry, video = video)
+            ReviewedRecordSearchResultContent(
+                entry = entry,
+                video = video,
+                matchingMetadata = matchingMetadata
+            )
         }
     )
 }
