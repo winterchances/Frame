@@ -992,6 +992,8 @@ private fun FrameNativeApp(
                 output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
                 notify("数据导出成功")
                 sheet = SheetType.NONE
+            } catch (_: BackupAssetException) {
+                notify("数据导出失败：有封面或缩略图无法读取")
             } catch (_: Exception) {
                 notify("数据导出失败")
             }
@@ -1090,6 +1092,8 @@ private fun FrameNativeApp(
             }
             refresh()
             notify("数据导入成功；如视频或外挂字幕无法访问，请重新授权文件/文件夹")
+        } catch (_: BackupAssetException) {
+            notify("数据导入失败：备份中的封面或缩略图无效，原有数据未替换")
         } catch (_: Exception) {
             notify("数据导入失败")
         }
