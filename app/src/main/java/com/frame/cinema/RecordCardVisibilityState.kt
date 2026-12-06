@@ -40,6 +40,19 @@ internal class RecordCardVisibilityState(
             .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
             .apply()
     }
+
+    fun replaceHiddenCards(videoIds: Collection<Long>, standaloneReviewIds: Collection<Long>) {
+        val normalizedVideoIds = videoIds.filter { it > 0L }.toSet()
+        val normalizedStandaloneIds = standaloneReviewIds.filter { it > 0L }.toSet()
+        hiddenVideoIds.value = normalizedVideoIds
+        hiddenStandaloneReviewIds.value = normalizedStandaloneIds
+        preferences.edit()
+            .putStringSet("removed_card_video_ids", normalizedVideoIds.map { it.toString() }.toSet())
+            .putStringSet("removed_standalone_review_ids", normalizedStandaloneIds.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    fun clear() = replaceHiddenCards(emptySet(), emptySet())
 }
 
 @Composable
