@@ -1932,7 +1932,7 @@ private fun FrameNativeApp(
                             reviewEntries = reviewEntries,
                             videos = videos,
                             videoById = videoById,
-                            matchesVideoName = { video, query -> matchesVideoFilenameSearch(video, query) }
+                            matchesVideoName = { video, query -> matchesVideoLibrarySearch(video, query) }
                         )
                         val matchingReviewEntries = recordSearchResults.reviewedEntries
                         val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
@@ -1942,6 +1942,9 @@ private fun FrameNativeApp(
                                 ReviewedRecordSearchResultItem(
                                     entry = entry,
                                     video = video,
+                                    matchingMetadata = video?.let {
+                                        matchingVideoDetailSearchValues(it, recordQuery).joinToString(" · ")
+                                    }.orEmpty(),
                                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                                     onClick = {
                                         targetRecordVideoId = null
@@ -2002,7 +2005,7 @@ private fun FrameNativeApp(
                             key("video_search_${video.id}") {
                                 UnreviewedVideoSearchResultItem(
                                     video = video,
-                                    matchingMetadata = matchingVideoDetailSearchValues(video, search).joinToString(" · "),
+                                    matchingMetadata = matchingVideoDetailSearchValues(video, recordQuery).joinToString(" · "),
                                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                                     onClick = {
                                         targetReviewId = null
