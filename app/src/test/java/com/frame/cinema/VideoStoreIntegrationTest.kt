@@ -3,16 +3,16 @@ package com.frame.cinema
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -22,7 +22,7 @@ class VideoStoreIntegrationTest {
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
+        context = RuntimeEnvironment.getApplication()
         context.deleteDatabase(DATABASE_NAME)
     }
 
@@ -178,7 +178,7 @@ class VideoStoreIntegrationTest {
             assertEquals(video.progress, restoredVideo.progress, 0.001f)
             assertEquals(video.playbackPositionMs, restoredVideo.playbackPositionMs)
             assertEquals(video.status, restoredVideo.status)
-            assertFalse(restoredVideo.isInLibrary != false)
+            assertEquals(false, restoredVideo.isInLibrary)
             assertTrue(restoredVideo.fileDeleted)
             assertEquals(video.detailsJson, restoredVideo.detailsJson)
 
@@ -187,7 +187,7 @@ class VideoStoreIntegrationTest {
             assertEquals(102_000L, restoredReviews.getValue(51L).playbackPositionMs)
             assertEquals("独立记录正文", restoredReviews.getValue(52L).content)
             assertEquals(video.id, restoredReviews.getValue(51L).videoId)
-            assertEquals(null, restoredReviews.getValue(52L).videoId)
+            assertNull(restoredReviews.getValue(52L).videoId)
             assertEquals(standaloneRoot.detailsJson, restoredReviews.getValue(52L).detailsJson)
 
             val restoredMovieReviews = store.allMovieReviews().associateBy { it.id }
