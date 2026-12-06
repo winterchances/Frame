@@ -7,6 +7,10 @@ import java.util.UUID
 /**
  * Pure data-integrity rules shared by production code and JVM tests.
  */
+internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 1
+
+internal fun isSupportedLibraryBackupSchemaVersion(version: Int?): Boolean =
+    version == null || version == CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
 internal fun isReviewCoverReferenced(
     candidatePath: String?,
     reviewCoverPaths: Iterable<String?>,
