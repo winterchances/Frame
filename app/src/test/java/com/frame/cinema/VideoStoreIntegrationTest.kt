@@ -3,6 +3,7 @@ package com.frame.cinema
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -99,6 +100,37 @@ class VideoStoreIntegrationTest {
             assertEquals(19, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
+        }
+    }
+
+    @Test
+    fun openingNewerDatabaseFailsSafelyWithoutDeletingItsData() {
+        val newerDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
+        newerDb.execSQL("CREATE TABLE preserved_data (value TEXT NOT NULL)")
+        newerDb.execSQL("INSERT INTO preserved_data(value) VALUES ('keep-me')")
+        newerDb.version = 20
+        newerDb.close()
+
+        var downgradeRejected = false
+        val store = VideoStore(context)
+        try {
+            store.allVideos()
+        } catch (_: SQLiteException) {
+            downgradeRejected = true
+        } finally {
+            store.close()
+        }
+
+        assertTrue("SQLiteOpenHelper must reject an unsupported downgrade", downgradeRejected)
+        val verifyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
+        try {
+            assertEquals(20, verifyDb.version)
+            verifyDb.rawQuery("SELECT value FROM preserved_data", null).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                assertEquals("keep-me", cursor.getString(0))
+            }
+        } finally {
+            verifyDb.close()
         }
     }
 
