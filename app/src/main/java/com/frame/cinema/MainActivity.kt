@@ -977,6 +977,8 @@ private fun FrameNativeApp(
                         subtitleTracks = repository.backupSubtitleTracks(),
                         assets = repository.backupAssets(),
                         movieReviews = repository.backupMovieReviews(),
+                        hiddenVideoIds = hiddenRecordCardVideoIds.toList(),
+                        hiddenStandaloneReviewIds = hiddenStandaloneReviewIds.toList(),
                         appPreferences = BackupAppPreferences(
                             allowBackground = appPreferences.getBoolean("allow_background", true),
                             keepAwake = appPreferences.getBoolean("keep_awake", true),
@@ -1062,6 +1064,15 @@ private fun FrameNativeApp(
                 imported.subtitleTracks.orEmpty(),
                 imported.assets.orEmpty(),
                 imported.movieReviews
+            )
+            val importedVideoIds = imported.videos.map { it.id }.toSet()
+            val importedStandaloneIds = imported.reviews
+                .filter { it.videoId == null && it.standaloneGroupId == null }
+                .map { it.id }
+                .toSet()
+            recordCardVisibilityState.replaceHiddenCards(
+                imported.hiddenVideoIds.orEmpty().filter { it in importedVideoIds },
+                imported.hiddenStandaloneReviewIds.orEmpty().filter { it in importedStandaloneIds }
             )
             imported.appPreferences?.let { saved ->
                 preferences.edit()
@@ -3332,6 +3343,7 @@ private fun FrameNativeApp(
                                     }
                                 } else {
                                     repository.clearAll()
+                                    recordCardVisibilityState.clear()
                                     refresh()
                                 }
                             }, contentAlignment = Alignment.Center) { Text(if (clearCacheConfirmation) "确认清理" else "确认清空", color = Color.White, fontWeight = FontWeight.SemiBold) }
