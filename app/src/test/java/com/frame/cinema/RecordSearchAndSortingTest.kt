@@ -1,0 +1,110 @@
+package com.frame.cinema
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RecordSearchAndSortingTest {
+
+    private fun video(
+        id: Long,
+        addedAt: Long = id,
+        detailsJson: String? = null
+    ) = VideoItem(
+        id = id,
+        uri = "content://video/" + id,
+        name = "影片 " + id,
+        size = "",
+        date = "",
+        addedAt = addedAt,
+        status = "watched",
+        detailsJson = detailsJson
+    )
+
+    @Test
+    fun libraryAndRecordSearchMatchEveryDetailField() {
+        val item = video(
+            id = 1L,
+            detailsJson = """{"genre":"剧情","tags":["治愈","成长"],"production":"North Studio","platform":"Stream Box"}"""
+        )
+
+        listOf("剧情", "治愈", "成长", "North Studio", "Stream Box").forEach { query ->
+            assertTrue("Expected search to match: " + query, matchesVideoLibrarySearch(item, query))
+        }
+        assertFalse(matchesVideoLibrarySearch(item, "完全不存在"))
+
+        assertEquals(listOf("治愈"), matchingVideoDetailSearchValues(item, "治愈"))
+        assertEquals(
+            listOf("剧情", "治愈", "成长", "North Studio", "Stream Box"),
+            videoLibraryDetailDisplayValues(item)
+        )
+    }
+
+    @Test
+    fun recordSearchHelpersUseTheSameDetailSearchPredicate() {
+        data class SearchEntry(val videoId: Long, val title: String, val content: String)
+
+        val linkedVideo = video(
+            id = 9L,
+            detailsJson = """{"genre":"纪录片","tags":["自然"],"production":"Field Studio","platform":"Local"}"""
+        )
+        val entry = SearchEntry(videoId = 9L, title = "随记标题", content = "一段随记")
+        val reviewed = findMatchingRecordReviews(
+            query = "自然",
+            entries = listOf(entry),
+            videoForEntry = { linkedVideo },
+            contentForEntry = { it.content },
+            titleForEntry = { it.title },
+            matchesVideoName = ::matchesVideoLibrarySearch
+        )
+        assertEquals(listOf(entry), reviewed)
+
+        val unreviewed = findMatchingUnreviewedRecordVideos(
+            query = "Field Studio",
+            videos = listOf(linkedVideo),
+            entries = emptyList<SearchEntry>(),
+            videoIdForEntry = { it.videoId },
+            matchesVideoName = ::matchesVideoLibrarySearch
+        )
+        assertEquals(listOf(linkedVideo), unreviewed)
+    }
+
+    @Test
+    fun recordTimeSortingKeepsRecordedItemsAheadOfUnrecordedInBothDirections() {
+        val firstVideo = video(id = 1L, addedAt = 10L)
+        val secondVideo = video(id = 2L, addedAt = 5L)
+        val thirdVideo = video(id = 3L, addedAt = 20L)
+        val reviews = listOf(
+            ReviewEntry(id = 11L, videoId = firstVideo.id, content = "first", createdAt = 100L),
+            ReviewEntry(id = 33L, videoId = thirdVideo.id, content = "third", createdAt = 300L),
+            ReviewEntry(id = 44L, videoId = null, content = "standalone", title = "独立记录", createdAt = 200L)
+        )
+
+        val ascending = buildRecordsPageData(
+            videos = listOf(firstVideo, secondVideo, thirdVideo),
+            hiddenVideoIds = emptySet(),
+            hiddenStandaloneReviewIds = emptySet(),
+            reviews = reviews,
+            movieReviews = emptyList(),
+            targetReviewId = null,
+            sortMode = RecordSortMode.RECORD_TIME,
+            sortDirection = SortDirection.ASCENDING
+        )
+        assertEquals(listOf(1L, 3L, 2L), ascending.recordGroupVideos.map { it.id })
+        assertEquals(listOf(1L, 44L, 3L, 2L), ascending.recordItems.map { it.first?.id ?: it.second!!.id })
+
+        val descending = buildRecordsPageData(
+            videos = listOf(firstVideo, secondVideo, thirdVideo),
+            hiddenVideoIds = emptySet(),
+            hiddenStandaloneReviewIds = emptySet(),
+            reviews = reviews,
+            movieReviews = emptyList(),
+            targetReviewId = null,
+            sortMode = RecordSortMode.RECORD_TIME,
+            sortDirection = SortDirection.DESCENDING
+        )
+        assertEquals(listOf(3L, 1L, 2L), descending.recordGroupVideos.map { it.id })
+        assertEquals(listOf(3L, 44L, 1L, 2L), descending.recordItems.map { it.first?.id ?: it.second!!.id })
+    }
+}
