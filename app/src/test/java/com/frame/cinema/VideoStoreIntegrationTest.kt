@@ -33,6 +33,108 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun upgradesVersionOneDatabaseThroughAllSchemaMigrations() {
+        val legacyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
+        legacyDb.execSQL(
+            """
+            CREATE TABLE videos (
+                id INTEGER PRIMARY KEY,
+                uri TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                size TEXT NOT NULL DEFAULT '',
+                date TEXT NOT NULL,
+                added_at INTEGER NOT NULL,
+                progress REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'all',
+                is_fav INTEGER NOT NULL DEFAULT 0,
+                category TEXT NOT NULL DEFAULT '全部分类',
+                bg_index INTEGER NOT NULL DEFAULT 1,
+                review TEXT NOT NULL DEFAULT '',
+                rating INTEGER NOT NULL DEFAULT 0,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                last_played_at INTEGER NOT NULL DEFAULT 0,
+                thumb_path TEXT
+            )
+            """.trimIndent()
+        )
+        legacyDb.execSQL("CREATE TABLE categories (name TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL)")
+        legacyDb.execSQL("INSERT INTO categories(name, position) VALUES('全部分类', 0)")
+        legacyDb.execSQL(
+            """
+            INSERT INTO videos(
+                id, uri, name, size, date, added_at, progress, status,
+                category, review, rating, duration_ms, last_played_at
+            ) VALUES(7, 'content://video/7', '一代影片', '8 MB', '2023-01-01',
+                1000, 18, 'playing', '全部分类', '迁移前随记', 4, 60000, 2000)
+            """.trimIndent()
+        )
+        legacyDb.version = 1
+        legacyDb.close()
+
+        val upgradedStore = VideoStore(context)
+        try {
+            val migratedVideo = upgradedStore.allVideos().single()
+            val migratedReview = upgradedStore.allReviews().single()
+
+            assertEquals(19, upgradedStore.readableDatabase.version)
+            assertEquals("一代影片", migratedVideo.name)
+            assertEquals(4f, migratedVideo.rating, 0.001f)
+            assertEquals(18f, migratedVideo.progress, 0.001f)
+            assertFalse(migratedVideo.fileDeleted)
+            assertNull(migratedVideo.playbackPositionMs)
+            assertEquals("迁移前随记", migratedReview.content)
+            assertEquals(0f, migratedReview.rating, 0.001f)
+            assertNull(migratedReview.detailsJson)
+
+            upgradedStore.addWatchTime(7L, "2023-01-01", 3000L)
+            assertEquals(
+                listOf(BackupWatchTime(7L, "2023-01-01", 3000L)),
+                upgradedStore.allWatchTimes()
+            )
+            assertTrue(upgradedStore.subtitlePreference(7L).enabled)
+        } finally {
+            upgradedStore.close()
+        }
+    }
+
+    @Test
+    fun invalidBackupAssetDoesNotReplaceExistingDatabaseContents() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = listOf(video(1L)),
+                categories = listOf("我的最爱", "原分类", "全部分类")
+            )
+            val repository = NativeLibraryRepository(context)
+            val invalidAsset = BackupAsset(
+                kind = "video_thumbnail",
+                ownerId = 2L,
+                dataBase64 = android.util.Base64.encodeToString(
+                    byteArrayOf(1, 2, 3, 4),
+                    android.util.Base64.NO_WRAP
+                )
+            )
+
+            val failure = runCatching {
+                repository.replaceAll(
+                    items = listOf(video(2L)),
+                    reviews = emptyList(),
+                    categories = listOf("我的最爱", "新分类", "全部分类"),
+                    assets = listOf(invalidAsset)
+                )
+            }.exceptionOrNull()
+
+            assertTrue("Invalid image data must reject the backup before database replacement", failure is BackupAssetException)
+            assertEquals(listOf(1L), store.allVideos().map { it.id })
+            assertEquals(listOf("我的最爱", "原分类", "全部分类"), store.categories())
+            val thumbnailDirectory = java.io.File(context.filesDir, "video-thumbnails")
+            assertTrue(thumbnailDirectory.listFiles().orEmpty().isEmpty())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun upgradingVersion18PreservesVideoAndAddsFileDeletedDefault() {
         val legacyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         legacyDb.execSQL(
