@@ -614,7 +614,7 @@ class NativeLibraryRepository(context: Context) {
             .forEach { ThumbnailStore.delete(app, it) }
         val currentReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
-        (oldReviewCovers - currentReviewCovers).forEach { File(it).delete() }
+        (oldReviewCovers - currentReviewCovers).forEach(::deleteOwnedReviewCover)
     }
 
     fun rename(id: Long, name: String) {
