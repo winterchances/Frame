@@ -191,19 +191,7 @@ fun matchesVideoFilenameSearch(video: VideoItem, query: String): Boolean {
         video.filenameMetadataJson.orEmpty().contains(normalized, ignoreCase = true)
 }
 
-internal fun matchingVideoDetailSearchValues(video: VideoItem, query: String): List<String> {
-    val normalized = query.trim()
-    if (normalized.isEmpty()) return emptyList()
-    val details = runCatching {
-        com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
-    }.getOrNull() ?: return emptyList()
-
-    return listOf("production", "platform")
-        .mapNotNull { key -> (details[key] as? String)?.trim()?.takeIf { it.isNotEmpty() } }
-        .filter { it.contains(normalized, ignoreCase = true) }
-}
-
-internal fun videoLibraryDetailDisplayValues(video: VideoItem): List<String> {
+private fun videoDetailSearchableValues(video: VideoItem): List<String> {
     val details = runCatching {
         com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
     }.getOrNull() ?: return emptyList()
@@ -214,27 +202,22 @@ internal fun videoLibraryDetailDisplayValues(video: VideoItem): List<String> {
     (details["production"] as? String)?.let(values::add)
     (details["platform"] as? String)?.let(values::add)
 
-    return values.map(String::trim)
-        .filter { it.isNotEmpty() }
-        .distinct()
+    return values.map(String::trim).filter { it.isNotEmpty() }.distinct()
 }
+
+internal fun matchingVideoDetailSearchValues(video: VideoItem, query: String): List<String> {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return emptyList()
+    return videoDetailSearchableValues(video)
+        .filter { it.contains(normalized, ignoreCase = true) }
+}
+
+internal fun videoLibraryDetailDisplayValues(video: VideoItem): List<String> =
+    videoDetailSearchableValues(video)
 
 fun matchesVideoLibrarySearch(video: VideoItem, query: String): Boolean {
     val normalized = query.trim()
     if (normalized.isEmpty()) return true
-    if (matchesVideoFilenameSearch(video, normalized)) return true
-
-    val details = runCatching {
-        com.google.gson.Gson().fromJson<Map<*, *>>(video.detailsJson, Map::class.java)
-    }.getOrNull() ?: return false
-
-    val genreMatches = (details["genre"] as? String)
-        ?.contains(normalized, ignoreCase = true) == true
-    val tagMatches = (details["tags"] as? List<*>)
-        .orEmpty()
-        .filterIsInstance<String>()
-        .any { it.contains(normalized, ignoreCase = true) }
-    val productionOrPlatformMatches = matchingVideoDetailSearchValues(video, normalized).isNotEmpty()
-
-    return genreMatches || tagMatches || productionOrPlatformMatches
+    return matchesVideoFilenameSearch(video, normalized) ||
+        matchingVideoDetailSearchValues(video, normalized).isNotEmpty()
 }
