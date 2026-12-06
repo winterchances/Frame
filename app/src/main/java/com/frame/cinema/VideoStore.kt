@@ -390,9 +390,45 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null
     ) {
+        val restoredReviews = reviews ?: videos.filter { it.review.isNotBlank() }.map {
+            ReviewEntry(0L, it.id, it.review, it.rating, it.lastPlayedAt.takeIf { time -> time > 0L } ?: it.addedAt)
+        }
+        require(videos.map { it.id }.distinct().size == videos.size) { "备份影片 ID 重复" }
+        require(videos.map { it.uri }.distinct().size == videos.size) { "备份影片 URI 重复" }
+        require(restoredReviews.filter { it.id > 0L }.map { it.id }.distinct().size == restoredReviews.count { it.id > 0L }) {
+            "备份随记 ID 重复"
+        }
+        require(movieReviews.orEmpty().filter { it.id > 0L }.map { it.id }.distinct().size == movieReviews.orEmpty().count { it.id > 0L }) {
+            "备份影评 ID 重复"
+        }
+        val videoIds = videos.mapTo(mutableSetOf()) { it.id }
+        val validStandaloneIds = restoredReviews.filter {
+            it.videoId == null && it.standaloneGroupId == null
+        }.map { it.id }.toSet()
+        require(restoredReviews.all { review ->
+            review.content.isNotBlank() &&
+                (review.videoId == null || review.videoId in videoIds) &&
+                (review.standaloneGroupId == null || review.standaloneGroupId in validStandaloneIds)
+        }) { "备份随记关联无效" }
+        require(movieReviews.orEmpty().all { review ->
+            review.content.isNotBlank() && if (review.standaloneReviewId == null) {
+                review.videoId in videoIds
+            } else {
+                review.standaloneReviewId in validStandaloneIds
+            }
+        }) { "备份影评关联无效" }
+
         val db = writableDatabase
         db.beginTransaction()
         try {
+            fun insertChecked(
+                table: String,
+                values: ContentValues,
+                conflictAlgorithm: Int = SQLiteDatabase.CONFLICT_ABORT
+            ) {
+                val rowId = db.insertWithOnConflict(table, null, values, conflictAlgorithm)
+                check(rowId != -1L) { "写入数据表失败：$table" }
+            }
             db.delete("videos", null, null)
             db.delete("video_folder_sources", null, null)
             db.delete("subtitle_preferences", null, null)
@@ -402,9 +438,6 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             db.delete("movie_reviews", null, null)
             db.delete("categories", null, null)
 
-            val restoredReviews = reviews ?: videos.filter { it.review.isNotBlank() }.map {
-                ReviewEntry(0L, it.id, it.review, it.rating, it.lastPlayedAt.takeIf { time -> time > 0L } ?: it.addedAt)
-            }
             val legacyRatings = restoredReviews
                 .filter { it.videoId != null && it.rating > 0 }
                 .groupBy { it.videoId!! }
@@ -435,29 +468,29 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     if (video.detailsJson == null) putNull("details_json") else put("details_json", video.detailsJson)
                     put("file_deleted", if (video.fileDeleted) 1 else 0)
                 }
-                db.insertWithOnConflict("videos", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                insertChecked("videos", values, SQLiteDatabase.CONFLICT_REPLACE)
             }
             categories.forEachIndexed { index, name ->
-                db.insert("categories", null, ContentValues().apply {
+                insertChecked("categories", ContentValues().apply {
                     put("name", name); put("position", index)
                 })
             }
             folderSources.forEach { entry ->
-                db.insertWithOnConflict("video_folder_sources", null, ContentValues().apply {
+                insertChecked("video_folder_sources", ContentValues().apply {
                     put("video_id", entry.videoId)
                     put("tree_uri", entry.source.treeUri)
                     put("relative_path", entry.source.relativePath)
                 }, SQLiteDatabase.CONFLICT_REPLACE)
             }
             subtitlePreferences.forEach { entry ->
-                db.insertWithOnConflict("subtitle_preferences", null, ContentValues().apply {
+                insertChecked("subtitle_preferences", ContentValues().apply {
                     put("video_id", entry.videoId)
                     if (entry.preference.selectedUri == null) putNull("selected_uri") else put("selected_uri", entry.preference.selectedUri)
                     put("enabled", if (entry.preference.enabled) 1 else 0)
                 }, SQLiteDatabase.CONFLICT_REPLACE)
             }
             subtitleTracks.forEach { entry ->
-                db.insertWithOnConflict("subtitle_tracks", null, ContentValues().apply {
+                insertChecked("subtitle_tracks", ContentValues().apply {
                     put("video_id", entry.videoId)
                     put("uri", entry.track.uri)
                     put("display_name", entry.track.name)
@@ -465,7 +498,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 }, SQLiteDatabase.CONFLICT_REPLACE)
             }
             watchTimes.forEach { entry ->
-                if (entry.durationMs > 0L) db.insertWithOnConflict("watch_time_daily", null, ContentValues().apply {
+                if (entry.durationMs > 0L) insertChecked("watch_time_daily", ContentValues().apply {
                     put("video_id", entry.videoId)
                     put("day_key", entry.dayKey)
                     put("duration_ms", entry.durationMs)
@@ -484,16 +517,11 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     if (review.playbackPositionMs == null) putNull("playback_position_ms") else put("playback_position_ms", review.playbackPositionMs.coerceAtLeast(0L))
                     if (review.detailsJson == null) putNull("details_json") else put("details_json", review.detailsJson)
                 }
-                db.insertWithOnConflict("reviews", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+                insertChecked("reviews", values, SQLiteDatabase.CONFLICT_REPLACE)
             }
-            val validStandaloneIds = restoredReviews.filter {
-                it.videoId == null && it.standaloneGroupId == null
-            }.map { it.id }.toSet()
             movieReviews.orEmpty().forEach { review ->
                 val standaloneId = review.standaloneReviewId
-                val validOwner = standaloneId == null || standaloneId in validStandaloneIds
-                if (review.content.isNotBlank() && validOwner) {
-                    val values = ContentValues().apply {
+                val values = ContentValues().apply {
                         if (review.id > 0L) put("id", review.id)
                         put("video_id", if (standaloneId != null) 0L else review.videoId)
                         put("standalone_review_id", standaloneId)
@@ -504,8 +532,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                         put("cover_path", review.coverPath)
                         put("rating", review.rating.coerceIn(0f, 5f))
                     }
-                    db.insertWithOnConflict("movie_reviews", null, values, SQLiteDatabase.CONFLICT_REPLACE)
-                }
+                insertChecked("movie_reviews", values, SQLiteDatabase.CONFLICT_REPLACE)
             }
             db.setTransactionSuccessful()
         } finally {
