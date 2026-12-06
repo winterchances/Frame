@@ -1,0 +1,162 @@
+package com.frame.cinema
+
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.InputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReviewDataIntegrityTest {
+
+    private fun video(id: Long) = VideoItem(
+        id = id,
+        uri = "content://video/$id",
+        name = "影片 $id",
+        size = "",
+        date = "",
+        addedAt = id
+    )
+
+    private fun standaloneRoot(id: Long) = ReviewEntry(
+        id = id,
+        videoId = null,
+        content = "独立记录",
+        createdAt = id
+    )
+
+    private fun movieReview(
+        videoId: Long,
+        standaloneReviewId: Long? = null
+    ) = MovieReviewEntry(
+        id = 100L + videoId,
+        videoId = videoId,
+        content = "影评内容",
+        createdAt = 1L,
+        standaloneReviewId = standaloneReviewId
+    )
+
+    @Test
+    fun sharedCoverIsRetainedWhenAnyRecordStillReferencesIt() {
+        val directory = createTempDirectory("frame-cover-shared")
+        try {
+            val cover = File(directory, "shared.jpg").apply { writeText("cover") }
+            val alias = File(directory, "nested/../shared.jpg").path
+
+            assertTrue(
+                isReviewCoverReferenced(
+                    cover.path,
+                    reviewCoverPaths = listOf(alias),
+                    movieReviewCoverPaths = emptyList(),
+                    videoThumbnailPaths = emptyList()
+                )
+            )
+            assertFalse(
+                isReviewCoverReferenced(
+                    cover.path,
+                    reviewCoverPaths = emptyList(),
+                    movieReviewCoverPaths = emptyList(),
+                    videoThumbnailPaths = emptyList()
+                )
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun coverWriteCreatesUniqueFileWithoutOverwritingExistingCover() {
+        val directory = createTempDirectory("frame-cover-write")
+        try {
+            val oldCover = File(directory, "review_7_existing.jpg").apply { writeText("old-cover") }
+
+            val savedPath = writeReviewCoverAtomically(directory, 7L) {
+                ByteArrayInputStream("new-cover".toByteArray())
+            }
+
+            assertNotNull(savedPath)
+            assertEquals("old-cover", oldCover.readText())
+            assertEquals("new-cover", File(savedPath!!).readText())
+            assertFalse(directory.listFiles().orEmpty().any { it.name.endsWith(".tmp") })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun failedCoverWriteKeepsExistingCoverAndRemovesTemporaryFile() {
+        val directory = createTempDirectory("frame-cover-failure")
+        try {
+            val oldCover = File(directory, "review_8_existing.jpg").apply { writeText("old-cover") }
+            val failingInput = object : InputStream() {
+                private var sent = false
+                override fun read(): Int {
+                    if (!sent) {
+                        sent = true
+                        return 'x'.code
+                    }
+                    throw java.io.IOException("simulated read failure")
+                }
+            }
+
+            val savedPath = writeReviewCoverAtomically(directory, 8L) { failingInput }
+
+            assertNull(savedPath)
+            assertEquals("old-cover", oldCover.readText())
+            assertEquals(listOf(oldCover.name), directory.listFiles().orEmpty().map { it.name })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun backupReviewOwnershipAcceptsValidVideoAndStandaloneLinks() {
+        val videos = listOf(video(1L))
+        val reviews = listOf(standaloneRoot(20L))
+        val movieReviews = listOf(
+            movieReview(videoId = 1L),
+            movieReview(videoId = 0L, standaloneReviewId = 20L)
+        )
+
+        assertTrue(hasValidBackupReviewOwnership(videos, reviews, movieReviews))
+    }
+
+    @Test
+    fun backupReviewOwnershipRejectsMissingVideoAndStandaloneRoot() {
+        val videos = listOf(video(1L))
+        val reviews = listOf(
+            ReviewEntry(id = 30L, videoId = 999L, content = "孤立随记", createdAt = 1L),
+            standaloneRoot(20L)
+        )
+        val movieReviews = listOf(
+            movieReview(videoId = 999L),
+            movieReview(videoId = 0L, standaloneReviewId = 999L)
+        )
+
+        assertFalse(hasValidBackupReviewOwnership(videos, reviews, movieReviews))
+    }
+
+    @Test
+    fun backupReviewOwnershipRejectsBlankReviewContent() {
+        val blankReview = ReviewEntry(
+            id = 40L,
+            videoId = null,
+            content = "   ",
+            createdAt = 1L
+        )
+
+        assertFalse(
+            hasValidBackupReviewOwnership(
+                videos = emptyList(),
+                reviews = listOf(blankReview),
+                movieReviews = emptyList()
+            )
+        )
+    }
+
+    private fun createTempDirectory(prefix: String): File =
+        java.nio.file.Files.createTempDirectory(prefix).toFile()
+}
