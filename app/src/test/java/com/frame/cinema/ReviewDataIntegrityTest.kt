@@ -140,6 +140,25 @@ class ReviewDataIntegrityTest {
     }
 
     @Test
+    fun backupReviewOwnershipRejectsStandaloneChildWithoutRoot() {
+        val orphanedChild = ReviewEntry(
+            id = 41L,
+            videoId = null,
+            content = "独立记录子随记",
+            createdAt = 1L,
+            standaloneGroupId = 999L
+        )
+
+        assertFalse(
+            hasValidBackupReviewOwnership(
+                videos = emptyList(),
+                reviews = listOf(orphanedChild),
+                movieReviews = emptyList()
+            )
+        )
+    }
+
+    @Test
     fun backupReviewOwnershipRejectsBlankReviewContent() {
         val blankReview = ReviewEntry(
             id = 40L,
