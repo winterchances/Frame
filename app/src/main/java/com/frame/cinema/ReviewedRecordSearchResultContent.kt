@@ -26,7 +26,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ReviewedRecordSearchResultContent(
     entry: ReviewEntry,
-    video: VideoItem?
+    video: VideoItem?,
+    matchingMetadata: String = ""
 ) {
     RecordSearchResultRow(
         poster = {
@@ -113,7 +114,8 @@ internal fun ReviewedRecordSearchResultContent(
                         }
                     }
                 },
-                content = entry.content
+                content = entry.content,
+                matchingMetadata = matchingMetadata
             )
         }
     )
