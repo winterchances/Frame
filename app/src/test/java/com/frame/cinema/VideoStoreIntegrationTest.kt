@@ -162,15 +162,29 @@ class VideoStoreIntegrationTest {
                 BackupSubtitleTrack(41L, SubtitleTrackEntry("content://subtitle/track", "中文.srt", true))
             )
 
-            store.replaceAll(
+            val backup = LibraryBackup(
                 videos = listOf(video),
-                categories = listOf("我的最爱", "旧分类", "全部分类"),
                 reviews = listOf(timestampNote, standaloneRoot),
+                categories = listOf("我的最爱", "旧分类", "全部分类"),
                 watchTimes = watchTimes,
                 folderSources = folderSources,
                 subtitlePreferences = subtitlePreferences,
                 subtitleTracks = subtitleTracks,
                 movieReviews = movieReviews
+            )
+            val gson = com.google.gson.Gson()
+            val decodedBackup = gson.fromJson(gson.toJson(backup), LibraryBackup::class.java)
+            assertEquals(CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION, decodedBackup.schemaVersion)
+
+            store.replaceAll(
+                videos = decodedBackup.videos,
+                categories = decodedBackup.categories.orEmpty(),
+                reviews = decodedBackup.reviews,
+                watchTimes = decodedBackup.watchTimes.orEmpty(),
+                folderSources = decodedBackup.folderSources.orEmpty(),
+                subtitlePreferences = decodedBackup.subtitlePreferences.orEmpty(),
+                subtitleTracks = decodedBackup.subtitleTracks.orEmpty(),
+                movieReviews = decodedBackup.movieReviews
             )
 
             val restoredVideo = store.allVideos().single()
