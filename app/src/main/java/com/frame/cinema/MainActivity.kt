@@ -1045,12 +1045,19 @@ private fun FrameNativeApp(
                         it.progress.isFinite()
                 })
                 require(backup.videos.map { it.uri }.distinct().size == backup.videos.size)
+                val backupVideoIds = backup.videos.map { it.id }.toSet()
                 val standaloneReviewIds = backup.reviews.filter {
                     it.videoId == null && it.standaloneGroupId == null
                 }.map { it.id }.toSet()
-                require(backup.reviews.all { it.content.isNotBlank() && (it.videoId == null || it.videoId in backup.videos.map { video -> video.id }.toSet()) })
-                require(backup.movieReviews.orEmpty().all {
-                    it.content.isNotBlank() && (it.standaloneReviewId == null || it.standaloneReviewId in standaloneReviewIds)
+                require(backup.reviews.all {
+                    it.content.isNotBlank() && (it.videoId == null || it.videoId in backupVideoIds)
+                })
+                require(backup.movieReviews.orEmpty().all { review ->
+                    review.content.isNotBlank() && if (review.standaloneReviewId == null) {
+                        review.videoId in backupVideoIds
+                    } else {
+                        review.standaloneReviewId in standaloneReviewIds
+                    }
                 })
                 backup
             } catch (_: Exception) {
