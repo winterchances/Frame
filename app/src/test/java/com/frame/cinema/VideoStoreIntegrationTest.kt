@@ -109,10 +109,7 @@ class VideoStoreIntegrationTest {
             val invalidAsset = BackupAsset(
                 kind = "video_thumbnail",
                 ownerId = 2L,
-                dataBase64 = android.util.Base64.encodeToString(
-                    byteArrayOf(1, 2, 3, 4),
-                    android.util.Base64.NO_WRAP
-                )
+                dataBase64 = "%%%not-base64%%%"
             )
 
             val failure = runCatching {
