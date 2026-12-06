@@ -176,7 +176,7 @@ class NativeLibraryRepository(context: Context) {
     fun deleteMovieReview(id: Long) {
         val coverPath = store.allMovieReviews().firstOrNull { it.id == id }?.coverPath
         store.deleteMovieReview(id)
-        deleteOwnedReviewCover(coverPath)
+        deleteOwnedReviewCoverIfUnreferenced(coverPath)
     }
 
     fun addReview(videoId: Long?, content: String, rating: Float): Long {
@@ -241,7 +241,9 @@ class NativeLibraryRepository(context: Context) {
         val finalPath = newPath ?: existingCoverPath
         store.updateReview(id, null, text, rating, title.trim(), finalPath)
         store.updateStandaloneMovieReviewTitle(id, title.trim())
-        if (newPath != null && existingCoverPath != null && existingCoverPath != newPath) File(existingCoverPath).delete()
+        if (newPath != null && existingCoverPath != null && existingCoverPath != newPath) {
+            deleteOwnedReviewCoverIfUnreferenced(existingCoverPath)
+        }
         return true
     }
 
@@ -261,7 +263,7 @@ class NativeLibraryRepository(context: Context) {
             .filter { it.videoId == videoId && it.standaloneReviewId == null }
             .mapNotNull { it.coverPath }
         store.deleteRecordData(videoId)
-        (reviewCoverPaths + movieReviewCoverPaths).forEach(::deleteOwnedReviewCover)
+        (reviewCoverPaths + movieReviewCoverPaths).distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
     }
 
     fun deleteReview(id: Long) {
@@ -283,7 +285,15 @@ class NativeLibraryRepository(context: Context) {
         childEntries.forEach { store.deleteReview(it.id) }
         store.deleteReview(id)
         (childEntries.mapNotNull { it.coverPath } + listOfNotNull(entry.coverPath) + movieReviewCoverPaths)
-            .forEach(::deleteOwnedReviewCover)
+            .distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
+    }
+
+    private fun deleteOwnedReviewCoverIfUnreferenced(path: String?) {
+        if (path.isNullOrBlank()) return
+        val isReferenced = store.allReviews().any { it.coverPath == path } ||
+            store.allMovieReviews().any { it.coverPath == path } ||
+            store.allVideos().any { it.thumbPath == path }
+        if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
     private fun deleteOwnedReviewCover(path: String?) {
@@ -296,12 +306,22 @@ class NativeLibraryRepository(context: Context) {
     }
 
     private fun saveReviewCover(uri: Uri, reviewId: Long): String? = runCatching {
-        val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
-        val target = File(directory, "review_$reviewId.jpg")
-        app.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        } ?: return null
-        target.absolutePath
+        val directory = File(app.filesDir, "review_covers")
+        check(directory.isDirectory || directory.mkdirs()) { "无法创建影评封面目录" }
+        val token = UUID.randomUUID().toString()
+        val temporary = File(directory, ".review_" + reviewId + "_" + token + ".tmp")
+        val target = File(directory, "review_" + reviewId + "_" + token + ".jpg")
+        try {
+            val input = app.contentResolver.openInputStream(uri) ?: return null
+            input.use { source ->
+                temporary.outputStream().use { output -> source.copyTo(output) }
+            }
+            check(temporary.isFile && temporary.length() > 0L) { "影评封面为空" }
+            check(temporary.renameTo(target)) { "无法保存影评封面" }
+            target.absolutePath
+        } finally {
+            temporary.delete()
+        }
     }.getOrNull()
 
     fun importUris(
@@ -614,7 +634,7 @@ class NativeLibraryRepository(context: Context) {
             .forEach { ThumbnailStore.delete(app, it) }
         val currentReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
-        (oldReviewCovers - currentReviewCovers).forEach(::deleteOwnedReviewCover)
+        (oldReviewCovers - currentReviewCovers).distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
     }
 
     fun rename(id: Long, name: String) {
