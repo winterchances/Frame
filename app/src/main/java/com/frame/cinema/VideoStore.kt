@@ -57,7 +57,9 @@ data class LibraryBackup(
     val subtitleTracks: List<BackupSubtitleTrack>? = null,
     val assets: List<BackupAsset>? = null,
     val appPreferences: BackupAppPreferences? = null,
-    val movieReviews: List<MovieReviewEntry>? = null
+    val movieReviews: List<MovieReviewEntry>? = null,
+    val hiddenVideoIds: List<Long>? = null,
+    val hiddenStandaloneReviewIds: List<Long>? = null
 )
 
 data class VideoItem(
