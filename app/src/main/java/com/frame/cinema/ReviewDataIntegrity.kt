@@ -1,0 +1,75 @@
+package com.frame.cinema
+
+import java.io.File
+import java.io.InputStream
+import java.util.UUID
+
+/**
+ * Pure data-integrity rules shared by production code and JVM tests.
+ */
+internal fun isReviewCoverReferenced(
+    candidatePath: String?,
+    reviewCoverPaths: Iterable<String?>,
+    movieReviewCoverPaths: Iterable<String?>,
+    videoThumbnailPaths: Iterable<String?>
+): Boolean {
+    if (candidatePath.isNullOrBlank()) return false
+    val candidate = runCatching { File(candidatePath).canonicalPath }.getOrNull() ?: return false
+    fun matches(path: String?): Boolean =
+        !path.isNullOrBlank() &&
+            runCatching { File(path).canonicalPath == candidate }.getOrDefault(false)
+
+    return reviewCoverPaths.any(::matches) ||
+        movieReviewCoverPaths.any(::matches) ||
+        videoThumbnailPaths.any(::matches)
+}
+
+internal fun hasValidBackupReviewOwnership(
+    videos: List<VideoItem>,
+    reviews: List<ReviewEntry>,
+    movieReviews: List<MovieReviewEntry>
+): Boolean {
+    val videoIds = videos.mapTo(mutableSetOf()) { it.id }
+    val standaloneRootIds = reviews.asSequence()
+        .filter { it.videoId == null && it.standaloneGroupId == null }
+        .mapTo(mutableSetOf()) { it.id }
+
+    if (reviews.any { it.content.isBlank() || (it.videoId != null && it.videoId !in videoIds) }) {
+        return false
+    }
+
+    return movieReviews.all { review ->
+        review.content.isNotBlank() && if (review.standaloneReviewId == null) {
+            review.videoId in videoIds
+        } else {
+            review.standaloneReviewId in standaloneRootIds
+        }
+    }
+}
+
+/**
+ * Writes a new, uniquely named cover and only exposes it after a complete non-empty
+ * copy. A failed or interrupted write leaves no temporary file and never overwrites
+ * an existing cover.
+ */
+internal fun writeReviewCoverAtomically(
+    directory: File,
+    reviewId: Long,
+    openInput: () -> InputStream?
+): String? = runCatching {
+    check(directory.isDirectory || directory.mkdirs()) { "无法创建影评封面目录" }
+    val token = UUID.randomUUID().toString()
+    val temporary = File(directory, ".review_" + reviewId + "_" + token + ".tmp")
+    val target = File(directory, "review_" + reviewId + "_" + token + ".jpg")
+    try {
+        val input = openInput() ?: return null
+        input.use { source ->
+            temporary.outputStream().use { output -> source.copyTo(output) }
+        }
+        check(temporary.isFile && temporary.length() > 0L) { "影评封面为空" }
+        check(temporary.renameTo(target)) { "无法保存影评封面" }
+        target.absolutePath
+    } finally {
+        temporary.delete()
+    }
+}.getOrNull()
