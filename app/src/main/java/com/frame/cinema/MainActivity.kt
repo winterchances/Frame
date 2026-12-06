@@ -599,6 +599,7 @@ private fun FrameNativeApp(
     var allowReviewRating by recordEditorUiState.allowRating
     var newCategoryName by remember { mutableStateOf("") }
     val videoById = remember(videos) { videos.associateBy { it.id } }
+    val recordVideoById = remember(recordVideos) { recordVideos.associateBy { it.id } }
     val sortedLibraryVideos = remember(videos, sort, sortDirection) {
         videos.sortedWith { a, b ->
             val primary = when (sort) {
@@ -1930,15 +1931,15 @@ private fun FrameNativeApp(
                         val recordSearchResults = rememberRecordSearchResults(
                             query = recordQuery,
                             reviewEntries = reviewEntries,
-                            videos = videos,
-                            videoById = videoById,
+                            videos = recordVideos,
+                            videoById = recordVideoById,
                             matchesVideoName = { video, query -> matchesVideoLibrarySearch(video, query) }
                         )
                         val matchingReviewEntries = recordSearchResults.reviewedEntries
                         val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
                         matchingReviewEntries.forEach { entry ->
                             key("review_search_${entry.id}") {
-                                val video = videoById[entry.videoId]
+                                val video = recordVideoById[entry.videoId]
                                 ReviewedRecordSearchResultItem(
                                     entry = entry,
                                     video = video,
