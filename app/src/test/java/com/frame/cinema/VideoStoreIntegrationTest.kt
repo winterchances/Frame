@@ -1,0 +1,273 @@
+package com.frame.cinema
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class VideoStoreIntegrationTest {
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        context.deleteDatabase(DATABASE_NAME)
+    }
+
+    @After
+    fun tearDown() {
+        context.deleteDatabase(DATABASE_NAME)
+    }
+
+    @Test
+    fun upgradingVersion18PreservesVideoAndAddsFileDeletedDefault() {
+        val legacyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
+        legacyDb.execSQL(
+            """
+            CREATE TABLE videos (
+                id INTEGER PRIMARY KEY,
+                uri TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL,
+                size TEXT NOT NULL DEFAULT '',
+                date TEXT NOT NULL,
+                added_at INTEGER NOT NULL,
+                progress REAL NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'all',
+                is_fav INTEGER NOT NULL DEFAULT 0,
+                category TEXT NOT NULL DEFAULT '全部分类',
+                bg_index INTEGER NOT NULL DEFAULT 1,
+                review TEXT NOT NULL DEFAULT '',
+                rating INTEGER NOT NULL DEFAULT 0,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                playback_position_ms INTEGER,
+                playback_completed INTEGER NOT NULL DEFAULT 0,
+                last_played_at INTEGER NOT NULL DEFAULT 0,
+                thumb_path TEXT,
+                is_in_library INTEGER NOT NULL DEFAULT 1,
+                original_file_name TEXT,
+                filename_metadata_json TEXT,
+                name_manually_edited INTEGER NOT NULL DEFAULT 0,
+                details_json TEXT
+            )
+            """.trimIndent()
+        )
+        legacyDb.insertOrThrow(
+            "videos",
+            null,
+            ContentValues().apply {
+                put("id", 73L)
+                put("uri", "content://video/73")
+                put("name", "旧版本影片")
+                put("size", "120 MB")
+                put("date", "2026-01-01")
+                put("added_at", 100L)
+                put("progress", 37.5f)
+                put("status", "playing")
+                put("category", "旧分类")
+                put("duration_ms", 120_000L)
+                put("playback_position_ms", 45_000L)
+                put("last_played_at", 200L)
+                put("name_manually_edited", 1)
+                put("details_json", """{"type":"电影"}""")
+            }
+        )
+        legacyDb.version = 18
+        legacyDb.close()
+
+        val upgradedStore = VideoStore(context)
+        try {
+            val restored = upgradedStore.allVideos().single()
+            assertEquals(73L, restored.id)
+            assertEquals("旧版本影片", restored.name)
+            assertEquals(37.5f, restored.progress, 0.001f)
+            assertEquals(45_000L, restored.playbackPositionMs)
+            assertEquals("旧分类", restored.category)
+            assertEquals("""{"type":"电影"}""", restored.detailsJson)
+            assertFalse(restored.fileDeleted)
+            assertEquals(19, upgradedStore.readableDatabase.version)
+        } finally {
+            upgradedStore.close()
+        }
+    }
+
+    @Test
+    fun replaceAllRestoresLinkedRecordsAndAuxiliaryLibraryData() {
+        val store = VideoStore(context)
+        try {
+            val video = video(41L).copy(
+                progress = 42.5f,
+                status = "playing",
+                durationMs = 240_000L,
+                playbackPositionMs = 102_000L,
+                lastPlayedAt = 900L,
+                isInLibrary = false,
+                fileDeleted = true,
+                detailsJson = """{"type":"电影"}"""
+            )
+            val timestampNote = ReviewEntry(
+                id = 51L,
+                videoId = 41L,
+                content = "时间点随记",
+                createdAt = 700L,
+                playbackPositionMs = 102_000L
+            )
+            val standaloneRoot = ReviewEntry(
+                id = 52L,
+                videoId = null,
+                content = "独立记录正文",
+                createdAt = 800L,
+                title = "独立记录标题",
+                detailsJson = """{"tags":["收藏"]}"""
+            )
+            val movieReviews = listOf(
+                MovieReviewEntry(
+                    id = 61L,
+                    videoId = 41L,
+                    title = "影片影评",
+                    content = "影片影评正文",
+                    createdAt = 600L,
+                    updatedAt = 650L,
+                    rating = 4.5f
+                ),
+                MovieReviewEntry(
+                    id = 62L,
+                    videoId = 0L,
+                    title = "独立记录标题",
+                    content = "独立影评正文",
+                    createdAt = 810L,
+                    updatedAt = 820L,
+                    standaloneReviewId = 52L
+                )
+            )
+            val watchTimes = listOf(BackupWatchTime(41L, "2026-12-01", 12_000L))
+            val folderSources = listOf(
+                BackupFolderSource(41L, VideoFolderSource("content://tree/41", "Movies/Drama"))
+            )
+            val subtitlePreferences = listOf(
+                BackupSubtitlePreference(41L, SubtitlePreference("content://subtitle/41", false))
+            )
+            val subtitleTracks = listOf(
+                BackupSubtitleTrack(41L, SubtitleTrackEntry("content://subtitle/track", "中文.srt", true))
+            )
+
+            store.replaceAll(
+                videos = listOf(video),
+                categories = listOf("我的最爱", "旧分类", "全部分类"),
+                reviews = listOf(timestampNote, standaloneRoot),
+                watchTimes = watchTimes,
+                folderSources = folderSources,
+                subtitlePreferences = subtitlePreferences,
+                subtitleTracks = subtitleTracks,
+                movieReviews = movieReviews
+            )
+
+            val restoredVideo = store.allVideos().single()
+            assertEquals(video.id, restoredVideo.id)
+            assertEquals(video.progress, restoredVideo.progress, 0.001f)
+            assertEquals(video.playbackPositionMs, restoredVideo.playbackPositionMs)
+            assertEquals(video.status, restoredVideo.status)
+            assertFalse(restoredVideo.isInLibrary != false)
+            assertTrue(restoredVideo.fileDeleted)
+            assertEquals(video.detailsJson, restoredVideo.detailsJson)
+
+            val restoredReviews = store.allReviews().associateBy { it.id }
+            assertEquals("时间点随记", restoredReviews.getValue(51L).content)
+            assertEquals(102_000L, restoredReviews.getValue(51L).playbackPositionMs)
+            assertEquals("独立记录正文", restoredReviews.getValue(52L).content)
+            assertEquals(video.id, restoredReviews.getValue(51L).videoId)
+            assertEquals(null, restoredReviews.getValue(52L).videoId)
+            assertEquals(standaloneRoot.detailsJson, restoredReviews.getValue(52L).detailsJson)
+
+            val restoredMovieReviews = store.allMovieReviews().associateBy { it.id }
+            assertEquals(4.5f, restoredMovieReviews.getValue(61L).rating, 0.001f)
+            assertEquals(52L, restoredMovieReviews.getValue(62L).standaloneReviewId)
+            assertEquals("独立影评正文", restoredMovieReviews.getValue(62L).content)
+            assertEquals(listOf(BackupWatchTime(41L, "2026-12-01", 12_000L)), store.allWatchTimes())
+            assertEquals(folderSources, store.allFolderSources())
+            assertEquals(subtitlePreferences, store.allSubtitlePreferences())
+            assertEquals(subtitleTracks, store.allSubtitleTracks())
+            assertEquals(listOf("我的最爱", "旧分类", "全部分类"), store.categories())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun failedReplaceAllRollsBackAndKeepsPreviousLibraryData() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = listOf(video(1L)),
+                categories = listOf("我的最爱", "原分类", "全部分类")
+            )
+
+            var failed = false
+            try {
+                store.replaceAll(
+                    videos = listOf(video(2L)),
+                    categories = listOf("重复分类", "重复分类")
+                )
+            } catch (_: Exception) {
+                failed = true
+            }
+
+            assertTrue("The duplicate category should abort the transaction", failed)
+            assertEquals(listOf(1L), store.allVideos().map { it.id })
+            assertEquals(listOf("我的最爱", "原分类", "全部分类"), store.categories())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun playbackProgressSurvivesReopenAndCompletionIsPersisted() {
+        val firstStore = VideoStore(context)
+        firstStore.upsert(video(9L).copy(durationMs = 120_000L))
+        firstStore.updatePlayback(9L, 30_000L, 120_000L, ended = false, lastPlayedAt = 1234L)
+        firstStore.close()
+
+        val reopenedStore = VideoStore(context)
+        try {
+            val inProgress = reopenedStore.allVideos().single()
+            assertEquals(30_000L, inProgress.playbackPositionMs)
+            assertEquals(25f, inProgress.progress, 0.001f)
+            assertEquals("playing", inProgress.status)
+            assertEquals(1234L, inProgress.lastPlayedAt)
+
+            reopenedStore.updatePlayback(9L, 120_000L, 120_000L, ended = true, lastPlayedAt = 5678L)
+            val completed = reopenedStore.allVideos().single()
+            assertEquals(0L, completed.playbackPositionMs)
+            assertTrue(completed.playbackCompleted)
+            assertEquals(100f, completed.progress, 0.001f)
+            assertEquals("watched", completed.status)
+            assertEquals(5678L, completed.lastPlayedAt)
+        } finally {
+            reopenedStore.close()
+        }
+    }
+
+    private fun video(id: Long) = VideoItem(
+        id = id,
+        uri = "content://video/$id",
+        name = "影片 $id",
+        size = "100 MB",
+        date = "2026-12-01",
+        addedAt = id * 10L
+    )
+
+    companion object {
+        private const val DATABASE_NAME = "frame_library.db"
+    }
+}
