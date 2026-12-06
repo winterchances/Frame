@@ -31,6 +31,8 @@ import java.util.concurrent.Executors
  */
 data class CacheCleanupResult(val deletedFiles: Int, val freedBytes: Long)
 
+internal class BackupAssetException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
@@ -74,26 +76,30 @@ class NativeLibraryRepository(context: Context) {
     fun backupSubtitleTracks(): List<BackupSubtitleTrack> = store.allSubtitleTracks()
 
     fun backupAssets(): List<BackupAsset> = buildList {
-        store.allVideos().forEach { video ->
-            video.thumbPath?.let { path ->
-                runCatching { File(path).takeIf { it.isFile }?.readBytes() }.getOrNull()?.let { bytes ->
-                    add(BackupAsset("video_thumbnail", video.id, Base64.encodeToString(bytes, Base64.NO_WRAP)))
-                }
+        fun addAsset(kind: String, ownerId: Long, path: String) {
+            val file = File(path)
+            if (!file.isFile) {
+                throw BackupAssetException("备份资源不存在：" + kind + "/" + ownerId)
             }
+            val bytes = try {
+                file.readBytes()
+            } catch (error: Exception) {
+                throw BackupAssetException("无法读取备份资源：" + kind + "/" + ownerId, error)
+            }
+            if (bytes.isEmpty()) {
+                throw BackupAssetException("备份资源为空：" + kind + "/" + ownerId)
+            }
+            add(BackupAsset(kind, ownerId, Base64.encodeToString(bytes, Base64.NO_WRAP)))
+        }
+
+        store.allVideos().forEach { video ->
+            video.thumbPath?.let { addAsset("video_thumbnail", video.id, it) }
         }
         store.allReviews().forEach { review ->
-            review.coverPath?.let { path ->
-                runCatching { File(path).takeIf { it.isFile }?.readBytes() }.getOrNull()?.let { bytes ->
-                    add(BackupAsset("review_cover", review.id, Base64.encodeToString(bytes, Base64.NO_WRAP)))
-                }
-            }
+            review.coverPath?.let { addAsset("review_cover", review.id, it) }
         }
         movieReviews().forEach { review ->
-            review.coverPath?.let { path ->
-                runCatching { File(path).takeIf { it.isFile }?.readBytes() }.getOrNull()?.let { bytes ->
-                    add(BackupAsset("movie_review_cover", review.id, Base64.encodeToString(bytes, Base64.NO_WRAP)))
-                }
-            }
+            review.coverPath?.let { addAsset("movie_review_cover", review.id, it) }
         }
     }
 
@@ -499,51 +505,87 @@ class NativeLibraryRepository(context: Context) {
         val oldReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
         val restoredAssetPaths = mutableMapOf<Pair<String, Long>, String>()
-        assets.forEach { asset ->
-            runCatching {
+        val createdAssetFiles = mutableListOf<File>()
+
+        try {
+            val videoIds = items.map { it.id }.toSet()
+            val reviewIds = reviews.orEmpty().map { it.id }.toSet()
+            val movieReviewIds = movieReviews.orEmpty().map { it.id }.toSet()
+            val seenAssets = mutableSetOf<Pair<String, Long>>()
+
+            assets.forEach { asset ->
+                val key = asset.kind to asset.ownerId
+                require(seenAssets.add(key)) { "重复的备份资源：" + asset.kind + "/" + asset.ownerId }
+                val ownerExists = when (asset.kind) {
+                    "video_thumbnail" -> asset.ownerId in videoIds
+                    "review_cover" -> asset.ownerId in reviewIds
+                    "movie_review_cover" -> asset.ownerId in movieReviewIds
+                    else -> throw IllegalArgumentException("不支持的备份资源类型：" + asset.kind)
+                }
+                require(ownerExists) { "备份资源找不到对应记录：" + asset.kind + "/" + asset.ownerId }
+
                 val bytes = Base64.decode(asset.dataBase64, Base64.DEFAULT)
+                require(bytes.isNotEmpty()) { "备份资源为空：" + asset.kind + "/" + asset.ownerId }
+                val imageOptions = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, imageOptions)
+                require(imageOptions.outWidth > 0 && imageOptions.outHeight > 0) {
+                    "备份图片无法解码：" + asset.kind + "/" + asset.ownerId
+                }
+
                 val directory = when (asset.kind) {
                     "video_thumbnail" -> File(app.filesDir, "video-thumbnails")
-                    "review_cover", "movie_review_cover" -> File(app.filesDir, "review_covers")
-                    else -> return@runCatching
-                }.apply { mkdirs() }
-                val target = File(directory, "backup_${asset.kind}_${asset.ownerId}.jpg")
-                target.writeBytes(bytes)
-                restoredAssetPaths[asset.kind to asset.ownerId] = target.absolutePath
+                    else -> File(app.filesDir, "review_covers")
+                }
+                check(directory.isDirectory || directory.mkdirs()) { "无法创建备份资源目录" }
+                val target = File(directory, "backup_" + asset.kind + "_" + asset.ownerId + "_" + UUID.randomUUID() + ".jpg")
+                java.io.FileOutputStream(target).use { output ->
+                    output.write(bytes)
+                    output.fd.sync()
+                }
+                check(target.isFile && target.length() == bytes.size.toLong()) { "备份资源写入不完整" }
+                createdAssetFiles += target
+                restoredAssetPaths[key] = target.absolutePath
             }
-        }
-        val restored = items.map { item ->
-            item.copy(
-                thumbPath = restoredAssetPaths["video_thumbnail" to item.id]
-                    ?: item.thumbPath?.takeIf { path -> File(path).isFile },
-                category = if (item.category == "全部") "全部分类" else item.category
+
+            val restored = items.map { item ->
+                item.copy(
+                    thumbPath = restoredAssetPaths["video_thumbnail" to item.id]
+                        ?: item.thumbPath?.takeIf { path -> File(path).isFile },
+                    category = if (item.category == "全部") "全部分类" else item.category
+                )
+            }
+            val restoredReviews = reviews?.map { review ->
+                review.copy(
+                    coverPath = restoredAssetPaths["review_cover" to review.id]
+                        ?: review.coverPath?.takeIf { path -> File(path).isFile }
+                )
+            }
+            val restoredMovieReviews = movieReviews?.map { review ->
+                review.copy(
+                    coverPath = restoredAssetPaths["movie_review_cover" to review.id]
+                        ?: review.coverPath?.takeIf { path -> File(path).isFile }
+                )
+            }
+            val restoredCategories = (categories?.takeIf { it.isNotEmpty() }
+                ?: (listOf("我的最爱") + restored.map { it.category } + "全部分类")).let { names ->
+                listOf("我的最爱") +
+                    names.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
+                    "全部分类"
+            }
+            store.replaceAll(
+                restored, restoredCategories, restoredReviews,
+                watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews
             )
+        } catch (error: Exception) {
+            createdAssetFiles.forEach { it.delete() }
+            throw BackupAssetException("备份中的封面或缩略图无效，数据未导入", error)
         }
-        val restoredReviews = reviews?.map { review ->
-            review.copy(
-                coverPath = restoredAssetPaths["review_cover" to review.id]
-                    ?: review.coverPath?.takeIf { path -> File(path).isFile }
-            )
-        }
-        val restoredMovieReviews = movieReviews?.map { review ->
-            review.copy(
-                coverPath = restoredAssetPaths["movie_review_cover" to review.id]
-                    ?: review.coverPath?.takeIf { path -> File(path).isFile }
-            )
-        }
-        val restoredCategories = (categories?.takeIf { it.isNotEmpty() }
-            ?: (listOf("我的最爱") + restored.map { it.category } + "全部分类")).let { names ->
-            listOf("我的最爱") +
-                names.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
-                "全部分类"
-        }
-        store.replaceAll(
-            restored, restoredCategories, restoredReviews,
-            watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews
-        )
-        (oldThumbnails - restored.mapNotNull { it.thumbPath }.toSet()).forEach { ThumbnailStore.delete(app, it) }
-        (oldReviewCovers - (restoredReviews.orEmpty().mapNotNull { it.coverPath } +
-            restoredMovieReviews.orEmpty().mapNotNull { it.coverPath }).toSet()).forEach { File(it).delete() }
+
+        (oldThumbnails - store.allVideos().mapNotNull { it.thumbPath }.toSet())
+            .forEach { ThumbnailStore.delete(app, it) }
+        val currentReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
+            store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
+        (oldReviewCovers - currentReviewCovers).forEach { File(it).delete() }
     }
 
     fun rename(id: Long, name: String) {
