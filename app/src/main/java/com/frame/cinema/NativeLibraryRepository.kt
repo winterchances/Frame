@@ -290,9 +290,14 @@ class NativeLibraryRepository(context: Context) {
 
     private fun deleteOwnedReviewCoverIfUnreferenced(path: String?) {
         if (path.isNullOrBlank()) return
-        val isReferenced = store.allReviews().any { it.coverPath == path } ||
-            store.allMovieReviews().any { it.coverPath == path } ||
-            store.allVideos().any { it.thumbPath == path }
+        val candidate = runCatching { File(path).canonicalPath }.getOrNull() ?: return
+        fun referencesCandidate(reference: String?): Boolean =
+            !reference.isNullOrBlank() &&
+                runCatching { File(reference).canonicalPath == candidate }.getOrDefault(false)
+
+        val isReferenced = store.allReviews().any { referencesCandidate(it.coverPath) } ||
+            store.allMovieReviews().any { referencesCandidate(it.coverPath) } ||
+            store.allVideos().any { referencesCandidate(it.thumbPath) }
         if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
