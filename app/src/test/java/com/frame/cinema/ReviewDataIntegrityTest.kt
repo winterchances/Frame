@@ -113,6 +113,28 @@ class ReviewDataIntegrityTest {
     }
 
     @Test
+    fun backupSchemaVersionKeepsLegacyCompatibilityAndRejectsFutureVersions() {
+        val gson = com.google.gson.Gson()
+        val legacy = gson.fromJson(
+            """{"videos":[],"reviews":[]}""",
+            LibraryBackup::class.java
+        )
+        assertNull(legacy.schemaVersion)
+        assertTrue(isSupportedLibraryBackupSchemaVersion(legacy.schemaVersion))
+
+        val current = LibraryBackup(videos = emptyList(), reviews = emptyList())
+        assertEquals(CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION, current.schemaVersion)
+        assertTrue(isSupportedLibraryBackupSchemaVersion(current.schemaVersion))
+        assertTrue(gson.toJson(current).contains("\"schemaVersion\":1"))
+
+        assertFalse(
+            isSupportedLibraryBackupSchemaVersion(
+                CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION + 1
+            )
+        )
+    }
+
+    @Test
     fun backupReviewOwnershipAcceptsValidVideoAndStandaloneLinks() {
         val videos = listOf(video(1L))
         val reviews = listOf(standaloneRoot(20L))
