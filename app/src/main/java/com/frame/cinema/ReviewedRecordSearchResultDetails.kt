@@ -11,7 +11,8 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ReviewedRecordSearchResultDetails(
     title: @Composable () -> Unit,
-    content: String
+    content: String,
+    matchingMetadata: String = ""
 ) {
     title()
     if (content.isNotBlank()) {
@@ -23,6 +24,17 @@ internal fun ReviewedRecordSearchResultDetails(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 3.dp)
+        )
+    }
+    if (matchingMetadata.isNotBlank()) {
+        Text(
+            matchingMetadata,
+            color = MutedText,
+            fontSize = 11.sp,
+            lineHeight = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 2.dp)
         )
     }
 }
