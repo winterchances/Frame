@@ -1039,6 +1039,7 @@ private fun FrameNativeApp(
                     gson.fromJson(root, LibraryBackup::class.java)
                         ?: throw com.google.gson.JsonSyntaxException("JSON 内容为空")
                 }
+                require(isSupportedLibraryBackupSchemaVersion(backup.schemaVersion))
                 require(backup.videos.all {
                     it.uri.isNotBlank() && it.name.isNotBlank() && it.date.isNotBlank() &&
                         it.status.isNotBlank() && it.category.isNotBlank() &&
