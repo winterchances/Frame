@@ -34,7 +34,11 @@ internal fun hasValidBackupReviewOwnership(
         .filter { it.videoId == null && it.standaloneGroupId == null }
         .mapTo(mutableSetOf()) { it.id }
 
-    if (reviews.any { it.content.isBlank() || (it.videoId != null && it.videoId !in videoIds) }) {
+    if (reviews.any {
+            it.content.isBlank() ||
+                (it.videoId != null && it.videoId !in videoIds) ||
+                (it.standaloneGroupId != null && it.standaloneGroupId !in standaloneRootIds)
+        }) {
         return false
     }
 
