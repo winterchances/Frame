@@ -174,7 +174,9 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun deleteMovieReview(id: Long) {
+        val coverPath = store.allMovieReviews().firstOrNull { it.id == id }?.coverPath
         store.deleteMovieReview(id)
+        deleteOwnedReviewCover(coverPath)
     }
 
     fun addReview(videoId: Long?, content: String, rating: Float): Long {
@@ -252,22 +254,45 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun deleteVideoRecords(videoId: Long) {
-        val coverPaths = store.allReviews().filter { it.videoId == videoId }.mapNotNull { it.coverPath }
+        val reviewCoverPaths = store.allReviews()
+            .filter { it.videoId == videoId }
+            .mapNotNull { it.coverPath }
+        val movieReviewCoverPaths = store.allMovieReviews()
+            .filter { it.videoId == videoId && it.standaloneReviewId == null }
+            .mapNotNull { it.coverPath }
         store.deleteRecordData(videoId)
-        coverPaths.forEach { path -> runCatching { File(path).delete() } }
+        (reviewCoverPaths + movieReviewCoverPaths).forEach(::deleteOwnedReviewCover)
     }
 
     fun deleteReview(id: Long) {
         val entry = store.allReviews().firstOrNull { it.id == id } ?: return
-        if (entry.standaloneGroupId == null && entry.videoId == null) {
-            store.deleteStandaloneMovieReviews(id)
-            store.allReviews().filter { it.standaloneGroupId == id }.forEach { child ->
-                child.coverPath?.let { File(it).delete() }
-                store.deleteReview(child.id)
-            }
+        val isStandaloneRoot = entry.standaloneGroupId == null && entry.videoId == null
+        val childEntries = if (isStandaloneRoot) {
+            store.allReviews().filter { it.standaloneGroupId == id }
+        } else {
+            emptyList()
         }
-        entry.coverPath?.let { File(it).delete() }
+        val movieReviewCoverPaths = if (isStandaloneRoot) {
+            store.allMovieReviews()
+                .filter { it.standaloneReviewId == id }
+                .mapNotNull { it.coverPath }
+        } else {
+            emptyList()
+        }
+        if (isStandaloneRoot) store.deleteStandaloneMovieReviews(id)
+        childEntries.forEach { store.deleteReview(it.id) }
         store.deleteReview(id)
+        (childEntries.mapNotNull { it.coverPath } + listOfNotNull(entry.coverPath) + movieReviewCoverPaths)
+            .forEach(::deleteOwnedReviewCover)
+    }
+
+    private fun deleteOwnedReviewCover(path: String?) {
+        if (path.isNullOrBlank()) return
+        runCatching {
+            val directory = File(app.filesDir, "review_covers").canonicalPath + File.separator
+            val candidate = File(path).canonicalPath
+            if (candidate.startsWith(directory)) File(candidate).delete()
+        }
     }
 
     private fun saveReviewCover(uri: Uri, reviewId: Long): String? = runCatching {
