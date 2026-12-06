@@ -57,7 +57,7 @@ internal fun rememberRecordSearchResults(
             videoForEntry = { videoById[it.videoId] },
             contentForEntry = { it.content },
             titleForEntry = { it.title },
-            matchesVideoName = { video, value -> matchesVideoName(video, value) || matchesVideoLibrarySearch(video, value) }
+            matchesVideoName = matchesVideoName
         )
     }
     val matchingUnreviewedVideos = remember(query, videos, reviewEntries) {
@@ -66,7 +66,7 @@ internal fun rememberRecordSearchResults(
             videos = videos,
             entries = reviewEntries,
             videoIdForEntry = { it.videoId },
-            matchesVideoName = { video, value -> matchesVideoName(video, value) || matchesVideoLibrarySearch(video, value) }
+            matchesVideoName = matchesVideoName
         )
     }
     return RecordSearchResults(
