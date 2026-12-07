@@ -825,6 +825,16 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         val db = writableDatabase
         db.beginTransaction()
         try {
+            if (videoId != -1L) {
+                val videoExists = db.rawQuery(
+                    "SELECT 1 FROM videos WHERE id = ?",
+                    arrayOf(videoId.toString())
+                ).use { cursor -> cursor.moveToFirst() }
+                if (!videoExists) {
+                    db.setTransactionSuccessful()
+                    return
+                }
+            }
             val existing = db.rawQuery(
                 "SELECT duration_ms FROM watch_time_daily WHERE video_id = ? AND day_key = ?",
                 arrayOf(videoId.toString(), dayKey)
