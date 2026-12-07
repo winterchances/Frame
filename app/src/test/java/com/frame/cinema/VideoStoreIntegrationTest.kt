@@ -452,6 +452,25 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun clearingRecentAlsoResetsVideosCurrentlyOutsideTheLibrary() {
+        val repository = NativeLibraryRepository(context)
+        try {
+            repository.update(video(83L).copy(lastPlayedAt = 100L))
+            repository.update(video(84L).copy(lastPlayedAt = 200L, isInLibrary = false))
+
+            repository.clearRecent()
+
+            val videos = repository.backupVideos().associateBy { it.id }
+            assertEquals(0L, videos.getValue(83L).lastPlayedAt)
+            assertEquals(0L, videos.getValue(84L).lastPlayedAt)
+            assertEquals(true, videos.getValue(83L).isInLibrary)
+            assertEquals(false, videos.getValue(84L).isInLibrary)
+        } finally {
+            repository.close()
+        }
+    }
+
+    @Test
     fun clearingLibraryDropsPendingWatchTimeAndRejectsLaterOrphanedUpdates() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
