@@ -441,7 +441,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             "备份观看时长记录重复"
         }
         require(watchTimes.all {
-            it.dayKey.isNotBlank() && it.durationMs > 0L && (it.videoId == -1L || it.videoId in videoIds)
+            it.dayKey.isNotBlank() && it.durationMs >= 0L && (it.videoId == -1L || it.videoId in videoIds)
         }) { "备份观看时长记录关联无效" }
 
         val db = writableDatabase
