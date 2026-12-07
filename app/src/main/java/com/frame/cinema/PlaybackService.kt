@@ -76,6 +76,16 @@ class PlaybackService : MediaSessionService() {
                     savePlaybackProgress(player)
                 }
             }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    savePlaybackProgress(player)
+                }
+            }
         })
         progressHandler.postDelayed(progressSaveRunnable, 5_000L)
 
