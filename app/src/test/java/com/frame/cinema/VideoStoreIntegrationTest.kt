@@ -484,8 +484,8 @@ class VideoStoreIntegrationTest {
     fun clearingRecentAlsoResetsVideosCurrentlyOutsideTheLibrary() {
         val repository = NativeLibraryRepository(context)
         try {
-            repository.update(video(83L).copy(lastPlayedAt = 100L))
-            repository.update(video(84L).copy(lastPlayedAt = 200L, isInLibrary = false))
+            repository.update(video(83L).copy(lastPlayedAt = 100L, progress = 30f, playbackPositionMs = 36_000L))
+            repository.update(video(84L).copy(lastPlayedAt = 200L, isInLibrary = false, progress = 55f, playbackPositionMs = 66_000L))
 
             repository.clearRecent()
 
@@ -494,8 +494,10 @@ class VideoStoreIntegrationTest {
             assertEquals(0L, videos.getValue(84L).lastPlayedAt)
             assertEquals(true, videos.getValue(83L).isInLibrary)
             assertEquals(false, videos.getValue(84L).isInLibrary)
-            assertEquals(0f, videos.getValue(83L).progress, 0.001f)
-            assertEquals(0f, videos.getValue(84L).progress, 0.001f)
+            assertEquals(30f, videos.getValue(83L).progress, 0.001f)
+            assertEquals(55f, videos.getValue(84L).progress, 0.001f)
+            assertEquals(36_000L, videos.getValue(83L).playbackPositionMs)
+            assertEquals(66_000L, videos.getValue(84L).playbackPositionMs)
         } finally {
             repository.close()
         }
