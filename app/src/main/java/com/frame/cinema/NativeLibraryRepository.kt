@@ -719,7 +719,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun clearRecent() {
         flushWatchTime()
-        store.updateAll(store.libraryVideos().map {
+        store.updateAll(store.allVideos().map {
             it.copy(lastPlayedAt = 0L)
         })
     }
