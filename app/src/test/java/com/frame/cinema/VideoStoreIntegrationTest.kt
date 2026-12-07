@@ -452,6 +452,46 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun failedClearAllKeepsDatabaseRecordsAndTheirCoverFiles() {
+        val repository = NativeLibraryRepository(context)
+        val store = VideoStore(context)
+        val thumbnail = java.io.File(context.filesDir, "video-thumbnails/clear-test.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("thumbnail")
+        }
+        val reviewCover = java.io.File(context.filesDir, "review_covers/clear-test.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("review cover")
+        }
+        try {
+            repository.update(video(86L).copy(thumbPath = thumbnail.absolutePath))
+            repository.addReview(86L, "保留的随记", 0f)
+            repository.recordWatchTime(86L, 6_000L, 1_801_234_567_000L)
+            repository.flushWatchTime()
+
+            store.writableDatabase.execSQL(
+                """
+                CREATE TRIGGER fail_clear_videos
+                BEFORE DELETE ON videos
+                BEGIN
+                    SELECT RAISE(ABORT, 'simulated clear failure');
+                END
+                """.trimIndent()
+            )
+
+            assertTrue(runCatching { repository.clearAll() }.isFailure)
+            assertEquals(listOf(86L), store.allVideos().map { it.id })
+            assertEquals("保留的随记", store.allReviews().single().content)
+            assertEquals(6_000L, store.allWatchTimes().single().durationMs)
+            assertTrue(thumbnail.isFile)
+            assertTrue(reviewCover.isFile)
+        } finally {
+            store.close()
+            repository.close()
+        }
+    }
+
+    @Test
     fun reimportingPreviouslyDeletedVideoRestoresItsPlayableLibraryState() {
         val repository = NativeLibraryRepository(context)
         try {
