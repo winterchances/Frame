@@ -5,6 +5,7 @@ on:
     branches:
       - fix/audit-data-integrity
       - native-android
+      - fix/quality-threading-lifecycle
   workflow_dispatch:
 
 permissions:
