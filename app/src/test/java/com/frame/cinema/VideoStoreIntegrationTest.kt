@@ -738,7 +738,7 @@ class VideoStoreIntegrationTest {
             assertRejected(
                 listOf(
                     root,
-                    ReviewEntry(21L, 1L, "双重归属", 0f, 201L, standaloneGroupId = 20L)
+                    ReviewEntry(21L, 2L, "双重归属", 0f, 201L, standaloneGroupId = 20L)
                 )
             )
             assertRejected(
