@@ -343,6 +343,12 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         )
     }
 
+    @Synchronized fun videoDurationMs(id: Long): Long =
+        readableDatabase.rawQuery(
+            "SELECT duration_ms FROM videos WHERE id=?",
+            arrayOf(id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+
     @Synchronized fun updatePlayback(id: Long, positionMs: Long, durationMs: Long, ended: Boolean, lastPlayedAt: Long) {
         val position = positionMs.coerceAtLeast(0L)
         val completed = if (ended) 1 else 0
