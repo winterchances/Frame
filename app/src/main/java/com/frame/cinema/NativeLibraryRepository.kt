@@ -619,8 +619,15 @@ class NativeLibraryRepository(context: Context) {
             createdAssetFiles.forEach { it.delete() }
             throw error
         }
-        (oldThumbnails - store.allVideos().mapNotNull { it.thumbPath }.toSet())
-            .forEach { ThumbnailStore.delete(app, it) }
+        oldThumbnails.forEach { path ->
+            val stillReferenced = isReviewCoverReferenced(
+                candidatePath = path,
+                reviewCoverPaths = store.allReviews().map { it.coverPath },
+                movieReviewCoverPaths = store.allMovieReviews().map { it.coverPath },
+                videoThumbnailPaths = store.allVideos().map { it.thumbPath }
+            )
+            if (!stillReferenced) ThumbnailStore.delete(app, path)
+        }
         val currentReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
         (oldReviewCovers - currentReviewCovers).distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
@@ -648,7 +655,15 @@ class NativeLibraryRepository(context: Context) {
         val item = store.allVideos().firstOrNull { it.id == id } ?: return false
         val path = ThumbnailStore.saveCustomCover(app, source, id) ?: return false
         store.upsert(item.copy(thumbPath = path))
-        if (item.thumbPath != path) ThumbnailStore.delete(app, item.thumbPath)
+        if (item.thumbPath != path) {
+            val stillReferenced = isReviewCoverReferenced(
+                candidatePath = item.thumbPath,
+                reviewCoverPaths = store.allReviews().map { it.coverPath },
+                movieReviewCoverPaths = store.allMovieReviews().map { it.coverPath },
+                videoThumbnailPaths = store.allVideos().map { it.thumbPath }
+            )
+            if (!stillReferenced) ThumbnailStore.delete(app, item.thumbPath)
+        }
         return true
     }
 
@@ -719,8 +734,11 @@ class NativeLibraryRepository(context: Context) {
     fun clearUnusedCache(onComplete: (CacheCleanupResult) -> Unit) {
         thumbnailExecutor.execute {
             val result = runCatching {
-                val retainedThumbnails = store.allVideos().mapNotNull { it.thumbPath }
-                    .mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
+                val retainedThumbnails = (
+                    store.allVideos().mapNotNull { it.thumbPath } +
+                        store.allReviews().mapNotNull { it.coverPath } +
+                        store.allMovieReviews().mapNotNull { it.coverPath }
+                    ).mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
                     .toSet()
                 val retainedReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
                     store.allMovieReviews().mapNotNull { it.coverPath })
