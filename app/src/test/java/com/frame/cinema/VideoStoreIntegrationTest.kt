@@ -587,6 +587,32 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun replayingCompletedVideoKeepsWatchedHistoryAndStoresTheNewResumePoint() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(
+                video(90L).copy(
+                    progress = 100f,
+                    status = "watched",
+                    durationMs = 120_000L,
+                    playbackPositionMs = 0L,
+                    playbackCompleted = true
+                )
+            )
+
+            store.updatePlayback(90L, 24_000L, 120_000L, ended = false, lastPlayedAt = 600L)
+
+            val replaying = store.allVideos().single()
+            assertEquals("watched", replaying.status)
+            assertEquals(100f, replaying.progress, 0.001f)
+            assertEquals(24_000L, replaying.playbackPositionMs)
+            assertFalse(replaying.playbackCompleted)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun explicitlySettingWatchedVideoToPlayingAllowsProgressToAdvanceAgain() {
         val store = VideoStore(context)
         try {
