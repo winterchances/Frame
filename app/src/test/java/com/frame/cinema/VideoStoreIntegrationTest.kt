@@ -452,6 +452,26 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun clearingLibraryDropsPendingWatchTimeAndRejectsLaterOrphanedUpdates() {
+        val repository = NativeLibraryRepository(context)
+        val store = VideoStore(context)
+        try {
+            repository.update(video(85L))
+            repository.recordWatchTime(85L, 5_000L, 1_801_234_567_000L)
+
+            repository.clearAll()
+            repository.recordWatchTime(85L, 2_000L, 1_801_234_568_000L)
+            repository.flushWatchTime()
+
+            assertTrue(store.allVideos().isEmpty())
+            assertTrue(store.allWatchTimes().isEmpty())
+        } finally {
+            store.close()
+            repository.close()
+        }
+    }
+
+    @Test
     fun failedClearAllKeepsDatabaseRecordsAndTheirCoverFiles() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
