@@ -259,6 +259,38 @@ class ReviewDataIntegrityTest {
         assertFalse(hasValidBackupReviewOwnership(validVideo, listOf(root), listOf(movieReview(1L).copy(id = 0L))))
     }
 
+    @Test
+    fun legacyBackupsWithoutReviewsArrayRemainValid() {
+        val legacyVideo = video(7L).copy(
+            review = "旧版影片随记",
+            rating = 4f,
+            lastPlayedAt = 300L
+        )
+
+        // The legacy root-array import path supplies no explicit reviews array.
+        assertTrue(
+            hasValidBackupReviewOwnership(
+                videos = listOf(legacyVideo),
+                reviews = null,
+                movieReviews = emptyList()
+            )
+        )
+
+        // Older object backups also omit the reviews property entirely.
+        val json = com.google.gson.Gson().toJson(
+            mapOf("videos" to listOf(legacyVideo))
+        )
+        val restored = com.google.gson.Gson().fromJson(json, LibraryBackup::class.java)
+        assertNull(restored.reviews)
+        assertTrue(
+            hasValidBackupReviewOwnership(
+                videos = restored.videos,
+                reviews = restored.reviews,
+                movieReviews = restored.movieReviews.orEmpty()
+            )
+        )
+    }
+
     private fun createTempDirectory(prefix: String): File =
         java.nio.file.Files.createTempDirectory(prefix).toFile()
 }

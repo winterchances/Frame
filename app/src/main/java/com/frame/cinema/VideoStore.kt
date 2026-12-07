@@ -49,7 +49,7 @@ data class BackupAppPreferences(
 
 data class LibraryBackup(
     val videos: List<VideoItem>,
-    val reviews: List<ReviewEntry>,
+    val reviews: List<ReviewEntry>? = null,
     val categories: List<String>? = null,
     val watchTimes: List<BackupWatchTime>? = null,
     val folderSources: List<BackupFolderSource>? = null,

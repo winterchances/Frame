@@ -1021,18 +1021,8 @@ private fun FrameNativeApp(
                     val type = object : com.google.gson.reflect.TypeToken<List<VideoItem>>() {}.type
                     run {
                         val legacyVideos = gson.fromJson<List<VideoItem>>(root, type)
-                        LibraryBackup(
-                            legacyVideos,
-                            legacyVideos.filter { it.review.isNotBlank() }.map {
-                                ReviewEntry(
-                                    id = 0L,
-                                    videoId = it.id,
-                                    content = it.review,
-                                    rating = it.rating,
-                                    createdAt = it.lastPlayedAt.takeIf { time -> time > 0L } ?: it.addedAt
-                                )
-                            }
-                        )
+                        // Keep reviews null so the restore path can migrate legacy video.review fields.
+                        LibraryBackup(legacyVideos, reviews = null)
                     }
                 } else {
                     gson.fromJson(root, LibraryBackup::class.java)
@@ -1069,7 +1059,7 @@ private fun FrameNativeApp(
                 imported.movieReviews
             )
             val importedVideoIds = imported.videos.map { it.id }.toSet()
-            val importedStandaloneIds = imported.reviews
+            val importedStandaloneIds = imported.reviews.orEmpty()
                 .filter { it.videoId == null && it.standaloneGroupId == null }
                 .map { it.id }
                 .toSet()

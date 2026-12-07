@@ -30,21 +30,35 @@ internal fun isReviewCoverReferenced(
 
 internal fun hasValidBackupReviewOwnership(
     videos: List<VideoItem>,
-    reviews: List<ReviewEntry>,
+    reviews: List<ReviewEntry>?,
     movieReviews: List<MovieReviewEntry>
 ): Boolean {
-    if (reviews.any { it.id <= 0L } ||
-        reviews.map { it.id }.distinct().size != reviews.size ||
+    // Older backups stored notes directly on VideoItem and had no reviews array.
+    // Use synthetic positive IDs for validation only; the restore layer lets SQLite
+    // assign fresh IDs when it migrates those legacy notes.
+    val reviewsToValidate = reviews ?: videos.filter { it.review.isNotBlank() }
+        .mapIndexed { index, video ->
+            ReviewEntry(
+                id = index.toLong() + 1L,
+                videoId = video.id,
+                content = video.review,
+                rating = video.rating,
+                createdAt = video.lastPlayedAt.takeIf { it > 0L } ?: video.addedAt
+            )
+        }
+
+    if (reviewsToValidate.any { it.id <= 0L } ||
+        reviewsToValidate.map { it.id }.distinct().size != reviewsToValidate.size ||
         movieReviews.any { it.id <= 0L } ||
         movieReviews.map { it.id }.distinct().size != movieReviews.size
     ) return false
 
     val videoIds = videos.mapTo(mutableSetOf()) { it.id }
-    val standaloneRootIds = reviews.asSequence()
+    val standaloneRootIds = reviewsToValidate.asSequence()
         .filter { it.videoId == null && it.standaloneGroupId == null }
         .mapTo(mutableSetOf()) { it.id }
 
-    if (reviews.any { review ->
+    if (reviewsToValidate.any { review ->
             review.content.isBlank() || when {
                 review.videoId != null && review.standaloneGroupId != null -> true
                 review.videoId != null -> review.videoId !in videoIds
