@@ -419,6 +419,30 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 review.standaloneReviewId in validStandaloneIds
             }
         }) { "备份影评关联无效" }
+        require(folderSources.map { it.videoId }.distinct().size == folderSources.size) {
+            "备份文件夹来源重复"
+        }
+        require(folderSources.all {
+            it.videoId in videoIds && it.source.treeUri.isNotBlank()
+        }) { "备份文件夹来源关联无效" }
+        require(subtitlePreferences.map { it.videoId }.distinct().size == subtitlePreferences.size) {
+            "备份字幕设置重复"
+        }
+        require(subtitlePreferences.all {
+            it.videoId in videoIds && (it.preference.selectedUri == null || it.preference.selectedUri.isNotBlank())
+        }) { "备份字幕设置关联无效" }
+        require(subtitleTracks.map { it.videoId to it.track.uri }.distinct().size == subtitleTracks.size) {
+            "备份字幕轨道重复"
+        }
+        require(subtitleTracks.all {
+            it.videoId in videoIds && it.track.uri.isNotBlank() && it.track.name.isNotBlank()
+        }) { "备份字幕轨道关联无效" }
+        require(watchTimes.map { it.videoId to it.dayKey }.distinct().size == watchTimes.size) {
+            "备份观看时长记录重复"
+        }
+        require(watchTimes.all {
+            it.dayKey.isNotBlank() && it.durationMs > 0L && (it.videoId == -1L || it.videoId in videoIds)
+        }) { "备份观看时长记录关联无效" }
 
         val db = writableDatabase
         db.beginTransaction()
