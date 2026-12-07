@@ -904,22 +904,55 @@ private fun FrameNativeApp(
     }
 
     val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val count = repository.importUris(uris, onMetadataReady = { refresh() })
-        refresh()
-        notify("已导入 $count 个视频")
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    repository.importUris(uris, onMetadataReady = { refresh() })
+                }
+            }
+            result.onSuccess { count ->
+                refresh()
+                notify("已导入 $count 个视频")
+            }.onFailure { error ->
+                Log.e("Frame", "Unable to import selected videos", error)
+                notify("导入失败，请重试")
+            }
+        }
         sheet = SheetType.NONE
     }
     val galleryPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
-        val count = repository.importUris(uris, onMetadataReady = { refresh() })
-        refresh()
-        notify("已从相册导入 $count 个视频")
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    repository.importUris(uris, onMetadataReady = { refresh() })
+                }
+            }
+            result.onSuccess { count ->
+                refresh()
+                notify("已从相册导入 $count 个视频")
+            }.onFailure { error ->
+                Log.e("Frame", "Unable to import gallery videos", error)
+                notify("导入失败，请重试")
+            }
+        }
         sheet = SheetType.NONE
     }
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            val count = repository.importFolder(uri) { refresh() }
-            refresh()
-            notify("已扫描并导入 $count 个视频")
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) {
+                        repository.importFolder(uri) { refresh() }
+                    }
+                }
+                result.onSuccess { count ->
+                    refresh()
+                    notify("已扫描并导入 $count 个视频")
+                }.onFailure { error ->
+                    Log.e("Frame", "Unable to scan selected video folder", error)
+                    notify("扫描失败，请重试")
+                }
+            }
         }
         sheet = SheetType.NONE
     }
