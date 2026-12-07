@@ -226,6 +226,39 @@ class ReviewDataIntegrityTest {
         )
     }
 
+
+    @Test
+    fun backupReviewOwnershipRejectsConflictingOwnersInvalidIdsAndDuplicateIds() {
+        val validVideo = listOf(video(1L))
+        val root = standaloneRoot(20L)
+        val doubleOwned = ReviewEntry(
+            id = 21L,
+            videoId = 1L,
+            content = "双重归属",
+            createdAt = 1L,
+            standaloneGroupId = 20L
+        )
+        val standaloneChild = ReviewEntry(
+            id = 21L,
+            videoId = null,
+            content = "子记录",
+            createdAt = 1L,
+            standaloneGroupId = 20L
+        )
+
+        assertFalse(hasValidBackupReviewOwnership(validVideo, listOf(root, doubleOwned), emptyList()))
+        assertFalse(hasValidBackupReviewOwnership(emptyList(), listOf(standaloneRoot(0L)), emptyList()))
+        assertFalse(
+            hasValidBackupReviewOwnership(
+                emptyList(),
+                listOf(root, standaloneChild),
+                listOf(movieReview(videoId = 0L, standaloneReviewId = 0L))
+            )
+        )
+        assertFalse(hasValidBackupReviewOwnership(validVideo, listOf(root, root.copy(content = "重复 ID")), emptyList()))
+        assertFalse(hasValidBackupReviewOwnership(validVideo, listOf(root), listOf(movieReview(1L).copy(id = 0L))))
+    }
+
     private fun createTempDirectory(prefix: String): File =
         java.nio.file.Files.createTempDirectory(prefix).toFile()
 }

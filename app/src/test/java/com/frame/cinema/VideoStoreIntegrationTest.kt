@@ -709,6 +709,78 @@ class VideoStoreIntegrationTest {
         }
     }
 
+
+    @Test
+    fun replaceAllRejectsInvalidReviewOwnershipAndPreservesExistingData() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = listOf(video(1L)),
+                categories = listOf("我的最爱", "原分类", "全部分类"),
+                reviews = listOf(ReviewEntry(10L, 1L, "原随记", 0f, 100L))
+            )
+
+            fun assertRejected(reviews: List<ReviewEntry>, movieReviews: List<MovieReviewEntry>? = null) {
+                val failure = runCatching {
+                    store.replaceAll(
+                        videos = listOf(video(2L)),
+                        categories = listOf("新分类", "全部分类"),
+                        reviews = reviews,
+                        movieReviews = movieReviews
+                    )
+                }.exceptionOrNull()
+                assertTrue("Invalid review ownership must be rejected", failure is IllegalArgumentException)
+                assertEquals(listOf(1L), store.allVideos().map { it.id })
+                assertEquals("原随记", store.allReviews().single().content)
+            }
+
+            val root = ReviewEntry(20L, null, "独立根记录", 0f, 200L)
+            assertRejected(
+                listOf(
+                    root,
+                    ReviewEntry(21L, 1L, "双重归属", 0f, 201L, standaloneGroupId = 20L)
+                )
+            )
+            assertRejected(
+                listOf(
+                    ReviewEntry(0L, null, "零 ID 根记录", 0f, 200L),
+                    ReviewEntry(21L, null, "子记录", 0f, 201L, standaloneGroupId = 0L)
+                )
+            )
+            assertRejected(
+                listOf(root),
+                listOf(MovieReviewEntry(0L, 0L, content = "零引用影评", createdAt = 210L, standaloneReviewId = 0L))
+            )
+            assertRejected(listOf(root.copy(id = 0L)))
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun replaceAllKeepsLegacyVideoNotesWhenReviewsArrayIsMissing() {
+        val store = VideoStore(context)
+        try {
+            val legacyVideo = video(3L).copy(
+                review = "旧版备份中的影片随记",
+                rating = 4f,
+                lastPlayedAt = 300L
+            )
+            store.replaceAll(
+                videos = listOf(legacyVideo),
+                categories = listOf("全部分类"),
+                reviews = null
+            )
+            val restored = store.allReviews().single()
+            assertEquals(3L, restored.videoId)
+            assertEquals("旧版备份中的影片随记", restored.content)
+            assertEquals(300L, restored.createdAt)
+            assertTrue(restored.id > 0L)
+        } finally {
+            store.close()
+        }
+    }
+
     private fun video(id: Long) = VideoItem(
         id = id,
         uri = "content://video/$id",

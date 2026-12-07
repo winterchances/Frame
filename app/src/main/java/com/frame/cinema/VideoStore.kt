@@ -422,26 +422,37 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
         require(videos.map { it.id }.distinct().size == videos.size) { "备份影片 ID 重复" }
         require(videos.map { it.uri }.distinct().size == videos.size) { "备份影片 URI 重复" }
-        require(restoredReviews.filter { it.id > 0L }.map { it.id }.distinct().size == restoredReviews.count { it.id > 0L }) {
-            "备份随记 ID 重复"
+        // Explicit backup IDs are required for stable standalone ownership links.
+        // Legacy backups without a reviews array synthesize video notes with auto IDs.
+        if (reviews != null) {
+            require(restoredReviews.all { it.id > 0L } &&
+                restoredReviews.map { it.id }.distinct().size == restoredReviews.size) {
+                "备份随记 ID 无效或重复"
+            }
         }
-        require(movieReviews.orEmpty().filter { it.id > 0L }.map { it.id }.distinct().size == movieReviews.orEmpty().count { it.id > 0L }) {
-            "备份影评 ID 重复"
+        require(movieReviews.orEmpty().all { it.id > 0L } &&
+            movieReviews.orEmpty().map { it.id }.distinct().size == movieReviews.orEmpty().size) {
+            "备份影评 ID 无效或重复"
         }
         val videoIds = videos.mapTo(mutableSetOf()) { it.id }
-        val validStandaloneIds = restoredReviews.filter {
-            it.videoId == null && it.standaloneGroupId == null
-        }.map { it.id }.toSet()
+        val validStandaloneIds = restoredReviews.asSequence()
+            .filter { it.videoId == null && it.standaloneGroupId == null && it.id > 0L }
+            .map { it.id }
+            .toSet()
         require(restoredReviews.all { review ->
-            review.content.isNotBlank() &&
-                (review.videoId == null || review.videoId in videoIds) &&
-                (review.standaloneGroupId == null || review.standaloneGroupId in validStandaloneIds)
+            review.content.isNotBlank() && when {
+                review.videoId != null && review.standaloneGroupId != null -> false
+                review.videoId != null -> review.videoId in videoIds
+                review.standaloneGroupId != null ->
+                    review.id > 0L && review.standaloneGroupId in validStandaloneIds
+                else -> review.id > 0L
+            }
         }) { "备份随记关联无效" }
         require(movieReviews.orEmpty().all { review ->
             review.content.isNotBlank() && if (review.standaloneReviewId == null) {
                 review.videoId in videoIds
             } else {
-                review.standaloneReviewId in validStandaloneIds
+                review.standaloneReviewId > 0L && review.standaloneReviewId in validStandaloneIds
             }
         }) { "备份影评关联无效" }
         require(folderSources.map { it.videoId }.distinct().size == folderSources.size) {

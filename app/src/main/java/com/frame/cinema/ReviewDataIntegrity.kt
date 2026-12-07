@@ -33,24 +33,32 @@ internal fun hasValidBackupReviewOwnership(
     reviews: List<ReviewEntry>,
     movieReviews: List<MovieReviewEntry>
 ): Boolean {
+    if (reviews.any { it.id <= 0L } ||
+        reviews.map { it.id }.distinct().size != reviews.size ||
+        movieReviews.any { it.id <= 0L } ||
+        movieReviews.map { it.id }.distinct().size != movieReviews.size
+    ) return false
+
     val videoIds = videos.mapTo(mutableSetOf()) { it.id }
     val standaloneRootIds = reviews.asSequence()
         .filter { it.videoId == null && it.standaloneGroupId == null }
         .mapTo(mutableSetOf()) { it.id }
 
-    if (reviews.any {
-            it.content.isBlank() ||
-                (it.videoId != null && it.videoId !in videoIds) ||
-                (it.standaloneGroupId != null && it.standaloneGroupId !in standaloneRootIds)
-        }) {
-        return false
-    }
+    if (reviews.any { review ->
+            review.content.isBlank() || when {
+                review.videoId != null && review.standaloneGroupId != null -> true
+                review.videoId != null -> review.videoId !in videoIds
+                review.standaloneGroupId != null ->
+                    review.standaloneGroupId !in standaloneRootIds
+                else -> review.id !in standaloneRootIds
+            }
+        }) return false
 
     return movieReviews.all { review ->
         review.content.isNotBlank() && if (review.standaloneReviewId == null) {
             review.videoId in videoIds
         } else {
-            review.standaloneReviewId in standaloneRootIds
+            review.standaloneReviewId > 0L && review.standaloneReviewId in standaloneRootIds
         }
     }
 }
