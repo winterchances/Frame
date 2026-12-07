@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -15,6 +16,7 @@ import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
+import java.util.concurrent.Executors
 
 /** Owns playback independently of the Activity so audio can continue in the background. */
 @OptIn(UnstableApi::class)
@@ -22,29 +24,30 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private lateinit var playbackRepository: NativeLibraryRepository
     private val progressHandler = Handler(Looper.getMainLooper())
+    private val progressExecutor = Executors.newSingleThreadExecutor()
+    private var isDestroying = false
     private val progressSaveRunnable = object : Runnable {
         override fun run() {
+            if (isDestroying) return
             mediaSession?.player?.let(::savePlaybackProgress)
             progressHandler.postDelayed(this, 5_000L)
         }
     }
 
+    // Snapshot Media3 state on its application thread; persist only immutable values off-thread.
     private fun savePlaybackProgress(player: Player) {
-        val mediaId = player.currentMediaItem?.mediaId
-        val videoId = mediaId?.toLongOrNull() ?: return
+        if (isDestroying) return
+        val videoId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
         if (player.playbackState != Player.STATE_READY &&
             player.playbackState != Player.STATE_ENDED
         ) return
 
-        val durationMs = player.duration.takeIf {
-            it > 0L && it != androidx.media3.common.C.TIME_UNSET
-        } ?: playbackRepository.backupVideos()
-            .firstOrNull { it.id == videoId }?.durationMs ?: 0L
-
         savePlaybackProgress(
             videoId,
             player.currentPosition,
-            durationMs,
+            player.duration.takeIf {
+                it > 0L && it != androidx.media3.common.C.TIME_UNSET
+            } ?: 0L,
             player.playbackState == Player.STATE_ENDED
         )
     }
@@ -55,12 +58,21 @@ class PlaybackService : MediaSessionService() {
         durationMs: Long,
         ended: Boolean
     ) {
-        playbackRepository.updatePlayback(
-            videoId,
-            positionMs.coerceAtLeast(0L),
-            durationMs.coerceAtLeast(0L),
-            ended
-        )
+        if (isDestroying) return
+        progressExecutor.execute {
+            runCatching {
+                val resolvedDurationMs = durationMs.takeIf { it > 0L }
+                    ?: playbackRepository.videoDurationMs(videoId)
+                playbackRepository.updatePlayback(
+                    videoId,
+                    positionMs.coerceAtLeast(0L),
+                    resolvedDurationMs.coerceAtLeast(0L),
+                    ended
+                )
+            }.onFailure { error ->
+                Log.e("PlaybackService", "Unable to persist playback progress for video $videoId", error)
+            }
+        }
     }
 
     private val rewindCommand = SessionCommand("com.frame.cinema.REWIND_15", Bundle.EMPTY)
@@ -98,12 +110,10 @@ class PlaybackService : MediaSessionService() {
                 val oldVideoId = oldPosition.mediaItem?.mediaId?.toLongOrNull()
                 val newVideoId = newPosition.mediaItem?.mediaId?.toLongOrNull()
                 if (oldVideoId != null && oldVideoId != newVideoId) {
-                    val oldDurationMs = playbackRepository.backupVideos()
-                        .firstOrNull { it.id == oldVideoId }?.durationMs ?: 0L
                     savePlaybackProgress(
                         oldVideoId,
                         oldPosition.positionMs,
-                        oldDurationMs,
+                        0L,
                         reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
                     )
                 } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
@@ -216,10 +226,17 @@ class PlaybackService : MediaSessionService() {
         progressHandler.removeCallbacks(progressSaveRunnable)
         mediaSession?.let { session ->
             savePlaybackProgress(session.player)
+            isDestroying = true
             session.player.release()
             session.release()
+        } ?: run {
+            isDestroying = true
         }
-        if (::playbackRepository.isInitialized) playbackRepository.close()
+        if (::playbackRepository.isInitialized) {
+            // Drain queued progress writes before repository shutdown.
+            progressExecutor.execute { playbackRepository.close() }
+            progressExecutor.shutdown()
+        }
         mediaSession = null
         super.onDestroy()
     }
