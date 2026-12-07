@@ -452,6 +452,34 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun explicitlySettingWatchedVideoToPlayingAllowsProgressToAdvanceAgain() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(
+                video(89L).copy(
+                    progress = 100f,
+                    status = "watched",
+                    durationMs = 120_000L,
+                    playbackPositionMs = 0L,
+                    playbackCompleted = true
+                )
+            )
+
+            val watched = store.allVideos().single()
+            store.upsert(watched.copy(status = "playing"))
+            store.updatePlayback(89L, 15_000L, 120_000L, ended = false, lastPlayedAt = 500L)
+
+            val replaying = store.allVideos().single()
+            assertEquals("playing", replaying.status)
+            assertEquals(12.5f, replaying.progress, 0.001f)
+            assertEquals(15_000L, replaying.playbackPositionMs)
+            assertFalse(replaying.playbackCompleted)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun closingRepositoryFlushesPendingWatchTimeBelowBatchThreshold() {
         val repository = NativeLibraryRepository(context)
         val timestamp = 1_801_234_567_000L
