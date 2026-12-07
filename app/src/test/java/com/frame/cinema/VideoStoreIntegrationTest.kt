@@ -452,6 +452,27 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun savingZeroPlaybackPositionClearsThePreviousResumePoint() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(video(10L).copy(durationMs = 120_000L))
+            store.updatePlayback(10L, 45_000L, 120_000L, ended = false, lastPlayedAt = 100L)
+            assertEquals(45_000L, store.allVideos().single().playbackPositionMs)
+
+            store.updatePlayback(10L, 0L, 120_000L, ended = false, lastPlayedAt = 200L)
+
+            val reset = store.allVideos().single()
+            assertEquals(0L, reset.playbackPositionMs)
+            assertEquals(0f, reset.progress, 0.001f)
+            assertEquals("playing", reset.status)
+            assertFalse(reset.playbackCompleted)
+            assertEquals(200L, reset.lastPlayedAt)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun playbackProgressSurvivesReopenAndCompletionIsPersisted() {
         val firstStore = VideoStore(context)
         firstStore.upsert(video(9L).copy(durationMs = 120_000L))
