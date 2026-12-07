@@ -465,7 +465,13 @@ class VideoStoreIntegrationTest {
         }
         try {
             repository.update(video(86L).copy(thumbPath = thumbnail.absolutePath))
-            repository.addReview(86L, "保留的随记", 0f)
+            store.addReview(
+                videoId = 86L,
+                content = "保留的随记",
+                rating = 0f,
+                createdAt = 1_801_234_567_000L,
+                coverPath = reviewCover.absolutePath
+            )
             repository.recordWatchTime(86L, 6_000L, 1_801_234_567_000L)
             repository.flushWatchTime()
 
