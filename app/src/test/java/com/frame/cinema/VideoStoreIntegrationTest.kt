@@ -452,6 +452,23 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun reimportingPreviouslyDeletedVideoRestoresItsPlayableLibraryState() {
+        val repository = NativeLibraryRepository(context)
+        try {
+            val deleted = video(87L).copy(isInLibrary = false, fileDeleted = true)
+            repository.update(deleted)
+
+            assertEquals(1, repository.importUris(listOf(android.net.Uri.parse(deleted.uri))))
+
+            val restored = repository.backupVideos().single()
+            assertEquals(true, restored.isInLibrary)
+            assertFalse(restored.fileDeleted)
+        } finally {
+            repository.close()
+        }
+    }
+
+    @Test
     fun explicitlySettingWatchedVideoToPlayingAllowsProgressToAdvanceAgain() {
         val store = VideoStore(context)
         try {
