@@ -113,6 +113,34 @@ class ReviewDataIntegrityTest {
     }
 
     @Test
+    fun sharedThumbnailIsRetainedWhenMovieReviewOrAnotherVideoReferencesIt() {
+        val directory = createTempDirectory("frame-thumbnail-shared")
+        try {
+            val cover = File(directory, "shared.jpg").apply { writeText("cover") }
+            val alias = File(directory, "nested/../shared.jpg").path
+
+            assertTrue(
+                isReviewCoverReferenced(
+                    candidatePath = cover.path,
+                    reviewCoverPaths = emptyList(),
+                    movieReviewCoverPaths = listOf(alias),
+                    videoThumbnailPaths = emptyList()
+                )
+            )
+            assertTrue(
+                isReviewCoverReferenced(
+                    candidatePath = cover.path,
+                    reviewCoverPaths = emptyList(),
+                    movieReviewCoverPaths = emptyList(),
+                    videoThumbnailPaths = listOf(alias)
+                )
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun backupSchemaVersionKeepsLegacyCompatibilityAndRejectsFutureVersions() {
         val gson = com.google.gson.Gson()
         val legacy = gson.fromJson(
