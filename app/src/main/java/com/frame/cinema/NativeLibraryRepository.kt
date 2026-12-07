@@ -38,6 +38,7 @@ class NativeLibraryRepository(context: Context) {
     private val store = VideoStore(app)
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
     private val pendingWatchTimes = linkedMapOf<Pair<Long, String>, Long>()
+    private var closed = false
     private var pendingWatchTimeTotalMs = 0L
 
     fun videos(): List<VideoItem> = store.libraryVideos()
@@ -827,6 +828,8 @@ class NativeLibraryRepository(context: Context) {
         return store.watchTimeSince(firstDay)
     }
 
+    fun videoDurationMs(id: Long): Long = store.videoDurationMs(id)
+
     fun updatePlayback(id: Long, positionMs: Long, durationMs: Long, ended: Boolean = false) {
         store.updatePlayback(id, positionMs, durationMs, ended, System.currentTimeMillis())
     }
@@ -845,9 +848,14 @@ class NativeLibraryRepository(context: Context) {
         return if (bytes > 0) String.format(Locale.getDefault(), "%.1f MB", bytes / 1048576f) else ""
     }
 
-    fun close() {
-        flushWatchTime()
+    @Synchronized fun close() {
+        if (closed) return
+        closed = true
+        // Flush pending watch time and close SQLite after queued thumbnail/cache tasks finish.
+        thumbnailExecutor.execute {
+            flushWatchTime()
+            store.close()
+        }
         thumbnailExecutor.shutdown()
-        store.close()
     }
 }
