@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/audit-data-integrity
+      - native-android
   workflow_dispatch:
 
 permissions:
