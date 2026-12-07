@@ -39,6 +39,8 @@ class NativeLibraryRepository(context: Context) {
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
     private val pendingWatchTimes = linkedMapOf<Pair<Long, String>, Long>()
     private var closed = false
+    private var activeImports = 0
+    private var backgroundCloseScheduled = false
     private var pendingWatchTimeTotalMs = 0L
 
     fun videos(): List<VideoItem> = store.libraryVideos()
@@ -319,6 +321,19 @@ class NativeLibraryRepository(context: Context) {
         onMetadataReady: () -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
     ): Int {
+        if (!beginImport()) return 0
+        return try {
+            importUrisInternal(uris, onMetadataReady, folderSources)
+        } finally {
+            finishImport()
+        }
+    }
+
+    private fun importUrisInternal(
+        uris: List<Uri>,
+        onMetadataReady: () -> Unit,
+        folderSources: Map<String, VideoFolderSource>
+    ): Int {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
@@ -379,6 +394,15 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int {
+        if (!beginImport()) return 0
+        return try {
+            importFolderInternal(treeUri, onMetadataReady)
+        } finally {
+            finishImport()
+        }
+    }
+
+    private fun importFolderInternal(treeUri: Uri, onMetadataReady: () -> Unit): Int {
         val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val readWritePersisted = runCatching {
             app.contentResolver.takePersistableUriPermission(treeUri, requestedFlags)
@@ -420,7 +444,7 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         collect(root, "")
-        return importUris(files, onMetadataReady, folderSources)
+        return importUrisInternal(files, onMetadataReady, folderSources)
     }
 
     fun subtitlePreference(videoId: Long): SubtitlePreference = store.subtitlePreference(videoId)
@@ -848,14 +872,31 @@ class NativeLibraryRepository(context: Context) {
         return if (bytes > 0) String.format(Locale.getDefault(), "%.1f MB", bytes / 1048576f) else ""
     }
 
-    @Synchronized fun close() {
-        if (closed) return
-        closed = true
-        // Flush pending watch time and close SQLite after queued thumbnail/cache tasks finish.
+    @Synchronized private fun beginImport(): Boolean {
+        if (closed) return false
+        activeImports++
+        return true
+    }
+
+    @Synchronized private fun finishImport() {
+        activeImports = (activeImports - 1).coerceAtLeast(0)
+        if (closed && activeImports == 0) scheduleBackgroundClose()
+    }
+
+    @Synchronized private fun scheduleBackgroundClose() {
+        if (backgroundCloseScheduled) return
+        backgroundCloseScheduled = true
+        // The close task runs after all queued thumbnail/cache tasks and after active imports finish.
         thumbnailExecutor.execute {
             flushWatchTime()
             store.close()
         }
         thumbnailExecutor.shutdown()
+    }
+
+    @Synchronized fun close() {
+        if (closed) return
+        closed = true
+        if (activeImports == 0) scheduleBackgroundClose()
     }
 }
