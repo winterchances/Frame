@@ -785,10 +785,10 @@ class NativeLibraryRepository(context: Context) {
     }
     fun clearAll() {
         flushWatchTime()
-        store.allVideos().forEach { ThumbnailStore.delete(app, it.thumbPath) }
-        File(app.filesDir, "review_covers").deleteRecursively()
+        val thumbnailPaths = store.allVideos().mapNotNull { it.thumbPath }
         store.clear()
-        store.clearWatchTime()
+        thumbnailPaths.forEach { ThumbnailStore.delete(app, it) }
+        File(app.filesDir, "review_covers").deleteRecursively()
         ThumbnailStore.clear(app)
         store.saveCategories(listOf("全部分类", "我的最爱"))
     }
