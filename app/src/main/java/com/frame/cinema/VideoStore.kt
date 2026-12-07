@@ -309,6 +309,31 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
 
     @Synchronized fun libraryVideos(): List<VideoItem> = allVideos().filter { it.isInLibrary != false }
 
+    @Synchronized fun clearRecentTimestamp(id: Long) {
+        writableDatabase.update(
+            "videos",
+            ContentValues().apply { put("last_played_at", 0L) },
+            "id=?",
+            arrayOf(id.toString())
+        )
+    }
+
+    @Synchronized fun clearRecentTimestamps() {
+        writableDatabase.execSQL("UPDATE videos SET last_played_at = 0")
+    }
+
+    @Synchronized fun updateImportedMediaMetadata(id: Long, thumbnailPath: String?, durationMs: Long) {
+        writableDatabase.execSQL(
+            """
+            UPDATE videos SET
+                thumb_path = CASE WHEN thumb_path IS NULL THEN ? ELSE thumb_path END,
+                duration_ms = CASE WHEN ? > 0 THEN ? ELSE duration_ms END
+            WHERE id = ?
+            """.trimIndent(),
+            arrayOf(thumbnailPath, durationMs, durationMs, id)
+        )
+    }
+
     @Synchronized fun setInLibrary(id: Long, inLibrary: Boolean) {
         writableDatabase.update(
             "videos",
