@@ -329,8 +329,8 @@ class NativeLibraryRepository(context: Context) {
             val existing = store.allVideos().firstOrNull { it.uri == uri.toString() }
             if (existing != null) {
                 folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
-                if (existing.isInLibrary == false) {
-                    store.setInLibrary(existing.id, true)
+                if (existing.isInLibrary == false || existing.fileDeleted) {
+                    store.upsert(existing.copy(isInLibrary = true, fileDeleted = false))
                     added++
                 }
                 return@forEach
