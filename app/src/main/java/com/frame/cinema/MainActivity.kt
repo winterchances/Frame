@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -13,24 +14,37 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,17 +56,23 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -148,7 +168,7 @@ private val PageBg = Color(0xFFF5F5F7)
 private val MainText = Color(0xFF1A1A1A)
 private val ThemeTeal = Color(0xFF7FB5B1)
 private val MutedText = Color(0xFF888888)
-private val Glass = Color.White.copy(alpha = .88f)
+private val Glass = Color.White.copy(alpha = .85f)
 
 private enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片库"), RECENT("最近"), RECORDS("记录") }
 private enum class SheetType { NONE, IMPORT, SETTINGS, SORT, GRID, CATEGORIES, SEARCH, RECORD_SEARCH, RECORD_SORT, VIDEO_ACTIONS, RENAME, MOVE, NOTE, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT }
@@ -227,8 +247,10 @@ private fun FrameNativeApp(
     val context = LocalContext.current
     var page by remember { mutableStateOf(MainPage.HOME) }
     var sheet by remember { mutableStateOf(SheetType.NONE) }
+    var sheetKeyboardUp by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<VideoItem?>(null) }
     var videos by remember { mutableStateOf(repository.videos()) }
+    var weeklyWatchTimeMs by remember { mutableLongStateOf(repository.weeklyWatchTimeMs()) }
     var categories by remember { mutableStateOf(repository.categories()) }
     var status by remember { mutableStateOf("全部") }
     var category by remember { mutableStateOf("全部分类") }
@@ -248,6 +270,7 @@ private fun FrameNativeApp(
     LaunchedEffect(Unit) {
         allowBackground = preferences.getBoolean("allow_background", true)
         keepAwake = preferences.getBoolean("keep_awake", true)
+        onBackgroundPlaybackChanged(allowBackground)
         onKeepAwake(keepAwake)
     }
     var playing by remember { mutableStateOf<VideoItem?>(null) }
@@ -257,8 +280,9 @@ private fun FrameNativeApp(
     var controlsVisible by remember { mutableStateOf(true) }
     var locked by remember { mutableStateOf(false) }
     var toast by remember { mutableStateOf("") }
+    val sheetBlur = if (sheet == SheetType.NONE) 0.dp else 5.dp
 
-    fun refresh() { videos = repository.videos(); categories = repository.categories() }
+    fun refresh() { videos = repository.videos(); categories = repository.categories(); weeklyWatchTimeMs = repository.weeklyWatchTimeMs() }
     fun notify(message: String) { toast = message }
     fun playVideo(item: VideoItem) {
         speedIndex = 0
@@ -291,28 +315,52 @@ private fun FrameNativeApp(
     }
 
     LaunchedEffect(toast) { if (toast.isNotBlank()) { delay(2100); toast = "" } }
+    LaunchedEffect(sheet) { if (sheet == SheetType.NONE) sheetKeyboardUp = false }
 
-    Box(Modifier.fillMaxSize().background(PageBg)) {
+    Box(
+        Modifier.fillMaxSize().background(PageBg)
+            .pointerInput(page, sheet, playing) {
+                var horizontalDistance = 0f
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (sheet == SheetType.NONE && playing == null) {
+                            horizontalDistance += dragAmount
+                        }
+                    },
+                    onDragEnd = {
+                        if (sheet == SheetType.NONE && playing == null && kotlin.math.abs(horizontalDistance) > 50f) {
+                            val next = when {
+                                horizontalDistance < 0f -> MainPage.values().getOrNull(MainPage.values().indexOf(page) + 1)
+                                else -> MainPage.values().getOrNull(MainPage.values().indexOf(page) - 1)
+                            }
+                            if (next != null) { page = next; showFab = false }
+                        }
+                        horizontalDistance = 0f
+                    },
+                    onDragCancel = { horizontalDistance = 0f }
+                )
+            }
+    ) {
         if (playing == null) {
-            Scaffold(
-                containerColor = PageBg,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = { BottomPillNavigation(page) { page = it; showFab = false } }
-            ) { insets ->
-                Box(Modifier.fillMaxSize().padding(bottom = insets.calculateBottomPadding())) {
-                    androidx.compose.animation.AnimatedContent(
-                        targetState = page,
-                        transitionSpec = {
-                            androidx.compose.animation.slideInHorizontally(animationSpec = tween(260)) { it / 5 } +
-                                androidx.compose.animation.fadeIn(tween(220)) togetherWith
-                                androidx.compose.animation.slideOutHorizontally(animationSpec = tween(220)) { -it / 5 } +
-                                androidx.compose.animation.fadeOut(tween(180))
-                        },
-                        label = "frame-page"
-                    ) { target ->
-                        when (target) {
+            Box(Modifier.fillMaxSize()) {
+                androidx.compose.animation.AnimatedContent(
+                    modifier = Modifier.fillMaxSize().blur(sheetBlur),
+                    targetState = page,
+                    transitionSpec = {
+                        val forward = targetState.ordinal > initialState.ordinal
+                        (androidx.compose.animation.slideInHorizontally(
+                            animationSpec = tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, 1f, .5f, 1f))
+                        ) { fullWidth -> if (forward) fullWidth else -fullWidth } ) togetherWith
+                            androidx.compose.animation.slideOutHorizontally(
+                                animationSpec = tween(350, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, 1f, .5f, 1f))
+                            ) { fullWidth -> if (forward) -fullWidth else fullWidth }
+                    },
+                    label = "frame-page"
+                ) { target ->
+                    when (target) {
                             MainPage.HOME -> HomePage(
                                 videos = videos,
+                                weeklyWatchTimeMs = weeklyWatchTimeMs,
                                 onSettings = { sheet = SheetType.SETTINGS },
                                 onVideo = { selected = it; playVideo(it) }
                             )
@@ -343,27 +391,71 @@ private fun FrameNativeApp(
                             )
                         }
                     }
-                }
+            }
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
+                BottomPillNavigation(page, sheetBlur) { page = it; showFab = false }
             }
             Column(
-                Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
-                horizontalAlignment = Alignment.End,
+                Modifier.align(Alignment.BottomEnd).blur(sheetBlur).padding(end = 16.dp, bottom = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                AnimatedVisibility(showFab) {
-                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        FabAction(Icons.Outlined.Search, "搜索") { sheet = SheetType.SEARCH; showFab = false }
-                        FabAction(Icons.Outlined.Add, "导入视频") { sheet = SheetType.IMPORT; showFab = false }
+                val fabEasing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)
+                val searchProgress by animateFloatAsState(
+                    if (showFab) 1f else 0f,
+                    tween(300, delayMillis = 50, easing = fabEasing),
+                    label = "fab-search-progress"
+                )
+                val importProgress by animateFloatAsState(
+                    if (showFab) 1f else 0f,
+                    tween(300, delayMillis = 100, easing = fabEasing),
+                    label = "fab-import-progress"
+                )
+                val fabRotation by animateFloatAsState(
+                    if (showFab) 45f else 0f,
+                    tween(300, easing = fabEasing),
+                    label = "fab-rotation"
+                )
+                Box(
+                    Modifier.size(48.dp)
+                        .graphicsLayer {
+                            alpha = searchProgress
+                            scaleX = .5f + .5f * searchProgress
+                            scaleY = .5f + .5f * searchProgress
+                            translationY = 20.dp.toPx() * (1f - searchProgress)
+                        }
+                        .then(if (showFab) Modifier.noRippleClickable { search = ""; sheet = SheetType.SEARCH; showFab = false } else Modifier),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(48.dp).shadow(4.dp, CircleShape, ambientColor = ThemeTeal.copy(alpha = .4f), spotColor = ThemeTeal.copy(alpha = .4f)).clip(CircleShape).background(ThemeTeal), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Search, "搜索", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
                 }
-                val fabRotation by animateFloatAsState(if (showFab) 45f else 0f, tween(300), label = "fab-rotation")
-                Surface(
-                    modifier = Modifier.size(56.dp).clickable { showFab = !showFab },
-                    shape = CircleShape, color = Glass, shadowElevation = 8.dp
+                Box(
+                    Modifier.size(48.dp)
+                        .graphicsLayer {
+                            alpha = importProgress
+                            scaleX = .5f + .5f * importProgress
+                            scaleY = .5f + .5f * importProgress
+                            translationY = 20.dp.toPx() * (1f - importProgress)
+                        }
+                        .then(if (showFab) Modifier.noRippleClickable { sheet = SheetType.IMPORT; showFab = false } else Modifier),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(FrameHamburgerIcon, null, tint = Color.Unspecified, modifier = Modifier.size(20.dp).rotate(fabRotation))
+                    Box(Modifier.size(48.dp).shadow(4.dp, CircleShape, ambientColor = ThemeTeal.copy(alpha = .4f), spotColor = ThemeTeal.copy(alpha = .4f)).clip(CircleShape).background(ThemeTeal), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Add, "导入视频", tint = Color.White, modifier = Modifier.size(20.dp))
                     }
+                }
+                Box(
+                    Modifier.size(56.dp)
+                        .shadow(4.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .06f), spotColor = Color.Black.copy(alpha = .06f))
+                                                .clip(CircleShape)
+                        .background(Glass)
+                        .border(1.dp, Color.Black.copy(alpha = .05f), CircleShape)
+                        .noRippleClickable { showFab = !showFab },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(FrameHamburgerIcon, null, tint = Color(0xFF333333), modifier = Modifier.size(20.dp).rotate(fabRotation))
                 }
             }
         } else {
@@ -385,7 +477,7 @@ private fun FrameNativeApp(
                 },
                 onToggleControls = { controlsVisible = !controlsVisible },
                 onAutoHideControls = { controlsVisible = false },
-                onToggleLock = { locked = !locked },
+                onToggleLock = { locked = !locked; controlsVisible = !locked },
                 onSpeed = {
                     speedIndex = (speedIndex + 1) % speeds.size
                 },
@@ -404,28 +496,72 @@ private fun FrameNativeApp(
                 },
                 onProgress = { pos, duration ->
                     playing?.let { repository.updatePlayback(it.id, pos, duration) }
+                },
+                onWatchTime = { deltaMs ->
+                    playing?.let { repository.recordWatchTime(it.id, deltaMs) }
                 }
             )
         }
 
-        if (sheet != SheetType.NONE) {
-            ModalBottomSheet(
-                onDismissRequest = { sheet = SheetType.NONE },
-                containerColor = PageBg,
-                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-                scrimColor = Color.Black.copy(alpha = .4f)
+        AnimatedVisibility(
+            visible = sheet != SheetType.NONE,
+            enter = fadeIn(tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f))),
+            exit = fadeOut(tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, .1f, .25f, 1f)))
+        ) {
+            Box(
+                Modifier.fillMaxSize()
+                    .background(Color.Black.copy(alpha = .4f))
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                    ) { sheet = SheetType.NONE }
             ) {
+                Column(
+                    Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
+                        .shadow(10.dp, RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp), ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
+                        .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                        .background(PageBg)
+                        .verticalScroll(rememberScrollState())
+                        .clickable(
+                            indication = null,
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                        ) { }
+                        .animateEnterExit(
+                            enter = slideInVertically(
+                                animationSpec = tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))
+                            ) { it },
+                            exit = slideOutVertically(
+                                animationSpec = tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, .8f, .2f, 1f))
+                            ) { it }
+                        )
+                        .padding(top = 25.dp, bottom = if (sheetKeyboardUp) 400.dp else 40.dp)
+                ) {
                 when (sheet) {
                     SheetType.IMPORT -> SheetContent("导入本地视频") {
                         SheetAction("从文件中选择视频") { importPicker.launch(arrayOf("video/*")) }
                         SheetAction("扫描整个文件夹") { folderPicker.launch(null) }
                     }
-                    SheetType.SETTINGS -> Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp)) {
+                    SheetType.SETTINGS -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("设置")
-                        Text("播放偏好", color = MutedText, fontSize = 13.sp)
-                        SettingRow("允许后台播放", allowBackground) { allowBackground = it; onBackgroundPlaybackChanged(it); preferences.edit().putBoolean("allow_background", it).apply() }
-                        SettingRow("保持屏幕常亮", keepAwake) { keepAwake = it; preferences.edit().putBoolean("keep_awake", it).apply(); onKeepAwake(it) }
-                        SheetAction("清空全部本地数据", danger = true) { sheet = SheetType.CLEAR_DATA }
+                        Text("播放偏好", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
+                        Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+                            SettingRow("允许后台播放", allowBackground) { allowBackground = it; onBackgroundPlaybackChanged(it); preferences.edit().putBoolean("allow_background", it).apply() }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF0F0F0)))
+                            SettingRow("保持屏幕常亮", keepAwake) { keepAwake = it; preferences.edit().putBoolean("keep_awake", it).apply(); onKeepAwake(it) }
+                        }
+                        Text("数据与隐私", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, top = 20.dp, bottom = 8.dp))
+                        Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+                            Row(Modifier.fillMaxWidth().height(51.dp).noRippleClickable { notify("数据仅保存在本地") }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("关于与隐私", Modifier.weight(1f), color = MainText, fontSize = 16.sp)
+                                Text(">", color = MutedText)
+                            }
+                            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFF0F0F0)))
+                            Row(Modifier.fillMaxWidth().height(51.dp).noRippleClickable { sheet = SheetType.CLEAR_DATA }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("清空所有数据", color = Color(0xFFFF3B30), fontSize = 16.sp)
+                            }
+                        }
                         Spacer(Modifier.height(26.dp))
                     }
                     SheetType.SORT -> SheetContent("视频排序") {
@@ -451,7 +587,7 @@ private fun FrameNativeApp(
                             }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(newCategory, { newCategory = it }, Modifier.weight(1f).background(Color.White, RoundedCornerShape(12.dp)).padding(14.dp), singleLine = true, decorationBox = { inner -> if (newCategory.isEmpty()) Text("新分类名称", color = MutedText); inner() })
+                            BasicTextField(newCategory, { newCategory = it }, Modifier.weight(1f).onFocusChanged { sheetKeyboardUp = it.isFocused }.background(Color.White, RoundedCornerShape(12.dp)).padding(14.dp), singleLine = true, decorationBox = { inner -> if (newCategory.isEmpty()) Text("新分类名称", color = MutedText); inner() })
                             TextButton(onClick = {
                                 val name = newCategory.trim()
                                 if (name.isNotEmpty() && name !in categories) {
@@ -463,10 +599,10 @@ private fun FrameNativeApp(
                     }
                     SheetType.RECORD_SEARCH -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("搜索观影记录")
-                        BasicTextField(recordSearch, { recordSearch = it }, Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(15.dp), singleLine = true, decorationBox = { inner -> if (recordSearch.isEmpty()) Text("搜索视频名称或观影感想", color = MutedText); inner() })
+                        BasicTextField(recordSearch, { recordSearch = it }, Modifier.fillMaxWidth().onFocusChanged { sheetKeyboardUp = it.isFocused }.background(Color.White, RoundedCornerShape(14.dp)).padding(15.dp), singleLine = true, decorationBox = { inner -> if (recordSearch.isEmpty()) Text("搜索视频名称或观影感想", color = MutedText); inner() })
                         videos.filter { (it.status == "watched" || it.progress >= 100f) && (recordSearch.isBlank() || it.name.contains(recordSearch, true) || it.review.contains(recordSearch, true)) }
                             .take(30).forEach { video ->
-                                SheetAction(video.name) {
+                                SheetAction(displayVideoName(video.name)) {
                                     selected = video
                                     editReview = video.review
                                     editRating = video.rating
@@ -480,26 +616,51 @@ private fun FrameNativeApp(
                         SheetAction("按我的评分排序") { recordSortByRating = true; sheet = SheetType.NONE }
                     }
                     SheetType.SEARCH -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("搜索视频")
-                        BasicTextField(search, { search = it }, Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(14.dp)).padding(15.dp), singleLine = true, decorationBox = { inner -> if (search.isEmpty()) Text("输入视频名称", color = MutedText); inner() })
-                        videos.filter { it.name.contains(search, true) }.take(30).forEach { v ->
-                            SheetAction(v.name) { sheet = SheetType.NONE; selected = v; playVideo(v) }
+                        SheetHeading("搜索")
+                        BasicTextField(search, { search = it }, Modifier.fillMaxWidth().heightIn(min = 50.dp).onFocusChanged { sheetKeyboardUp = it.isFocused }.shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(Color.White).border(1.dp, Color.Black.copy(alpha = .05f), RoundedCornerShape(16.dp)).padding(15.dp), singleLine = true, decorationBox = { inner -> if (search.isEmpty()) Text("搜索本地视频...", color = MutedText, fontSize = 15.sp); inner() }, textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = MainText))
+                        if (search.isNotBlank()) {
+                            videos.filter { displayVideoName(it.name).contains(search.trim(), true) }
+                                .take(30).forEach { v ->
+                                    Surface(
+                                        Modifier.fillMaxWidth().padding(top = 12.dp)
+                                            .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+                                            .clip(RoundedCornerShape(16.dp)).noRippleClickable {
+                                            sheet = SheetType.NONE
+                                            selected = v
+                                            playVideo(v)
+                                        },
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = Color.White,
+                                        shadowElevation = 0.dp
+                                    ) {
+                                        Text(
+                                            displayVideoName(v.name),
+                                            color = MainText,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            lineHeight = 22.sp,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth().padding(18.dp)
+                                        )
+                                    }
+                                }
                         }
                         Spacer(Modifier.height(28.dp))
                     }
-                    SheetType.VIDEO_ACTIONS -> SheetContent(selected?.name ?: "视频操作") {
+                    SheetType.VIDEO_ACTIONS -> SheetContent(selected?.name?.let(::displayVideoName) ?: "视频操作") {
                         SheetAction("立即播放") { selected?.let { playVideo(it) }; sheet = SheetType.NONE }
                         SheetAction(if (selected?.isFav == true) "取消收藏" else "加入收藏") {
                             selected?.let { repository.favorite(it.id) }; refresh(); sheet = SheetType.NONE
                         }
                         SheetAction("移动到分类") { sheet = SheetType.MOVE }
-                        SheetAction("重命名") { editName = selected?.name.orEmpty(); sheet = SheetType.RENAME }
+                        SheetAction("重命名") { editName = selected?.name?.let(::displayVideoName).orEmpty(); sheet = SheetType.RENAME }
                         SheetAction("更换封面") { coverPicker.launch("image/*") }
                         SheetAction("移出片库", danger = true) { selected?.let { repository.delete(it.id) }; refresh(); sheet = SheetType.NONE }
                     }
                     SheetType.RENAME -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("重命名")
-                        BasicTextField(editName, { editName = it }, Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp)).padding(14.dp), singleLine = true)
+                        BasicTextField(editName, { editName = it }, Modifier.fillMaxWidth().onFocusChanged { sheetKeyboardUp = it.isFocused }.background(Color.White, RoundedCornerShape(12.dp)).padding(14.dp), singleLine = true)
                         SheetAction("保存") {
                             val newName = editName.trim()
                             if (newName.isEmpty()) notify("视频名称不能为空")
@@ -516,10 +677,10 @@ private fun FrameNativeApp(
                         SheetHeading("观影记录")
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             (1..5).forEach { n ->
-                                Text(if (n <= editRating) "★" else "☆", color = Color(0xFFFFB800), fontSize = 28.sp, modifier = Modifier.clickable { editRating = n })
+                                Text(if (n <= editRating) "★" else "☆", color = Color(0xFFFFB800), fontSize = 28.sp, modifier = Modifier.noRippleClickable { editRating = n })
                             }
                         }
-                        BasicTextField(editReview, { editReview = it }, Modifier.fillMaxWidth().heightIn(min = 110.dp).background(Color.White, RoundedCornerShape(14.dp)).padding(14.dp), decorationBox = { inner -> if (editReview.isEmpty()) Text("写下你的观影感想…", color = MutedText); inner() })
+                        BasicTextField(editReview, { editReview = it }, Modifier.fillMaxWidth().onFocusChanged { sheetKeyboardUp = it.isFocused }.heightIn(min = 110.dp).background(Color.White, RoundedCornerShape(14.dp)).padding(14.dp), decorationBox = { inner -> if (editReview.isEmpty()) Text("写下你的观影感想…", color = MutedText); inner() })
                         SheetAction("保存记录") { selected?.let { repository.update(it.copy(rating = editRating, review = editReview)) }; refresh(); sheet = SheetType.NONE }
                         Spacer(Modifier.height(24.dp))
                     }
@@ -536,6 +697,7 @@ private fun FrameNativeApp(
                     }
                     SheetType.NONE -> Unit
                 }
+                }
             }
         }
         if (toast.isNotBlank()) {
@@ -547,22 +709,32 @@ private fun FrameNativeApp(
 }
 
 @Composable
-private fun BottomPillNavigation(current: MainPage, onSelect: (MainPage) -> Unit) {
+private fun BottomPillNavigation(current: MainPage, sheetBlur: androidx.compose.ui.unit.Dp, onSelect: (MainPage) -> Unit) {
     val entries = listOf(
         MainPage.HOME to FrameHomeIcon,
         MainPage.LIBRARY to FrameLibraryIcon,
         MainPage.RECENT to FrameRecentIcon,
         MainPage.RECORDS to FrameRecordsIcon
     )
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 62.dp, bottom = 16.dp).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Glass).padding(4.dp)) {
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 78.dp, bottom = 16.dp)
+            .blur(sheetBlur)
+            .shadow(8.dp, RoundedCornerShape(28.dp), ambientColor = Color.Black.copy(alpha = .06f), spotColor = Color.Black.copy(alpha = .06f))
+            .height(56.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Glass)
+            .border(1.dp, Color.Black.copy(alpha = .05f), RoundedCornerShape(28.dp))
+            .padding(4.dp)
+    ) {
         val slot = maxWidth / 4
         val target = slot * entries.indexOfFirst { it.first == current }
-        val offset by animateDpAsState(target, tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "nav-indicator")
-        Box(Modifier.offset(x = offset).width(slot).fillMaxHeight().clip(CircleShape).background(Color(0xFFE9E9EB)))
+        val offset by animateDpAsState(target, tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.25f, 1f, .5f, 1f)), label = "nav-indicator")
+        Box(Modifier.offset(x = offset).width(slot - 2.dp).fillMaxHeight().clip(CircleShape).background(Color.Black.copy(alpha = .06f)))
         Row(Modifier.fillMaxSize()) {
             entries.forEach { (item, icon) ->
-                Column(Modifier.weight(1f).fillMaxHeight().clickable { onSelect(item) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Column(Modifier.weight(1f).fillMaxHeight().noRippleClickable { onSelect(item) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     Icon(icon, item.label, Modifier.size(20.dp), tint = MainText)
+                    Spacer(Modifier.height(2.dp))
                     Text(item.label, fontSize = 10.sp, fontWeight = FontWeight.Medium, color = MainText)
                 }
             }
@@ -570,34 +742,73 @@ private fun BottomPillNavigation(current: MainPage, onSelect: (MainPage) -> Unit
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HomePage(videos: List<VideoItem>, onSettings: () -> Unit, onVideo: (VideoItem) -> Unit) {
-    val continuing = videos.filter { it.progress > 0f && it.progress < 100f }.take(5)
+private fun HomePage(videos: List<VideoItem>, weeklyWatchTimeMs: Long, onSettings: () -> Unit, onVideo: (VideoItem) -> Unit) {
+    val continuing = videos.filter { it.progress >= 1f && it.progress < 100f }.take(5)
     var continueExpanded by remember { mutableStateOf(true) }
     var recentExpanded by remember { mutableStateOf(true) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         item {
             Header("首页", onSettings)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Glass).padding(horizontal = 15.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Stat("视频总数", videos.size.toString(), "个")
-                Stat("已看完", videos.count { it.progress >= 100f || it.status == "watched" }.toString(), "个")
-                val hours = videos.sumOf { it.durationMs * it.progress / 100.0 }.toLong() / 3600000
-                Stat("累计时长", hours.toString(), "h")
+            Row(
+                Modifier.fillMaxWidth()
+                    .shadow(8.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Glass)
+                    .border(1.dp, Color.Black.copy(alpha = .05f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 10.dp, vertical = 15.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Stat("视频总数", videos.size.toString(), "个", Modifier.weight(1f))
+                Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
+                Stat("已看完", videos.count { it.progress >= 100f || it.status == "watched" }.toString(), "个", Modifier.weight(1f))
+                Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
+                Stat("本周时长", (weeklyWatchTimeMs / 3600000L).toString(), "h", Modifier.weight(1f))
             }
-            SectionHeading("继续观看", continueExpanded) { continueExpanded = !continueExpanded }
+            Spacer(Modifier.height(25.dp))
+        }
+        stickyHeader {
+            Box(Modifier.fillMaxWidth().background(PageBg.copy(alpha = .95f))) {
+                SectionHeading("继续观看", continueExpanded) { continueExpanded = !continueExpanded }
+            }
         }
         if (continueExpanded) {
             if (continuing.isEmpty()) item { EmptyHint("暂无观看记录") }
             else item {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(15.dp)) {
-                    continuing.forEach { video ->
-                        Box(Modifier.width(280.dp).height(160.dp).clip(RoundedCornerShape(20.dp)).background(PosterColor(video.bgIndex)).clickable { onVideo(video) }) {
+                val heroListState = rememberLazyListState()
+                LazyRow(
+                    state = heroListState,
+                    flingBehavior = rememberSnapFlingBehavior(heroListState, SnapPosition.Start),
+                    modifier = Modifier.padding(top = 2.dp, bottom = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    items(continuing, key = { it.id }) { video ->
+                        Box(
+                            Modifier.width(280.dp).height(160.dp)
+                                .shadow(8.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(PosterBrush(video.bgIndex))
+                                .noRippleClickable { onVideo(video) }
+                        ) {
                             Thumbnail(video, Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .28f)))
+                            Box(
+                                Modifier.fillMaxSize().background(
+                                    Brush.verticalGradient(
+                                        colorStops = arrayOf(
+                                            0f to Color.Transparent,
+                                            .4f to Color.Black.copy(alpha = .2f),
+                                            1f to Color.Black.copy(alpha = .8f)
+                                        )
+                                    )
+                                )
+                            )
                             Column(Modifier.align(Alignment.BottomStart).padding(15.dp)) {
-                                Text(video.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Spacer(Modifier.height(8.dp))
-                                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .35f))) {
+                                Text(displayVideoName(video.name), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Spacer(Modifier.height(6.dp))
+                                Text("已看 ${video.progress.toInt()}%", color = Color.White.copy(alpha = .8f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .2f))) {
                                     Box(Modifier.fillMaxWidth((video.progress / 100f).coerceIn(0f, 1f)).fillMaxHeight().background(ThemeTeal))
                                 }
                             }
@@ -606,15 +817,20 @@ private fun HomePage(videos: List<VideoItem>, onSettings: () -> Unit, onVideo: (
                 }
             }
         }
-        item { SectionHeading("最近添加", recentExpanded) { recentExpanded = !recentExpanded } }
-        if (recentExpanded) items(videos.sortedByDescending { it.addedAt }.take(4), key = { it.id }) { video ->
-            VideoRow(video, "${video.date} 添加", { onVideo(video) })
+        stickyHeader {
+            Box(Modifier.fillMaxWidth().background(PageBg.copy(alpha = .95f))) {
+                SectionHeading("最近添加", recentExpanded) { recentExpanded = !recentExpanded }
+            }
         }
-        if (videos.isEmpty()) item { EmptyHint("暂无视频，点击右下角添加") }
+        if (recentExpanded) {
+            if (videos.isEmpty()) item { EmptyHint("暂无视频，点击右下角添加") }
+            else items(videos.sortedByDescending { it.addedAt }.take(4), key = { it.id }) { video ->
+                VideoRow(video, "${video.date} 添加", { onVideo(video) })
+            }
+        }
         item { Spacer(Modifier.height(20.dp)) }
     }
-}
-
+}@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibraryPage(
     videos: List<VideoItem>, categories: List<String>, status: String, category: String, compact: Boolean,
@@ -625,100 +841,176 @@ private fun LibraryPage(
         (status == "全部" || (status == "在看" && it.progress in .01f..99.99f) || (status == "已看" && it.progress >= 100f)) &&
             (category == "全部分类" || (category == "我的最爱" && it.isFav) || it.category == category)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 60.dp, bottom = 15.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("片库", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText)
-            ActionIcon(FrameTagIcon, "分类管理", onCategories)
-            ActionIcon(FrameSortIcon, "排序", onSort)
-            ActionIcon(FrameGridIcon, "布局管理", onGrid)
+    val columns = if (compact) 3 else 2
+    val gap = if (compact) 10.dp else 15.dp
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 60.dp, bottom = 15.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("片库", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText)
+                ActionIcon(FrameTagIcon, "分类管理", onCategories)
+                ActionIcon(FrameSortIcon, "排序", onSort)
+                ActionIcon(FrameGridIcon, "布局管理", onGrid)
+            }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 15.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(25.dp)) {
-            listOf("全部", "在看", "已看").forEach { value ->
-                Column(Modifier.clickable { onStatus(value) }, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(value, color = if (status == value) MainText else MutedText, fontWeight = if (status == value) FontWeight.Bold else FontWeight.Medium, fontSize = 16.sp)
-                    if (status == value) Spacer(Modifier.padding(top = 5.dp).width(20.dp).height(3.dp).clip(CircleShape).background(ThemeTeal))
+        stickyHeader {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(PageBg.copy(alpha = .95f))
+                    .padding(horizontal = 20.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(25.dp)
+                ) {
+                    listOf("全部", "在看", "已看").forEach { value ->
+                        Column(Modifier.noRippleClickable { onStatus(value) }, horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(value, color = if (status == value) MainText else MutedText, fontWeight = if (status == value) FontWeight.Bold else FontWeight.Medium, fontSize = 16.sp)
+                            if (status == value) Spacer(Modifier.padding(top = 5.dp).width(20.dp).height(3.dp).clip(CircleShape).background(ThemeTeal))
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    categories.forEach { value ->
+                        Surface(
+                            Modifier.noRippleClickable { onCategory(value) },
+                            shape = CircleShape,
+                            color = if (category == value) ThemeTeal else Color.White,
+                            shadowElevation = if (category == value) 2.dp else 1.dp,
+                        ) {
+                            Text(value, color = if (category == value) Color.White else Color(0xFF666666), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        }
+                    }
                 }
             }
         }
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp, bottom = 25.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            categories.forEach { value ->
-                Surface(Modifier.clickable { onCategory(value) }, shape = CircleShape, color = if (category == value) ThemeTeal else Color.White, shadowElevation = if (category == value) 3.dp else 1.dp) {
-                    Text(value, color = if (category == value) Color.White else Color(0xFF666666), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-                }
+        if (filtered.isEmpty()) {
+            item {
+                EmptyHint(if (videos.isEmpty()) "片库还是空的，点击右下角导入视频" else "没有符合条件的视频")
             }
-        }
-        if (filtered.isEmpty()) EmptyHint(if (videos.isEmpty()) "片库还是空的，点击右下角导入视频" else "没有符合条件的视频")
-        else LazyVerticalGrid(
-            columns = GridCells.Fixed(if (compact) 3 else 2), modifier = Modifier.fillMaxSize().padding(top = 5.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 15.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 15.dp)
-        ) {
-            items(filtered, key = { it.id }) { video ->
-                PosterCard(video, compact, onPlay) { onLongVideo(video) }
+        } else {
+            item { Spacer(Modifier.height(5.dp)) }
+            filtered.chunked(columns).forEach { rowVideos ->
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(gap),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        rowVideos.forEach { video ->
+                            PosterCard(video, compact, onPlay, { onLongVideo(video) }, Modifier.weight(1f))
+                        }
+                        repeat(columns - rowVideos.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(gap)) }
             }
         }
     }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
+}@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecentPage(videos: List<VideoItem>, onVideo: (VideoItem) -> Unit, onClear: () -> Unit, onMore: (VideoItem) -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 60.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("最近", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText)
-            ActionIcon(FrameTrashIcon, "清空播放记录", onClear)
-        }
-        val history = videos.filter { it.progress > 0f || it.lastPlayedAt > 0L }.sortedByDescending { it.lastPlayedAt }
-        if (history.isEmpty()) EmptyHint("暂无播放记录")
-        else LazyColumn {
-            val groups = history.groupBy { item ->
-                val today = SimpleDateFormat("yyyy/M/d", Locale.getDefault()).format(Date())
-                val yesterday = SimpleDateFormat("yyyy/M/d", Locale.getDefault()).format(Date(System.currentTimeMillis() - 86400000))
-                val playedDate = SimpleDateFormat("yyyy/M/d", Locale.getDefault()).format(Date(item.lastPlayedAt))
-                when (playedDate) { today -> "今天"; yesterday -> "昨天"; else -> "更早" }
+    val recentItems = videos.sortedByDescending { it.addedAt }
+    val today = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date())
+    val yesterday = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date(System.currentTimeMillis() - 86400000L))
+    val groups = listOf(
+        "今天" to recentItems.filter { it.date == today },
+        "昨天" to recentItems.filter { it.date == yesterday },
+        "更早" to recentItems.filter { it.date != today && it.date != yesterday }
+    ).filter { it.second.isNotEmpty() }
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 60.dp, bottom = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("最近", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText)
+                ActionIcon(FrameTrashIcon, "清空播放记录", onClear)
             }
+        }
+        if (recentItems.isEmpty()) {
+            item {
+                EmptyHint("暂无播放记录")
+            }
+        } else {
             groups.forEach { (label, list) ->
                 stickyHeader {
-                    Text(label, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFF666666),
-                        modifier = Modifier.fillMaxWidth().background(Color(0xF2F5F5F7))
-                            .padding(start = 20.dp, end = 20.dp, top = 15.dp, bottom = 5.dp))
+                    Text(
+                        label,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF666666),
+                        modifier = Modifier.fillMaxWidth()
+                            .background(Color(0xF2F5F5F7))
+                            .padding(start = 20.dp, end = 20.dp, top = 15.dp, bottom = 5.dp)
+                    )
                 }
+                item { Spacer(Modifier.height(10.dp)) }
                 items(list, key = { it.id }) { video ->
-                    RecentHistoryCard(video, onClick = { onVideo(video) }, onMore = { onMore(video) })
+                    RecentHistoryCard(
+                        video,
+                        onClick = { onVideo(video) },
+                        onMore = { onMore(video) },
+                        modifier = Modifier.padding(horizontal = 20.dp)
+                    )
                 }
+                item { Spacer(Modifier.height(3.dp)) }
             }
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 }
 
-
 @Composable
-private fun RecentHistoryCard(video: VideoItem, onClick: () -> Unit, onMore: () -> Unit) {
+private fun RecentHistoryCard(video: VideoItem, onClick: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
     val playedMs = (video.durationMs * video.progress.coerceIn(0f, 100f) / 100f).toLong()
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp)
-            .shadow(3.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
-            .background(Color.White).clickable(onClick = onClick).padding(12.dp),
+        modifier.fillMaxWidth().padding(bottom = 12.dp)
+            .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp))
+            .background(Color.White).noRippleClickable(onClick).padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(15.dp), verticalAlignment = Alignment.Top
     ) {
-        Box(Modifier.size(120.dp, 84.dp).clip(RoundedCornerShape(10.dp)).background(PosterColor(video.bgIndex))) {
+        Box(Modifier.size(104.dp, 72.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex))) {
             Thumbnail(video, Modifier.fillMaxSize())
         }
-        Box(Modifier.weight(1f).height(84.dp)) {
+        Box(Modifier.weight(1f).height(72.dp)) {
             Column(Modifier.fillMaxSize().padding(end = 24.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Text(video.name, fontSize = 15.sp, fontWeight = FontWeight.Medium, color = Color(0xFF222222),
-                    lineHeight = 21.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    displayVideoName(video.name),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF222222),
+                    lineHeight = 18.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("总时长  ${formatClock(video.durationMs)}", fontSize = 11.sp, color = Color(0xFF999999), maxLines = 1)
-                    Text("已播放  ${formatClock(playedMs)}", fontSize = 11.sp, color = Color(0xFF999999), maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(FrameRecentIcon, null, tint = Color(0xFFB0B0B0), modifier = Modifier.size(12.dp))
+                        Text(formatClock(video.durationMs), fontSize = 11.sp, color = Color(0xFF999999), maxLines = 1)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Icon(Icons.Outlined.PlayArrow, null, tint = Color(0xFFB0B0B0), modifier = Modifier.size(12.dp))
+                        Text("${formatClock(playedMs)} · ${video.date}", fontSize = 11.sp, color = Color(0xFF999999), maxLines = 1)
+                    }
                 }
             }
-            Box(Modifier.align(Alignment.BottomEnd).size(24.dp).clickable(onClick = onMore), contentAlignment = Alignment.Center) {
+            Box(Modifier.align(Alignment.BottomEnd).size(24.dp).noRippleClickable(onClick = onMore), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.MoreVert, "更多", tint = Color(0xFFD0D0D0), modifier = Modifier.size(16.dp))
             }
         }
     }
 }
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun RecordsPage(
     videos: List<VideoItem>,
@@ -726,51 +1018,139 @@ private fun RecordsPage(
     onSort: () -> Unit,
     onEdit: (VideoItem) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 60.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("记录", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionIcon(FrameSearchIcon, "搜索观影感想", onSearch)
-                ActionIcon(FrameSortIcon, "记录排序", onSort)
+    LazyColumn(Modifier.fillMaxSize()) {
+        item {
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 60.dp, bottom = 15.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("记录", Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ActionIcon(FrameSearchIcon, "搜索观影感想", onSearch)
+                    ActionIcon(FrameSortIcon, "记录排序", onSort)
+                }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(20.dp)).background(Glass).padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Stat("已看完", videos.size.toString(), "部")
-            Stat("累计时长", (videos.sumOf { it.durationMs } / 3600000).toString(), "h")
-            Stat("写下感想", videos.count { it.review.isNotBlank() }.toString(), "篇")
+        stickyHeader {
+            Column(Modifier.fillMaxWidth().background(PageBg.copy(alpha = .95f))) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 10.dp)
+                        .shadow(4.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Glass)
+                        .border(1.dp, Color.Black.copy(alpha = .05f), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 10.dp, vertical = 15.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Stat("已看完", videos.size.toString(), "部")
+                    Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
+                    Stat("累计时长", (videos.sumOf { it.durationMs } / 3600000).toString(), "h")
+                    Box(Modifier.width(1.dp).height(30.dp).background(Color.Black.copy(alpha = .05f)))
+                    Stat("写下感想", videos.count { it.review.isNotBlank() }.toString(), "篇")
+                }
+            }
         }
-        if (videos.isEmpty()) EmptyHint("暂无符合条件的观影记录")
-        else LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item { Spacer(Modifier.height(10.dp)) }
+        if (videos.isEmpty()) {
+            item {
+                EmptyHint("暂无已看完的视频")
+                Spacer(Modifier.height(20.dp))
+            }
+        } else {
             items(videos, key = { it.id }) { video ->
-                Card(Modifier.fillMaxWidth().clickable { onEdit(video) }, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White), elevation = CardDefaults.cardElevation(1.dp)) {
-                    Row(Modifier.padding(15.dp), verticalAlignment = Alignment.Top) {
-                        Box(Modifier.size(75.dp, 100.dp).clip(RoundedCornerShape(10.dp)).background(PosterColor(video.bgIndex))) { Thumbnail(video, Modifier.fillMaxSize()) }
-                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(video.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MainText, maxLines = 2)
-                            Text("★".repeat(video.rating.coerceIn(0, 5)) + "☆".repeat(5 - video.rating.coerceIn(0, 5)), color = Color(0xFFFFB800), modifier = Modifier.padding(top = 5.dp))
-                            Text(video.review.ifBlank { "点击添加你的观影感想…" }, color = if (video.review.isBlank()) Color.LightGray else Color(0xFF555555), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp), maxLines = 3)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 16.dp)
+                        .shadow(4.dp, RoundedCornerShape(20.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White)
+                        .noRippleClickable { onEdit(video) }
+                        .padding(15.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(15.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.size(75.dp, 100.dp)
+                                .shadow(2.dp, RoundedCornerShape(12.dp), ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(PosterBrush(video.bgIndex))
+                        ) { Thumbnail(video, Modifier.fillMaxSize()) }
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                displayVideoName(video.name),
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                color = Color(0xFF222222),
+                                lineHeight = 22.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(video.date + " 看完", fontSize = 12.sp, color = Color(0xFF999999))
+                            Text(
+                                "★".repeat(video.rating.coerceIn(0, 5)) + "☆".repeat(5 - video.rating.coerceIn(0, 5)),
+                                color = if (video.rating > 0) Color(0xFFFFB800) else Color(0xFFE0E0E0),
+                                fontSize = 14.sp,
+                                letterSpacing = 2.sp
+                            )
                         }
+                    }
+                    val hasReview = video.review.isNotBlank()
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .height(androidx.compose.foundation.layout.IntrinsicSize.Min)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF9F9FB))
+                    ) {
+                        Box(
+                            Modifier.width(3.dp).fillMaxHeight()
+                                .background(if (hasReview) ThemeTeal else Color(0xFFE0E0E0))
+                        )
+                        Text(
+                            video.review.ifBlank { "点击添加你的观影感想..." },
+                            color = if (hasReview) Color(0xFF555555) else Color(0xFFB0B0B0),
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
+                            fontStyle = if (hasReview) androidx.compose.ui.text.font.FontStyle.Normal else androidx.compose.ui.text.font.FontStyle.Italic,
+                            modifier = Modifier.weight(1f).padding(12.dp)
+                        )
                     }
                 }
             }
         }
+        item { Spacer(Modifier.height(20.dp)) }
     }
 }
-
 @Composable
 private fun NativePlayerOverlay(
     item: VideoItem, player: Player, speeds: List<Float>, speedIndex: Int, locked: Boolean, controlsVisible: Boolean,
     onClose: () -> Unit, onToggleControls: () -> Unit, onAutoHideControls: () -> Unit, onToggleLock: () -> Unit,
     onSpeed: () -> Unit, onOrientation: () -> Unit, onEnded: () -> Unit,
-    onProgress: (Long, Long) -> Unit
+    onProgress: (Long, Long) -> Unit,
+    onWatchTime: (Long) -> Unit
 ) {
-    val context = LocalContext.current
     var isPlaying by remember { mutableStateOf(player.isPlaying) }
     var current by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(item.durationMs) }
-    var brightness by remember { mutableFloatStateOf(.5f) }
-    var volume by remember { mutableFloatStateOf(.5f) }
-    var seekDelta by remember { mutableFloatStateOf(0f) }
+    var brightnessMask by remember { mutableFloatStateOf(0f) }
+    var volume by remember { mutableFloatStateOf(player.volume) }
+    var unlockVisible by remember { mutableStateOf(false) }
+    var centerMessage by remember { mutableStateOf("") }
+    var dragMode by remember { mutableStateOf("none") }
+    var dragStartX by remember { mutableFloatStateOf(0f) }
+    var dragStartY by remember { mutableFloatStateOf(0f) }
+    var dragStartPosition by remember { mutableLongStateOf(0L) }
+    var dragStartVolume by remember { mutableFloatStateOf(player.volume) }
+    var dragStartBrightness by remember { mutableFloatStateOf(0f) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -782,15 +1162,29 @@ private fun NativePlayerOverlay(
     }
     LaunchedEffect(player) {
         var lastPersistedAt = 0L
+        var previousTick = SystemClock.elapsedRealtime()
+        var wasPlaying = player.isPlaying
         while (true) {
-            current = player.currentPosition
-            if (player.duration > 0) duration = player.duration
+            current = player.currentPosition.coerceAtLeast(0L)
+            if (player.duration > 0L) duration = player.duration
             val now = System.currentTimeMillis()
+            val elapsedNow = SystemClock.elapsedRealtime()
+            val elapsed = (elapsedNow - previousTick).coerceAtLeast(0L)
+            val playingNow = player.isPlaying
+            if (playingNow && wasPlaying) onWatchTime(elapsed)
+            wasPlaying = playingNow
+            previousTick = elapsedNow
             if (now - lastPersistedAt >= 5000L) {
                 onProgress(current, duration)
                 lastPersistedAt = now
             }
             delay(500)
+        }
+    }
+    LaunchedEffect(centerMessage) {
+        if (centerMessage.isNotEmpty()) {
+            delay(800)
+            centerMessage = ""
         }
     }
     LaunchedEffect(speedIndex) { player.setPlaybackParameters(PlaybackParameters(speeds[speedIndex])) }
@@ -803,42 +1197,80 @@ private fun NativePlayerOverlay(
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
-            .pointerInput(locked, speedIndex) {
+            .pointerInput(locked, controlsVisible, speedIndex, duration) {
                 detectTapGestures(
+                    onTap = {
+                        if (locked) {
+                            unlockVisible = !unlockVisible
+                        } else if (!controlsVisible) {
+                            onToggleControls()
+                        } else {
+                            if (player.isPlaying) player.pause() else player.play()
+                        }
+                    },
+                    onDoubleTap = { offset ->
+                        if (!locked) {
+                            val forward = offset.x > size.width / 2f
+                            val target = (player.currentPosition + if (forward) 10_000L else -10_000L)
+                                .coerceIn(0L, duration.coerceAtLeast(0L))
+                            player.seekTo(target)
+                            current = target
+                            centerMessage = if (forward) "快进 10s" else "快退 10s"
+                        }
+                    },
+                    onLongPress = {
+                        if (!locked) {
+                            player.setPlaybackParameters(PlaybackParameters(2f))
+                            centerMessage = "2.0x 播放中"
+                        }
+                    },
                     onPress = {
                         tryAwaitRelease()
                         if (!locked) player.setPlaybackParameters(PlaybackParameters(speeds[speedIndex]))
-                    },
-                    onTap = { if (!locked) { if (player.isPlaying) player.pause() else player.play(); onToggleControls() } },
-                    onDoubleTap = { offset ->
-                        if (!locked) {
-                            val forward = offset.x > size.width / 2
-                            player.seekTo((player.currentPosition + if (forward) 10000 else -10000).coerceAtLeast(0))
-                        }
-                    },
-                    onLongPress = { if (!locked) player.setPlaybackParameters(PlaybackParameters(2f)) }
+                    }
                 )
             }
-            .pointerInput(locked) {
+            .pointerInput(locked, duration) {
                 detectDragGestures(
-                    onDragEnd = { seekDelta = 0f },
-                    onDrag = { change, drag ->
+                    onDragStart = { start ->
                         if (!locked) {
+                            dragStartX = start.x
+                            dragStartY = start.y
+                            dragStartPosition = player.currentPosition.coerceAtLeast(0L)
+                            dragStartVolume = player.volume
+                            dragStartBrightness = brightnessMask
+                            dragMode = when {
+                                start.x < size.width / 3f -> "brightness"
+                                start.x > size.width * 2f / 3f -> "volume"
+                                else -> "progress"
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        if (dragMode == "progress") player.seekTo(current)
+                        dragMode = "none"
+                    },
+                    onDragCancel = { dragMode = "none" },
+                    onDrag = { change, _ ->
+                        if (!locked && dragMode != "none") {
                             change.consume()
-                            if (abs(drag.x) > abs(drag.y)) {
-                                seekDelta += drag.x / size.width * (duration.coerceAtLeast(60000))
-                                player.seekTo((player.currentPosition + seekDelta.toLong()).coerceIn(0, duration.coerceAtLeast(0)))
-                                seekDelta = 0f
-                            } else if (change.position.x < size.width * .33f) {
-                                brightness = (brightness - drag.y / size.height).coerceIn(.02f, 1f)
-                                (context as? Activity)?.window?.let { window ->
-                                    val params = window.attributes
-                                    params.screenBrightness = brightness
-                                    window.attributes = params
+                            val dx = change.position.x - dragStartX
+                            val dy = change.position.y - dragStartY
+                            when {
+                                dragMode == "brightness" && abs(dy) > abs(dx) -> {
+                                    brightnessMask = (dragStartBrightness - dy / 200f).coerceIn(0f, .8f)
+                                    centerMessage = "亮度 ${((1f - brightnessMask) * 100).toInt()}%"
                                 }
-                            } else if (change.position.x > size.width * .67f) {
-                                volume = (volume - drag.y / size.height).coerceIn(0f, 1f)
-                                player.volume = volume
+                                dragMode == "volume" && abs(dy) > abs(dx) -> {
+                                    volume = (dragStartVolume - dy / 200f).coerceIn(0f, 1f)
+                                    player.volume = volume
+                                    centerMessage = "音量 ${(volume * 100).toInt()}%"
+                                }
+                                dragMode == "progress" && abs(dx) > abs(dy) -> {
+                                    val changeMs = (dx / (size.width * .8f) * duration.coerceAtLeast(0L)).toLong()
+                                    current = (dragStartPosition + changeMs).coerceIn(0L, duration.coerceAtLeast(0L))
+                                    centerMessage = "${formatTime(current)} / ${formatTime(duration)}"
+                                }
                             }
                         }
                     }
@@ -846,41 +1278,162 @@ private fun NativePlayerOverlay(
             }
     ) {
         AndroidView(
-            factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false; layoutParams = ViewGroup.LayoutParams(-1, -1) } },
+            factory = { ctx -> PlayerView(ctx).apply {
+                this.player = player
+                useController = false
+                layoutParams = ViewGroup.LayoutParams(-1, -1)
+            } },
             modifier = Modifier.fillMaxSize(),
             update = { it.player = player }
         )
-        if (controlsVisible) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .22f)))
-            Row(Modifier.fillMaxWidth().align(Alignment.TopStart).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("‹", color = Color.White, fontSize = 32.sp, modifier = Modifier.clickable { onClose() }.padding(end = 18.dp))
-                Text(item.name, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1)
-                Text(if (locked) "已锁定" else "锁屏", color = Color.White, modifier = Modifier.clickable { onToggleLock() }.padding(10.dp))
-                Text("⛶", color = Color.White, modifier = Modifier.clickable { onOrientation() }.padding(10.dp))
-            }
-            Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.dp)) {
-                Text("↶10", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { player.seekTo((player.currentPosition - 10000).coerceAtLeast(0)) })
-                Text(if (isPlaying) "Ⅱ" else "▶", color = Color.White, fontSize = 36.sp, modifier = Modifier.clickable { if (player.isPlaying) player.pause() else player.play() })
-                Text("10↷", color = Color.White, fontSize = 18.sp, modifier = Modifier.clickable { player.seekTo(player.currentPosition + 10000) })
-            }
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(formatTime(current), color = Color.White, fontSize = 12.sp)
-                    Slider(value = if (duration > 0) current.toFloat().coerceIn(0f, duration.toFloat()) else 0f, onValueChange = { player.seekTo(it.toLong()) }, valueRange = 0f..duration.coerceAtLeast(1).toFloat(), modifier = Modifier.weight(1f))
-                    Text(formatTime(duration), color = Color.White, fontSize = 12.sp)
+        if (brightnessMask > 0f) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = brightnessMask)))
+        }
+        AnimatedVisibility(
+            visible = controlsVisible && !locked,
+            enter = fadeIn(tween(300)),
+            exit = fadeOut(tween(300))
+        ) {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .8f), Color.Transparent)))
+                        .padding(start = 20.dp, end = 20.dp, top = 40.dp, bottom = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(15.dp)
+                ) {
+                    PlayerIconButton(Icons.Outlined.ArrowBack, "返回", onClose)
+                    Text(displayVideoName(item.name), color = Color.White, fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    PlayerIconButton(Icons.Outlined.ScreenRotation, "旋转屏幕", onOrientation)
+                    PlayerIconButton(Icons.Outlined.Lock, "锁定屏幕", onToggleLock)
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text("${speeds[speedIndex]}×", color = Color.White, modifier = Modifier.clickable { onSpeed() }.padding(10.dp))
+                Column(
+                    Modifier.fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .8f))))
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 30.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(15.dp)) {
+                        Text(formatTime(current), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                        PlayerProgressBar(
+                            progress = if (duration > 0L) (current.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f,
+                            modifier = Modifier.weight(1f),
+                            onSeek = { fraction ->
+                                current = (duration * fraction).toLong().coerceIn(0L, duration.coerceAtLeast(0L))
+                                player.seekTo(current)
+                            }
+                        )
+                        Text(formatTime(duration), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { if (player.isPlaying) player.pause() else player.play() }, modifier = Modifier.size(48.dp)) {
+                            Icon(
+                                if (isPlaying) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                                contentDescription = if (isPlaying) "暂停" else "播放",
+                                tint = Color.White,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier.clip(RoundedCornerShape(8.dp))
+                                .background(Color.White.copy(alpha = .2f))
+                                .noRippleClickable { onSpeed() }
+                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                        ) {
+                            Text("${speeds[speedIndex]}x", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
-        if (locked) Text("点击锁图标解锁", color = Color.White, modifier = Modifier.align(Alignment.BottomCenter).padding(20.dp))
+        AnimatedVisibility(
+            visible = locked && unlockVisible,
+            enter = fadeIn(tween(300)),
+            exit = fadeOut(tween(300))
+        ) {
+            Box(
+                Modifier.align(Alignment.Center).size(60.dp).clip(CircleShape)
+                    .background(Color.Black.copy(alpha = .5f))
+                    .border(1.dp, Color.White.copy(alpha = .2f), CircleShape)
+                    .noRippleClickable { unlockVisible = false; onToggleLock() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Outlined.LockOpen, contentDescription = "解锁", tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+        }
+        AnimatedVisibility(
+            visible = centerMessage.isNotEmpty() && !locked,
+            enter = fadeIn(tween(200)),
+            exit = fadeOut(tween(200))
+        ) {
+            Box(
+                Modifier.align(Alignment.Center).clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = .6f)).padding(horizontal = 25.dp, vertical = 15.dp)
+            ) {
+                Text(centerMessage, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlayerIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(40.dp).clip(CircleShape)
+            .background(Color.White.copy(alpha = .2f))
+            .noRippleClickable(onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun PlayerProgressBar(progress: Float, modifier: Modifier = Modifier, onSeek: (Float) -> Unit) {
+    BoxWithConstraints(
+        modifier.height(30.dp).pointerInput(Unit) {
+            detectTapGestures { offset -> onSeek((offset.x / size.width).coerceIn(0f, 1f)) }
+        }.pointerInput(Unit) {
+            detectDragGestures(
+                onDragStart = { onSeek((it.x / size.width).coerceIn(0f, 1f)) },
+                onDrag = { change, _ -> change.consume(); onSeek((change.position.x / size.width).coerceIn(0f, 1f)) }
+            )
+        },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        val fraction = progress.coerceIn(0f, 1f)
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = .3f)))
+        Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(RoundedCornerShape(2.dp)).background(ThemeTeal))
+        Box(
+            Modifier.align(Alignment.CenterStart).offset(x = maxWidth * fraction - 6.dp)
+                .size(12.dp).clip(CircleShape).background(Color.White)
+        )
     }
 }
 
 private fun formatTime(ms: Long): String {
     val seconds = (ms / 1000).coerceAtLeast(0)
     return String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
+}
+
+private fun displayVideoName(name: String): String = name.replace(
+    Regex("\\.(mp4|m4v|mkv|avi|mov|wmv|flv|webm|3gp|3g2|ts|mts|m2ts|mpg|mpeg|mpe|mpv|ogv|ogg|asf|rm|rmvb|vob|divx|f4v|mxf|nsv|wtv|dvr-ms|amv|hevc|h264|h265)$", RegexOption.IGNORE_CASE), ""
+)
+
+@Composable
+private fun Modifier.noRippleClickable(onClick: () -> Unit): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    return this.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.noRippleCombinedClickable(onClick: () -> Unit, onLongClick: () -> Unit): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    return this.combinedClickable(interactionSource = interactionSource, indication = null, onClick = onClick, onLongClick = onLongClick)
 }
 
 private fun formatClock(ms: Long): String {
@@ -896,10 +1449,11 @@ private fun formatClock(ms: Long): String {
 @Composable
 private fun ActionIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.size(36.dp).clickable(onClick = onClick),
+        modifier = Modifier.size(36.dp).noRippleClickable(onClick),
         shape = CircleShape,
         color = Color.White,
-        shadowElevation = 1.dp
+        shadowElevation = 1.dp,
+        
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, description, Modifier.size(20.dp), tint = Color(0xFF333333))
@@ -911,8 +1465,8 @@ private fun ActionIcon(icon: ImageVector, description: String, onClick: () -> Un
 private fun Header(title: String, onSettings: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = 60.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = MainText, letterSpacing = .5.sp)
-        Surface(Modifier.size(36.dp).clickable { onSettings() }, shape = CircleShape, color = Glass) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Settings, "设置", Modifier.size(20.dp), tint = MainText) }
+        Box(Modifier.size(36.dp).shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(CircleShape).background(Color.White).noRippleClickable { onSettings() }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Outlined.Settings, "设置", Modifier.size(20.dp), tint = MainText)
         }
     }
 }
@@ -920,7 +1474,7 @@ private fun Header(title: String, onSettings: () -> Unit) {
 @Composable
 private fun SectionHeading(text: String, expanded: Boolean? = null, onToggle: (() -> Unit)? = null) {
     val rotation by animateFloatAsState(if (expanded == false) -90f else 0f, tween(220), label = "section-chevron")
-    Row(Modifier.fillMaxWidth().padding(top = 25.dp, bottom = 12.dp).then(if (onToggle != null) Modifier.clickable { onToggle() } else Modifier), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp).then(if (onToggle != null) Modifier.noRippleClickable { onToggle() } else Modifier), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(4.dp).height(16.dp).clip(CircleShape).background(ThemeTeal))
         Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.padding(start = 8.dp).weight(1f))
         if (expanded != null) Icon(Icons.Outlined.ExpandMore, null, tint = MutedText, modifier = Modifier.rotate(rotation).size(20.dp))
@@ -928,25 +1482,26 @@ private fun SectionHeading(text: String, expanded: Boolean? = null, onToggle: ((
 }
 
 @Composable
-private fun Stat(label: String, value: String, unit: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun Stat(label: String, value: String, unit: String, modifier: Modifier = Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, fontSize = 12.sp, color = MutedText)
+        Spacer(Modifier.height(4.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(value, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF111111))
-            Text(unit, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(start = 2.dp, bottom = 3.dp))
+            Text(unit, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(start = 2.dp))
         }
     }
 }
 
 @Composable
 private fun VideoRow(video: VideoItem, subtitle: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).shadow(4.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color.White).clickable(onClick = onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(100.dp, 65.dp).clip(RoundedCornerShape(10.dp)).background(PosterColor(video.bgIndex)), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(Color.White).noRippleClickable(onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(100.dp, 65.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex)), contentAlignment = Alignment.Center) {
             Thumbnail(video, Modifier.fillMaxSize())
             if (video.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((video.progress / 100f).coerceIn(0f, 1f)).height(3.dp).background(ThemeTeal))
         }
         Column(Modifier.weight(1f).padding(start = 15.dp)) {
-            Text(video.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(displayVideoName(video.name), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF222222), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(subtitle, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(top = 6.dp))
         }
     }
@@ -954,9 +1509,9 @@ private fun VideoRow(video: VideoItem, subtitle: String, onClick: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PosterCard(video: VideoItem, compact: Boolean, onPlay: (VideoItem) -> Unit, onLong: () -> Unit) {
-    Column(Modifier.combinedClickable(onClick = { onPlay(video) }, onLongClick = onLong)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f / 1.4f).clip(RoundedCornerShape(if (compact) 12.dp else 16.dp)).background(PosterColor(video.bgIndex))) {
+private fun PosterCard(video: VideoItem, compact: Boolean, onPlay: (VideoItem) -> Unit, onLong: () -> Unit, modifier: Modifier = Modifier) {
+    Column(modifier.noRippleCombinedClickable(onClick = { onPlay(video) }, onLongClick = onLong)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f / 1.4f).shadow(4.dp, RoundedCornerShape(if (compact) 12.dp else 16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(if (compact) 12.dp else 16.dp)).background(PosterBrush(video.bgIndex))) {
             Thumbnail(video, Modifier.fillMaxSize())
             if (video.progress > 0f) {
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = .22f)))
@@ -964,7 +1519,7 @@ private fun PosterCard(video: VideoItem, compact: Boolean, onPlay: (VideoItem) -
             }
             if (video.isFav) Text("♥", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(7.dp))
         }
-        Text(video.name, fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF222222), maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+        Text(displayVideoName(video.name), fontSize = if (compact) 12.sp else 13.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF222222), maxLines = if (compact) 1 else 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -973,11 +1528,27 @@ private fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier) {
     val bitmap = remember(video.thumbPath) {
         video.thumbPath?.let { path -> runCatching { BitmapFactory.decodeFile(path)?.asImageBitmap() }.getOrNull() }
     }
-    if (bitmap != null) Image(bitmap, contentDescription = video.name, modifier = modifier)
-    else Box(modifier, contentAlignment = Alignment.Center) { Text("▶", color = Color.White.copy(alpha = .7f), fontSize = 28.sp) }
+    if (bitmap != null) {
+        Image(
+            bitmap,
+            contentDescription = displayVideoName(video.name),
+            modifier = modifier,
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        Box(modifier)
+    }
 }
 
-private fun PosterColor(index: Int): Color = listOf(Color(0xFF667EEA), Color(0xFF6D9C9A), Color(0xFF4FACFE), Color(0xFF8E7CC3))[((index - 1).coerceAtLeast(0)) % 4]
+private fun PosterBrush(index: Int): Brush {
+    val colors = when (((index - 1).coerceAtLeast(0)) % 4) {
+        0 -> listOf(Color(0xFF667EEA), Color(0xFF764BA2))
+        1 -> listOf(Color(0xFFF093FB), Color(0xFFF5576C))
+        2 -> listOf(Color(0xFF4FACFE), Color(0xFF00F2FE))
+        else -> listOf(Color(0xFF43E97B), Color(0xFF38F9D7))
+    }
+    return Brush.linearGradient(colors)
+}
 
 @Composable
 private fun EmptyHint(text: String) {
@@ -986,34 +1557,58 @@ private fun EmptyHint(text: String) {
 
 @Composable
 private fun FabAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Surface(shape = CircleShape, color = ThemeTeal, shadowElevation = 5.dp, modifier = Modifier.size(48.dp).clickable(onClick = onClick)) {
+    Surface(shape = CircleShape, color = ThemeTeal, shadowElevation = 4.dp, modifier = Modifier.size(48.dp).noRippleClickable(onClick)) {
         Box(contentAlignment = Alignment.Center) { Icon(icon, label, tint = Color.White) }
     }
 }
 
 @Composable
 private fun SheetContent(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp)) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
         SheetHeading(title); content()
     }
 }
 
 @Composable
 private fun SheetHeading(title: String) {
-    Text(title, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp))
+    Text(
+        title,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        color = MainText,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 0.dp, bottom = 25.dp)
+    )
 }
 
 @Composable
 private fun SheetAction(text: String, danger: Boolean = false, onClick: () -> Unit) {
-    Surface(Modifier.fillMaxWidth().padding(bottom = 10.dp).clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 1.dp) {
-        Text(text, color = if (danger) Color(0xFFFF3B30) else MainText, fontSize = 15.sp, modifier = Modifier.padding(17.dp))
+    Surface(
+        Modifier.fillMaxWidth().padding(bottom = 12.dp)
+            .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+            .clip(RoundedCornerShape(16.dp)).noRippleClickable(onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 0.dp,
+        ) {
+        Text(
+            text,
+            color = if (danger) Color(0xFFFF3B30) else MainText,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Medium,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(18.dp)
+        )
     }
 }
 
 @Composable
 private fun SettingRow(label: String, checked: Boolean, onChecked: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = MainText, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChecked)
+    Row(Modifier.fillMaxWidth().height(51.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = MainText, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.size(44.dp, 24.dp).clip(CircleShape).background(if (checked) ThemeTeal else Color(0xFFE0E0E0)).noRippleClickable { onChecked(!checked) }) {
+            val knobOffset by animateDpAsState(if (checked) 20.dp else 2.dp, tween(300), label = "setting-switch")
+            Box(Modifier.align(Alignment.CenterStart).offset(x = knobOffset).size(20.dp).clip(CircleShape).background(Color.White))
+        }
     }
 }
