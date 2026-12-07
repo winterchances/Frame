@@ -42,14 +42,12 @@ class PlaybackService : MediaSessionService() {
         } ?: playbackRepository.backupVideos()
             .firstOrNull { it.id == videoId }?.durationMs ?: 0L
 
-        if (positionMs > 0L || player.playbackState == Player.STATE_ENDED) {
-            playbackRepository.updatePlayback(
-                videoId,
-                positionMs,
-                durationMs,
-                player.playbackState == Player.STATE_ENDED
-            )
-        }
+        playbackRepository.updatePlayback(
+            videoId,
+            positionMs,
+            durationMs,
+            player.playbackState == Player.STATE_ENDED
+        )
     }
 
     private val rewindCommand = SessionCommand("com.frame.cinema.REWIND_15", Bundle.EMPTY)
