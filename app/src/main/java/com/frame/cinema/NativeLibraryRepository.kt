@@ -363,12 +363,11 @@ class NativeLibraryRepository(context: Context) {
                 // metadata extraction is running. Keep metadata on a hidden row without restoring it.
                 val current = store.allVideos().firstOrNull { it.id == id }
                 if (current != null) {
-                    store.upsert(
-                        current.copy(
-                            thumbPath = metadata.thumbnailPath ?: current.thumbPath,
-                            durationMs = metadata.durationMs.takeIf { it > 0L } ?: current.durationMs
-                        )
-                    )
+                    store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
+                    val updated = store.allVideos().firstOrNull { it.id == id }
+                    if (updated?.thumbPath != metadata.thumbnailPath) {
+                        ThumbnailStore.delete(app, metadata.thumbnailPath)
+                    }
                     Handler(Looper.getMainLooper()).post(onMetadataReady)
                 } else {
                     ThumbnailStore.delete(app, metadata.thumbnailPath)
@@ -719,16 +718,12 @@ class NativeLibraryRepository(context: Context) {
 
     fun clearRecent() {
         flushWatchTime()
-        store.updateAll(store.allVideos().map {
-            it.copy(lastPlayedAt = 0L)
-        })
+        store.clearRecentTimestamps()
     }
 
     fun deleteRecent(id: Long) {
         flushWatchTime()
-        store.allVideos().firstOrNull { it.id == id }?.let {
-            store.upsert(it.copy(lastPlayedAt = 0L))
-        }
+        store.clearRecentTimestamp(id)
     }
 
     fun clearUnusedCache(onComplete: (CacheCleanupResult) -> Unit) {
