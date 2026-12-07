@@ -419,8 +419,7 @@ class MainActivity : ComponentActivity() {
         val videoId = mediaId?.toLongOrNull()
         if (videoId != null &&
             (activePlayer.playbackState == Player.STATE_READY ||
-                activePlayer.playbackState == Player.STATE_ENDED) &&
-            (activePlayer.currentPosition > 0L || activePlayer.playbackState == Player.STATE_ENDED)
+                activePlayer.playbackState == Player.STATE_ENDED)
         ) {
             repository.updatePlayback(
                 videoId,
