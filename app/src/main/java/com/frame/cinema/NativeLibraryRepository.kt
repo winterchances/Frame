@@ -849,6 +849,7 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun close() {
+        flushWatchTime()
         thumbnailExecutor.shutdown()
         store.close()
     }
