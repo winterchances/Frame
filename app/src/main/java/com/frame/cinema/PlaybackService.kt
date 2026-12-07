@@ -36,17 +36,30 @@ class PlaybackService : MediaSessionService() {
             player.playbackState != Player.STATE_ENDED
         ) return
 
-        val positionMs = player.currentPosition.coerceAtLeast(0L)
         val durationMs = player.duration.takeIf {
             it > 0L && it != androidx.media3.common.C.TIME_UNSET
         } ?: playbackRepository.backupVideos()
             .firstOrNull { it.id == videoId }?.durationMs ?: 0L
 
-        playbackRepository.updatePlayback(
+        savePlaybackProgress(
             videoId,
-            positionMs,
+            player.currentPosition,
             durationMs,
             player.playbackState == Player.STATE_ENDED
+        )
+    }
+
+    private fun savePlaybackProgress(
+        videoId: Long,
+        positionMs: Long,
+        durationMs: Long,
+        ended: Boolean
+    ) {
+        playbackRepository.updatePlayback(
+            videoId,
+            positionMs.coerceAtLeast(0L),
+            durationMs.coerceAtLeast(0L),
+            ended
         )
     }
 
@@ -82,7 +95,18 @@ class PlaybackService : MediaSessionService() {
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                val oldVideoId = oldPosition.mediaItem?.mediaId?.toLongOrNull()
+                val newVideoId = newPosition.mediaItem?.mediaId?.toLongOrNull()
+                if (oldVideoId != null && oldVideoId != newVideoId) {
+                    val oldDurationMs = playbackRepository.backupVideos()
+                        .firstOrNull { it.id == oldVideoId }?.durationMs ?: 0L
+                    savePlaybackProgress(
+                        oldVideoId,
+                        oldPosition.positionMs,
+                        oldDurationMs,
+                        reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+                    )
+                } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                     savePlaybackProgress(player)
                 }
             }
