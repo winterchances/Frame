@@ -783,10 +783,12 @@ class NativeLibraryRepository(context: Context) {
             Handler(Looper.getMainLooper()).post { onComplete(result) }
         }
     }
-    fun clearAll() {
+    @Synchronized fun clearAll() {
         flushWatchTime()
         val thumbnailPaths = store.allVideos().mapNotNull { it.thumbPath }
         store.clear()
+        pendingWatchTimes.clear()
+        pendingWatchTimeTotalMs = 0L
         thumbnailPaths.forEach { ThumbnailStore.delete(app, it) }
         File(app.filesDir, "review_covers").deleteRecursively()
         ThumbnailStore.clear(app)
