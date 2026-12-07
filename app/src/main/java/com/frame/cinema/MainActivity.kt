@@ -914,6 +914,7 @@ private fun FrameNativeApp(
                 refresh()
                 notify("已导入 $count 个视频")
             }.onFailure { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 Log.e("Frame", "Unable to import selected videos", error)
                 notify("导入失败，请重试")
             }
@@ -931,6 +932,7 @@ private fun FrameNativeApp(
                 refresh()
                 notify("已从相册导入 $count 个视频")
             }.onFailure { error ->
+                if (error is kotlinx.coroutines.CancellationException) throw error
                 Log.e("Frame", "Unable to import gallery videos", error)
                 notify("导入失败，请重试")
             }
@@ -949,6 +951,7 @@ private fun FrameNativeApp(
                     refresh()
                     notify("已扫描并导入 $count 个视频")
                 }.onFailure { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
                     Log.e("Frame", "Unable to scan selected video folder", error)
                     notify("扫描失败，请重试")
                 }
