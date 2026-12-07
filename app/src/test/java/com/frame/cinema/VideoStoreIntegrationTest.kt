@@ -350,6 +350,71 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun replaceAllRejectsOrphanedAndDuplicateAuxiliaryBackupData() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = listOf(video(1L)),
+                categories = listOf("我的最爱", "原分类", "全部分类")
+            )
+
+            fun assertRejected(action: () -> Unit) {
+                val failure = runCatching(action).exceptionOrNull()
+                assertTrue("Invalid auxiliary backup data must be rejected", failure is IllegalArgumentException)
+                assertEquals(listOf(1L), store.allVideos().map { it.id })
+                assertEquals(listOf("我的最爱", "原分类", "全部分类"), store.categories())
+            }
+
+            assertRejected {
+                store.replaceAll(
+                    videos = listOf(video(2L)),
+                    categories = listOf("新分类", "全部分类"),
+                    folderSources = listOf(
+                        BackupFolderSource(999L, VideoFolderSource("content://tree/999", ""))
+                    )
+                )
+            }
+            assertRejected {
+                store.replaceAll(
+                    videos = listOf(video(2L)),
+                    categories = listOf("新分类", "全部分类"),
+                    subtitlePreferences = listOf(
+                        BackupSubtitlePreference(999L, SubtitlePreference("content://subtitle/999", true))
+                    )
+                )
+            }
+            assertRejected {
+                store.replaceAll(
+                    videos = listOf(video(2L)),
+                    categories = listOf("新分类", "全部分类"),
+                    subtitleTracks = listOf(
+                        BackupSubtitleTrack(999L, SubtitleTrackEntry("content://subtitle/999", "字幕.srt"))
+                    )
+                )
+            }
+            assertRejected {
+                store.replaceAll(
+                    videos = listOf(video(2L)),
+                    categories = listOf("新分类", "全部分类"),
+                    watchTimes = listOf(BackupWatchTime(999L, "2026-12-01", 1000L))
+                )
+            }
+            assertRejected {
+                store.replaceAll(
+                    videos = listOf(video(2L)),
+                    categories = listOf("新分类", "全部分类"),
+                    watchTimes = listOf(
+                        BackupWatchTime(2L, "2026-12-01", 1000L),
+                        BackupWatchTime(2L, "2026-12-01", 2000L)
+                    )
+                )
+            }
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun failedReplaceAllRollsBackAndKeepsPreviousLibraryData() {
         val store = VideoStore(context)
         try {
