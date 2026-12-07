@@ -452,6 +452,35 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun importedMetadataDoesNotOverwritePlaybackStateOrAnExistingCustomCover() {
+        val store = VideoStore(context)
+        try {
+            val customCover = "/private/custom-cover.jpg"
+            store.upsert(
+                video(82L).copy(
+                    progress = 37.5f,
+                    status = "playing",
+                    durationMs = 120_000L,
+                    playbackPositionMs = 45_000L,
+                    playbackCompleted = false,
+                    thumbPath = customCover
+                )
+            )
+
+            store.updateImportedMediaMetadata(82L, "/private/generated-thumbnail.jpg", 180_000L)
+
+            val updated = store.allVideos().single()
+            assertEquals(37.5f, updated.progress, 0.001f)
+            assertEquals("playing", updated.status)
+            assertEquals(45_000L, updated.playbackPositionMs)
+            assertEquals(customCover, updated.thumbPath)
+            assertEquals(180_000L, updated.durationMs)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun clearingRecentAlsoResetsVideosCurrentlyOutsideTheLibrary() {
         val repository = NativeLibraryRepository(context)
         try {
@@ -465,6 +494,8 @@ class VideoStoreIntegrationTest {
             assertEquals(0L, videos.getValue(84L).lastPlayedAt)
             assertEquals(true, videos.getValue(83L).isInLibrary)
             assertEquals(false, videos.getValue(84L).isInLibrary)
+            assertEquals(0f, videos.getValue(83L).progress, 0.001f)
+            assertEquals(0f, videos.getValue(84L).progress, 0.001f)
         } finally {
             repository.close()
         }
