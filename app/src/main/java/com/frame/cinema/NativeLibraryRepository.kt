@@ -38,7 +38,7 @@ class NativeLibraryRepository(context: Context) {
     private val store = VideoStore(app)
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
     private val pendingWatchTimes = linkedMapOf<Pair<Long, String>, Long>()
-    private var closed = false
+    @Volatile private var closed = false
     private var activeImports = 0
     private var backgroundCloseScheduled = false
     private var pendingWatchTimeTotalMs = 0L
@@ -384,7 +384,9 @@ class NativeLibraryRepository(context: Context) {
                     if (updated?.thumbPath != metadata.thumbnailPath) {
                         ThumbnailStore.delete(app, metadata.thumbnailPath)
                     }
-                    Handler(Looper.getMainLooper()).post(onMetadataReady)
+                    Handler(Looper.getMainLooper()).post {
+                        if (!closed) onMetadataReady()
+                    }
                 } else {
                     ThumbnailStore.delete(app, metadata.thumbnailPath)
                 }
@@ -800,7 +802,9 @@ class NativeLibraryRepository(context: Context) {
                 app.cacheDir.listFiles()?.forEach(::clearTemporaryFiles)
                 CacheCleanupResult(deletedFiles, freedBytes)
             }.getOrDefault(CacheCleanupResult(0, 0L))
-            Handler(Looper.getMainLooper()).post { onComplete(result) }
+            Handler(Looper.getMainLooper()).post {
+                if (!closed) onComplete(result)
+            }
         }
     }
     @Synchronized fun clearAll() {
