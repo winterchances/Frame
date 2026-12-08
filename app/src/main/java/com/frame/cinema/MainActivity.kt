@@ -1010,7 +1010,8 @@ private fun FrameNativeApp(
             try {
                 withContext(Dispatchers.IO) {
                     val appPreferences = context.getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
-                    val backup = LibraryBackup(
+                    val backup = repository.withConsistentRead {
+                        LibraryBackup(
                         videos = repository.backupVideos(),
                         reviews = repository.reviews(),
                         categories = repository.categories(),
