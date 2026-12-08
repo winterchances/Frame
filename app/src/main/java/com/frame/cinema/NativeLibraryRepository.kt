@@ -45,6 +45,8 @@ class NativeLibraryRepository(context: Context) {
         const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024
         const val MAX_BACKUP_TOTAL_ASSET_BYTES = 16 * 1024 * 1024
         const val MAX_BACKUP_ASSET_BASE64_CHARS = MAX_BACKUP_ASSET_BYTES * 4 / 3 + 8
+        const val MAX_BACKUP_IMAGE_DIMENSION = 8192
+        const val MAX_BACKUP_IMAGE_PIXELS = 16_000_000L
     }
     private val pendingWatchTimes = linkedMapOf<Pair<Long, String>, Long>()
     @Volatile private var closed = false
@@ -702,6 +704,14 @@ class NativeLibraryRepository(context: Context) {
                 android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, imageOptions)
                 require(imageOptions.outWidth > 0 && imageOptions.outHeight > 0) {
                     "备份图片无法解码：" + asset.kind + "/" + asset.ownerId
+                }
+                val imagePixels = imageOptions.outWidth.toLong() * imageOptions.outHeight.toLong()
+                require(
+                    imageOptions.outWidth <= MAX_BACKUP_IMAGE_DIMENSION &&
+                        imageOptions.outHeight <= MAX_BACKUP_IMAGE_DIMENSION &&
+                        imagePixels <= MAX_BACKUP_IMAGE_PIXELS
+                ) {
+                    "备份图片分辨率超过安全限制：" + asset.kind + "/" + asset.ownerId
                 }
 
                 val directory = when (asset.kind) {
