@@ -671,6 +671,7 @@ class VideoStoreIntegrationTest {
             // Activity and Service can enqueue snapshots through different repository instances.
             // A delayed older snapshot must not move the resume point backwards.
             store.updatePlayback(91L, 15_000L, 120_000L, ended = false, lastPlayedAt = 100L)
+            store.updatePlayback(91L, 10_000L, 120_000L, ended = false, lastPlayedAt = 200L)
 
             val saved = store.allVideos().single()
             assertEquals(60_000L, saved.playbackPositionMs)
