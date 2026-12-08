@@ -1029,7 +1029,8 @@ private fun FrameNativeApp(
                             subtitleTextSizePercent = appPreferences.getInt("subtitle_text_size_percent", 100).coerceIn(50, 100),
                             appearanceMode = appPreferences.getString("appearance_mode", "system") ?: "system"
                         )
-                    )
+                        )
+                    }
                     val output = context.contentResolver.openOutputStream(uri)
                         ?: throw java.io.IOException("无法打开目标文件")
                     output.bufferedWriter(Charsets.UTF_8).use { writer ->
