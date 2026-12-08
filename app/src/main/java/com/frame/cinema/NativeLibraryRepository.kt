@@ -1019,16 +1019,18 @@ class NativeLibraryRepository(context: Context) {
 
     fun saveCategories(names: List<String>) = withMutation { store.saveCategories(names) }
 
-    fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) = withMutation {
-        synchronized(this) {
-            if (closed || durationMs <= 0L || !store.containsVideo(videoId)) return@withMutation
-            val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
-            val key = videoId to dayKey
-            pendingWatchTimes[key] = (pendingWatchTimes[key] ?: 0L) + durationMs
-            pendingWatchTimeTotalMs += durationMs
-            if (pendingWatchTimeTotalMs >= 10_000L) flushWatchTime()
+    fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) =
+        dataMutationLock.write {
+            if (closed || durationMs <= 0L) return@write
+            synchronized(this) {
+                if (closed || !store.containsVideo(videoId)) return@write
+                val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
+                val key = videoId to dayKey
+                pendingWatchTimes[key] = (pendingWatchTimes[key] ?: 0L) + durationMs
+                pendingWatchTimeTotalMs += durationMs
+                if (pendingWatchTimeTotalMs >= 10_000L) flushWatchTime()
+            }
         }
-    }
 
     @Synchronized fun flushWatchTime() {
         val pending = pendingWatchTimes.toList()
