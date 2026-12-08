@@ -74,7 +74,7 @@ class NativeLibraryRepository(context: Context) {
         }
         review.copy(coverPath = safeCover)
     }
-    fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews().map { review ->
+    fun movieReviews(): List<MovieReviewEntry> = withMutation { store.allMovieReviews().map { review ->
         val snapshotPath = review.coverPath?.let { path ->
             val source = File(path).takeIf {
                 it.isFile && it.length() in 1..MAX_BACKUP_ASSET_BYTES.toLong() &&
@@ -100,7 +100,7 @@ class NativeLibraryRepository(context: Context) {
         }
         if (snapshotPath != review.coverPath) store.updateMovieReviewCover(review.id, snapshotPath)
         review.copy(coverPath = snapshotPath)
-    }
+    } }
     fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
     fun categories(): List<String> = store.categories()
     fun backupWatchTimes(): List<BackupWatchTime> {
@@ -165,18 +165,19 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun addMovieReview(videoId: Long, title: String, content: String): Long? {
+    fun addMovieReview(videoId: Long, title: String, content: String): Long? = withMutation {
         val cleanContent = content.trim()
-        val video = store.allVideos().firstOrNull { it.id == videoId } ?: return null
-        if (cleanContent.isEmpty()) return null
+        val video = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation null
+        if (cleanContent.isEmpty()) return@withMutation null
         val reviewCoverPath = video.thumbPath?.let { sourcePath ->
             runCatching {
-                val source = File(sourcePath).takeIf { it.isFile } ?: return@runCatching null
+                val source = File(sourcePath).takeIf { it.isFile && isOwnedFile(it, "video-thumbnails") }
+                    ?: return@runCatching null
                 val directory = ensureOwnedDirectory("review_covers") ?: return@runCatching null
                 source.copyTo(File(directory, "movie_review_${UUID.randomUUID()}.jpg"), overwrite = true).absolutePath
             }.getOrNull()
         } ?: video.thumbPath
-        return store.addMovieReview(
+        store.addMovieReview(
             videoId, title.trim(), cleanContent, System.currentTimeMillis(), reviewCoverPath, video.rating
         ).takeIf { it > 0L }
     }
@@ -235,7 +236,7 @@ class NativeLibraryRepository(context: Context) {
         return true
     }
 
-    fun deleteMovieReview(id: Long) {
+    fun deleteMovieReview(id: Long) = withMutation {
         val coverPath = store.allMovieReviews().firstOrNull { it.id == id }?.coverPath
         store.deleteMovieReview(id)
         deleteOwnedReviewCoverIfUnreferenced(coverPath)
@@ -268,14 +269,14 @@ class NativeLibraryRepository(context: Context) {
         else store.deleteReview(id)
     }
 
-    fun addStandaloneReview(title: String, content: String, rating: Float, coverUri: Uri?): Boolean {
+    fun addStandaloneReview(title: String, content: String, rating: Float, coverUri: Uri?): Boolean = withMutation {
         val text = content.trim()
-        if (text.isEmpty()) return false
+        if (text.isEmpty()) return@withMutation false
         val now = System.currentTimeMillis()
         val id = store.addReview(null, text, rating, now, title.trim(), null)
         val coverPath = coverUri?.let { saveReviewCover(it, id) }
         if (coverPath != null) store.updateReview(id, null, text, rating, title.trim(), coverPath)
-        return true
+        true
     }
 
     fun addStandaloneChildReview(groupId: Long, content: String): Boolean {
@@ -296,9 +297,9 @@ class NativeLibraryRepository(context: Context) {
         return true
     }
 
-    fun updateStandaloneReview(id: Long, title: String, content: String, rating: Float, coverUri: Uri?, existingCoverPath: String?): Boolean {
+    fun updateStandaloneReview(id: Long, title: String, content: String, rating: Float, coverUri: Uri?, existingCoverPath: String?): Boolean = withMutation {
         val text = content.trim()
-        if (text.isEmpty()) return false
+        if (text.isEmpty()) return@withMutation false
         val newPath = coverUri?.let { saveReviewCover(it, id) }
         val finalPath = newPath ?: existingCoverPath
         store.updateReview(id, null, text, rating, title.trim(), finalPath)
@@ -306,7 +307,7 @@ class NativeLibraryRepository(context: Context) {
         if (newPath != null && existingCoverPath != null && existingCoverPath != newPath) {
             deleteOwnedReviewCoverIfUnreferenced(existingCoverPath)
         }
-        return true
+        true
     }
 
     fun updateVideoRating(id: Long, rating: Float) {
@@ -317,7 +318,7 @@ class NativeLibraryRepository(context: Context) {
         store.updateMovieReviewRating(id, normalizedRating)
     }
 
-    fun deleteVideoRecords(videoId: Long) {
+    fun deleteVideoRecords(videoId: Long) = withMutation {
         val reviewCoverPaths = store.allReviews()
             .filter { it.videoId == videoId }
             .mapNotNull { it.coverPath }
@@ -328,8 +329,8 @@ class NativeLibraryRepository(context: Context) {
         (reviewCoverPaths + movieReviewCoverPaths).distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
     }
 
-    fun deleteReview(id: Long) {
-        val entry = store.allReviews().firstOrNull { it.id == id } ?: return
+    fun deleteReview(id: Long) = withMutation {
+        val entry = store.allReviews().firstOrNull { it.id == id } ?: return@withMutation
         val isStandaloneRoot = entry.standaloneGroupId == null && entry.videoId == null
         val childEntries = if (isStandaloneRoot) {
             store.allReviews().filter { it.standaloneGroupId == id }
@@ -842,9 +843,9 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun updateCover(id: Long, source: Uri): Boolean {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return false
-        val path = ThumbnailStore.saveCustomCover(app, source, id) ?: return false
+    fun updateCover(id: Long, source: Uri): Boolean = withMutation {
+        val item = store.allVideos().firstOrNull { it.id == id } ?: return@withMutation false
+        val path = ThumbnailStore.saveCustomCover(app, source, id) ?: return@withMutation false
         store.updateMetadata(item.copy(thumbPath = path))
         if (item.thumbPath != path) {
             val stillReferenced = isReviewCoverReferenced(
@@ -855,10 +856,10 @@ class NativeLibraryRepository(context: Context) {
             )
             if (!stillReferenced) ThumbnailStore.delete(app, item.thumbPath)
         }
-        return true
+        true
     }
 
-    fun removeFromLibrary(id: Long) {
+    fun removeFromLibrary(id: Long) = withMutation {
         store.setInLibrary(id, false)
     }
 
@@ -1079,6 +1080,15 @@ class NativeLibraryRepository(context: Context) {
         app.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
             ?.use { cursor -> if (cursor.moveToFirst()) bytes = cursor.getLong(0) }
         return if (bytes > 0) String.format(Locale.getDefault(), "%.1f MB", bytes / 1048576f) else ""
+    }
+
+    private inline fun <T> withMutation(block: () -> T): T = dataMutationLock.write {
+        if (!beginImport()) throw IllegalStateException("Repository is closed")
+        try {
+            block()
+        } finally {
+            finishImport()
+        }
     }
 
     @Synchronized private fun beginImport(): Boolean {
