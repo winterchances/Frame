@@ -37,7 +37,9 @@ class PlaybackService : MediaSessionService() {
     // Snapshot Media3 state on its application thread; persist only immutable values off-thread.
     private fun savePlaybackProgress(player: Player) {
         if (isDestroying) return
-        val videoId = player.currentMediaItem?.mediaId?.toLongOrNull() ?: return
+        val currentItem = player.currentMediaItem ?: return
+        val videoId = currentItem.mediaId.toLongOrNull() ?: return
+        val expectedUri = currentItem.localConfiguration?.uri?.toString() ?: return
         if (player.playbackState != Player.STATE_READY &&
             player.playbackState != Player.STATE_ENDED
         ) return
@@ -49,7 +51,8 @@ class PlaybackService : MediaSessionService() {
                 it > 0L && it != androidx.media3.common.C.TIME_UNSET
             } ?: 0L,
             player.playbackState == Player.STATE_ENDED,
-            System.currentTimeMillis()
+            System.currentTimeMillis(),
+            expectedUri
         )
     }
 
@@ -58,7 +61,8 @@ class PlaybackService : MediaSessionService() {
         positionMs: Long,
         durationMs: Long,
         ended: Boolean,
-        capturedAt: Long
+        capturedAt: Long,
+        expectedUri: String
     ) {
         if (isDestroying) return
         progressExecutor.execute {
@@ -70,7 +74,8 @@ class PlaybackService : MediaSessionService() {
                     positionMs.coerceAtLeast(0L),
                     resolvedDurationMs.coerceAtLeast(0L),
                     ended,
-                    capturedAt
+                    capturedAt,
+                    expectedUri
                 )
             }.onFailure { error ->
                 Log.e("PlaybackService", "Unable to persist playback progress for video $videoId", error)
@@ -113,13 +118,17 @@ class PlaybackService : MediaSessionService() {
                 val oldVideoId = oldPosition.mediaItem?.mediaId?.toLongOrNull()
                 val newVideoId = newPosition.mediaItem?.mediaId?.toLongOrNull()
                 if (oldVideoId != null && oldVideoId != newVideoId) {
-                    savePlaybackProgress(
-                        oldVideoId,
-                        oldPosition.positionMs,
-                        0L,
-                        reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION,
-                        System.currentTimeMillis()
-                    )
+                    val oldUri = oldPosition.mediaItem?.localConfiguration?.uri?.toString()
+                    if (oldUri != null) {
+                        savePlaybackProgress(
+                            oldVideoId,
+                            oldPosition.positionMs,
+                            0L,
+                            reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION,
+                            System.currentTimeMillis(),
+                            oldUri
+                        )
+                    }
                 } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                     savePlaybackProgress(player)
                 }
