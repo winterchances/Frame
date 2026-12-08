@@ -572,18 +572,22 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
-    fun reimportWithoutPersistentReadPermissionDoesNotRestoreDeletedVideo() {
+    fun reimportPersistsReadPermissionAndRestoresDeletedVideo() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
         try {
             val deleted = video(87L).copy(isInLibrary = false, fileDeleted = true)
             store.upsert(deleted)
+            val uri = android.net.Uri.parse(deleted.uri)
 
-            assertEquals(0, repository.importUris(listOf(android.net.Uri.parse(deleted.uri))))
+            assertEquals(1, repository.importUris(listOf(uri)))
+            assertTrue(context.contentResolver.persistedUriPermissions.any {
+                it.uri == uri && it.isReadPermission
+            })
 
-            val unchanged = repository.backupVideos().single()
-            assertEquals(false, unchanged.isInLibrary)
-            assertTrue(unchanged.fileDeleted)
+            val restored = repository.backupVideos().single()
+            assertEquals(true, restored.isInLibrary)
+            assertFalse(restored.fileDeleted)
         } finally {
             store.close()
             repository.close()
