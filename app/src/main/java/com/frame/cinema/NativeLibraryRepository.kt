@@ -473,14 +473,12 @@ class NativeLibraryRepository(context: Context) {
             folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
             added++
             thumbnailExecutor.execute {
-                val metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
                 var metadataWasStored = false
                 dataMutationLock.write {
-                    if (!beginImport()) {
-                        ThumbnailStore.delete(app, metadata.thumbnailPath)
-                    } else {
+                    if (beginImport()) {
                         try {
-                            // Keep the identity check and update indivisible with respect to restore/clear.
+                            // Keep extraction, identity validation and update indivisible with cache cleanup/restore.
+                            val metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
                             val current = store.allVideos().firstOrNull { it.id == id }
                             if (current != null && current.uri == uri.toString()) {
                                 store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
