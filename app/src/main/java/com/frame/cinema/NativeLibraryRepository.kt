@@ -372,7 +372,11 @@ class NativeLibraryRepository(context: Context) {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse) ?: uri
+            val existing = store.allVideos().firstOrNull { it.uri == uri.toString() }
+            val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
+            val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
+                ?: existingTreeUri?.let(Uri::parse)
+                ?: uri
             val hasPersistedRead = app.contentResolver.persistedUriPermissions.any {
                 it.uri == grantUri && it.isReadPermission
             }
@@ -392,7 +396,6 @@ class NativeLibraryRepository(context: Context) {
                 Log.e("Frame", "Skipping video without persistent read permission: $uri")
                 return@forEach
             }
-            val existing = store.allVideos().firstOrNull { it.uri == uri.toString() }
             if (existing != null) {
                 folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
                 if (existing.isInLibrary == false || existing.fileDeleted) {
