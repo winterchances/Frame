@@ -356,7 +356,7 @@ class NativeLibraryRepository(context: Context) {
         onMetadataReady: () -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
     ): Int = dataMutationLock.write {
-        if (!beginImport()) return@read 0
+        if (!beginImport()) return@write 0
         try {
             importUrisInternal(uris, onMetadataReady, folderSources)
         } finally {
