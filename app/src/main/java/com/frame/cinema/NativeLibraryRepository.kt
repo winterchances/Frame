@@ -610,6 +610,8 @@ class NativeLibraryRepository(context: Context) {
         assets: List<BackupAsset> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null
     ) = dataMutationLock.write {
+        if (!beginImport()) return@write
+        try {
         val oldThumbnails = store.allVideos().mapNotNull { it.thumbPath }.toSet()
         val oldReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
@@ -730,6 +732,9 @@ class NativeLibraryRepository(context: Context) {
         val currentReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
         (oldReviewCovers - currentReviewCovers).distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
+        } finally {
+            finishImport()
+        }
     }
 
     fun rename(id: Long, name: String) {
@@ -881,6 +886,8 @@ class NativeLibraryRepository(context: Context) {
         }
     }
     fun clearAll() = dataMutationLock.write {
+        if (!beginImport()) return@write
+        try {
         flushWatchTime()
         val thumbnailPaths = store.allVideos().mapNotNull { it.thumbPath }
         store.clear()
@@ -897,6 +904,9 @@ class NativeLibraryRepository(context: Context) {
                 runCatching { app.contentResolver.releasePersistableUriPermission(permission.uri, flags) }
                     .onFailure { Log.w("Frame", "Unable to release persisted URI permission", it) }
             }
+        }
+        } finally {
+            finishImport()
         }
     }
 
