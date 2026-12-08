@@ -1,4 +1,5 @@
 name: Review Data Integrity Tests
+# Temporary validation run for close/progress ordering fixes.
 
 on:
   push:
