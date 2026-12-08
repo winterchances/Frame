@@ -357,18 +357,25 @@ class NativeLibraryRepository(context: Context) {
         if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
+    private fun ownedDirectory(directoryName: String): File? = runCatching {
+        val filesRoot = app.filesDir.canonicalFile
+        val candidate = File(app.filesDir, directoryName)
+        if (!candidate.exists()) return@runCatching null
+        candidate.canonicalFile.takeIf {
+            it.path.startsWith(filesRoot.path + File.separator) && it.isDirectory
+        }
+    }.getOrNull()
+
     private fun isOwnedFile(file: File, directoryName: String): Boolean = runCatching {
-        val root = File(app.filesDir, directoryName).canonicalFile
+        val root = ownedDirectory(directoryName) ?: return@runCatching false
         val candidate = file.canonicalFile
         candidate.path.startsWith(root.path + File.separator)
     }.getOrDefault(false)
 
     private fun deleteOwnedReviewCover(path: String?) {
         if (path.isNullOrBlank()) return
-        runCatching {
-            val directory = File(app.filesDir, "review_covers").canonicalPath + File.separator
-            val candidate = File(path).canonicalPath
-            if (candidate.startsWith(directory)) File(candidate).delete()
+        if (isOwnedFile(File(path), "review_covers")) {
+            runCatching { File(path).delete() }
         }
     }
 
@@ -948,8 +955,12 @@ class NativeLibraryRepository(context: Context) {
                     }
                 }
 
-                removeUnreferenced(File(app.filesDir, "video-thumbnails"), retainedThumbnails)
-                removeUnreferenced(File(app.filesDir, "review_covers"), retainedReviewCovers)
+                ownedDirectory("video-thumbnails")?.let {
+                    removeUnreferenced(it, retainedThumbnails)
+                }
+                ownedDirectory("review_covers")?.let {
+                    removeUnreferenced(it, retainedReviewCovers)
+                }
 
                 fun clearTemporaryFiles(file: File) {
                     if (file.isFile) {
@@ -979,7 +990,9 @@ class NativeLibraryRepository(context: Context) {
             paths
         }
         thumbnailPaths.forEach { ThumbnailStore.delete(app, it) }
-        File(app.filesDir, "review_covers").deleteRecursively()
+        ownedDirectory("review_covers")?.listFiles()?.forEach { file ->
+            if (isOwnedFile(file, "review_covers")) runCatching { file.delete() }
+        }
         ThumbnailStore.clear(app)
         store.saveCategories(listOf("全部分类", "我的最爱"))
         app.contentResolver.persistedUriPermissions.toList().forEach { permission ->
