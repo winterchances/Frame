@@ -20,6 +20,9 @@ import java.util.UUID
 import java.io.File
 import android.util.Base64
 import java.util.concurrent.Executors
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
 
 /**
  * Android storage adapter for the original browser data model.
@@ -37,6 +40,8 @@ class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
+    private val dataMutationLock = ReentrantReadWriteLock(true)
+    private companion object { const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024 }
     private val pendingWatchTimes = linkedMapOf<Pair<Long, String>, Long>()
     @Volatile private var closed = false
     private var activeImports = 0
@@ -48,11 +53,11 @@ class NativeLibraryRepository(context: Context) {
     fun reviews(): List<ReviewEntry> = store.allReviews()
     fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews().map { review ->
         val snapshotPath = review.coverPath?.let { path ->
-            val source = File(path).takeIf { it.isFile } ?: return@let null
+            val source = File(path).takeIf {
+                it.isFile && (isOwnedFile(it, "review_covers") || isOwnedFile(it, "video-thumbnails"))
+            } ?: return@let null
             val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
-            val alreadyInReviewCovers = runCatching {
-                source.parentFile?.canonicalFile == directory.canonicalFile
-            }.getOrDefault(false)
+            val alreadyInReviewCovers = isOwnedFile(source, "review_covers")
             if (alreadyInReviewCovers) {
                 source.absolutePath
             } else {
@@ -81,16 +86,17 @@ class NativeLibraryRepository(context: Context) {
     fun backupAssets(): List<BackupAsset> = buildList {
         fun addAsset(kind: String, ownerId: Long, path: String) {
             val file = File(path)
-            if (!file.isFile) {
-                throw BackupAssetException("备份资源不存在：" + kind + "/" + ownerId)
+            val expectedDirectory = if (kind == "video_thumbnail") "video-thumbnails" else "review_covers"
+            if (!file.isFile || !isOwnedFile(file, expectedDirectory)) {
+                throw BackupAssetException("备份资源路径无效：" + kind + "/" + ownerId)
             }
             val bytes = try {
                 file.readBytes()
             } catch (error: Exception) {
                 throw BackupAssetException("无法读取备份资源：" + kind + "/" + ownerId, error)
             }
-            if (bytes.isEmpty()) {
-                throw BackupAssetException("备份资源为空：" + kind + "/" + ownerId)
+            if (bytes.isEmpty() || bytes.size > MAX_BACKUP_ASSET_BYTES) {
+                throw BackupAssetException("备份资源为空或超过单文件大小限制：" + kind + "/" + ownerId)
             }
             add(BackupAsset(kind, ownerId, Base64.encodeToString(bytes, Base64.NO_WRAP)))
         }
@@ -253,7 +259,7 @@ class NativeLibraryRepository(context: Context) {
     fun updateVideoRating(id: Long, rating: Float) {
         val normalizedRating = rating.coerceIn(0f, 5f)
         store.allVideos().firstOrNull { it.id == id }?.let { video ->
-            store.upsert(video.copy(rating = normalizedRating))
+            store.updateMetadata(video.copy(rating = normalizedRating))
         }
         store.updateMovieReviewRating(id, normalizedRating)
     }
@@ -302,6 +308,12 @@ class NativeLibraryRepository(context: Context) {
         if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
+    private fun isOwnedFile(file: File, directoryName: String): Boolean = runCatching {
+        val root = File(app.filesDir, directoryName).canonicalFile
+        val candidate = file.canonicalFile
+        candidate.path.startsWith(root.path + File.separator)
+    }.getOrDefault(false)
+
     private fun deleteOwnedReviewCover(path: String?) {
         if (path.isNullOrBlank()) return
         runCatching {
@@ -320,9 +332,9 @@ class NativeLibraryRepository(context: Context) {
         uris: List<Uri>,
         onMetadataReady: () -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
-    ): Int {
-        if (!beginImport()) return 0
-        return try {
+    ): Int = dataMutationLock.read {
+        if (!beginImport()) return@read 0
+        try {
             importUrisInternal(uris, onMetadataReady, folderSources)
         } finally {
             finishImport()
@@ -337,16 +349,31 @@ class NativeLibraryRepository(context: Context) {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            runCatching {
-                app.contentResolver.takePersistableUriPermission(
-                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
+            val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse) ?: uri
+            val hasPersistedRead = app.contentResolver.persistedUriPermissions.any {
+                it.uri == grantUri && it.isReadPermission
+            }
+            if (!hasPersistedRead) {
+                runCatching {
+                    app.contentResolver.takePersistableUriPermission(
+                        grantUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }.onFailure {
+                    Log.e("Frame", "Unable to persist read access for imported video", it)
+                }
+            }
+            val permissionConfirmed = app.contentResolver.persistedUriPermissions.any {
+                it.uri == grantUri && it.isReadPermission
+            }
+            if (!permissionConfirmed) {
+                Log.e("Frame", "Skipping video without persistent read permission: $uri")
+                return@forEach
             }
             val existing = store.allVideos().firstOrNull { it.uri == uri.toString() }
             if (existing != null) {
                 folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
                 if (existing.isInLibrary == false || existing.fileDeleted) {
-                    store.upsert(existing.copy(isInLibrary = true, fileDeleted = false))
+                    store.updateLibraryState(existing.id, inLibrary = true, fileDeleted = false)
                     added++
                 }
                 return@forEach
@@ -395,9 +422,9 @@ class NativeLibraryRepository(context: Context) {
         return added
     }
 
-    fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int {
-        if (!beginImport()) return 0
-        return try {
+    fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int = dataMutationLock.read {
+        if (!beginImport()) return@read 0
+        try {
             importFolderInternal(treeUri, onMetadataReady)
         } finally {
             finishImport()
@@ -421,6 +448,10 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         val persistedPermission = app.contentResolver.persistedUriPermissions.firstOrNull { it.uri == treeUri }
+        if (persistedPermission?.isReadPermission != true) {
+            Log.e("Frame", "Skipping folder import because persistent read permission was not granted: $treeUri")
+            return 0
+        }
         Log.i(
             "Frame",
             "Selected video folder permission: read=${persistedPermission?.isReadPermission == true}, " +
@@ -548,7 +579,9 @@ class NativeLibraryRepository(context: Context) {
 
     private fun fileExtension(name: String?): String = name?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
 
-    fun update(item: VideoItem) = store.upsert(item)
+    fun update(item: VideoItem) = store.updateMetadata(item)
+
+    fun updateStatus(videoId: Long, target: String) = store.updateStatus(videoId, target)
 
     fun replaceAll(
         items: List<VideoItem>,
@@ -560,7 +593,7 @@ class NativeLibraryRepository(context: Context) {
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
         assets: List<BackupAsset> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null
-    ) {
+    ) = dataMutationLock.write {
         val oldThumbnails = store.allVideos().mapNotNull { it.thumbPath }.toSet()
         val oldReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
@@ -613,21 +646,18 @@ class NativeLibraryRepository(context: Context) {
 
         val restored = items.map { item ->
             item.copy(
-                thumbPath = restoredAssetPaths["video_thumbnail" to item.id]
-                    ?: item.thumbPath?.takeIf { path -> File(path).isFile },
+                thumbPath = restoredAssetPaths["video_thumbnail" to item.id],
                 category = if (item.category == "全部") "全部分类" else item.category
             )
         }
         val restoredReviews = reviews?.map { review ->
             review.copy(
                 coverPath = restoredAssetPaths["review_cover" to review.id]
-                    ?: review.coverPath?.takeIf { path -> File(path).isFile }
             )
         }
         val restoredMovieReviews = movieReviews?.map { review ->
             review.copy(
                 coverPath = restoredAssetPaths["movie_review_cover" to review.id]
-                    ?: review.coverPath?.takeIf { path -> File(path).isFile }
             )
         }
         val restoredCategories = (categories?.takeIf { it.isNotEmpty() }
@@ -661,26 +691,26 @@ class NativeLibraryRepository(context: Context) {
 
     fun rename(id: Long, name: String) {
         store.allVideos().firstOrNull { it.id == id }?.let {
-            store.upsert(it.copy(name = name, nameManuallyEdited = true))
+            store.updateMetadata(it.copy(name = name, nameManuallyEdited = true))
         }
     }
 
     fun favorite(id: Long) {
         store.allVideos().firstOrNull { it.id == id }?.let {
-            store.upsert(it.copy(isFav = !it.isFav))
+            store.updateMetadata(it.copy(isFav = !it.isFav))
         }
     }
 
     fun moveCategory(id: Long, category: String) {
         store.allVideos().firstOrNull { it.id == id }?.let {
-            store.upsert(it.copy(category = category))
+            store.updateMetadata(it.copy(category = category))
         }
     }
 
     fun updateCover(id: Long, source: Uri): Boolean {
         val item = store.allVideos().firstOrNull { it.id == id } ?: return false
         val path = ThumbnailStore.saveCustomCover(app, source, id) ?: return false
-        store.upsert(item.copy(thumbPath = path))
+        store.updateMetadata(item.copy(thumbPath = path))
         if (item.thumbPath != path) {
             val stillReferenced = isReviewCoverReferenced(
                 candidatePath = item.thumbPath,
@@ -739,7 +769,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun markLocalVideoDeleted(id: Long): Boolean {
         val item = store.allVideos().firstOrNull { it.id == id } ?: return false
-        store.upsert(item.copy(fileDeleted = true, isInLibrary = false))
+        store.updateLibraryState(id, inLibrary = false, fileDeleted = true)
         return true
     }
 
@@ -807,7 +837,7 @@ class NativeLibraryRepository(context: Context) {
             }
         }
     }
-    @Synchronized fun clearAll() {
+    @Synchronized fun clearAll() = dataMutationLock.write {
         flushWatchTime()
         val thumbnailPaths = store.allVideos().mapNotNull { it.thumbPath }
         store.clear()
@@ -817,6 +847,14 @@ class NativeLibraryRepository(context: Context) {
         File(app.filesDir, "review_covers").deleteRecursively()
         ThumbnailStore.clear(app)
         store.saveCategories(listOf("全部分类", "我的最爱"))
+        app.contentResolver.persistedUriPermissions.toList().forEach { permission ->
+            val flags = (if (permission.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                (if (permission.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+            if (flags != 0) {
+                runCatching { app.contentResolver.releasePersistableUriPermission(permission.uri, flags) }
+                    .onFailure { Log.w("Frame", "Unable to release persisted URI permission", it) }
+            }
+        }
     }
 
     fun saveCategories(names: List<String>) = store.saveCategories(names)
