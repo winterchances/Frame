@@ -52,7 +52,7 @@ class NativeLibraryRepository(context: Context) {
     private var backgroundCloseScheduled = false
     private var pendingWatchTimeTotalMs = 0L
 
-    fun <T> withConsistentRead(block: () -> T): T = dataMutationLock.read {
+    fun <T> withConsistentRead(block: () -> T): T = dataMutationLock.write {
         if (!beginImport()) throw IllegalStateException("Repository is closed")
         try {
             block()
@@ -64,6 +64,14 @@ class NativeLibraryRepository(context: Context) {
     fun videos(): List<VideoItem> = store.libraryVideos()
     fun backupVideos(): List<VideoItem> = store.allVideos()
     fun reviews(): List<ReviewEntry> = store.allReviews()
+    fun backupReviews(): List<ReviewEntry> = store.allReviews().map { review ->
+        val safeCover = review.coverPath?.takeIf { path ->
+            val file = File(path)
+            file.isFile && file.length() in 1..MAX_BACKUP_ASSET_BYTES.toLong() &&
+                isOwnedFile(file, "review_covers")
+        }
+        review.copy(coverPath = safeCover)
+    }
     fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews().map { review ->
         val snapshotPath = review.coverPath?.let { path ->
             val source = File(path).takeIf {
@@ -431,28 +439,42 @@ class NativeLibraryRepository(context: Context) {
             added++
             thumbnailExecutor.execute {
                 val metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
-                // Import may be cancelled by removing the item or clearing the library while
-                // metadata extraction is running. Keep metadata on a hidden row without restoring it.
-                val current = store.allVideos().firstOrNull { it.id == id }
-                if (current != null && current.uri == uri.toString()) {
-                    store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
-                    val updated = store.allVideos().firstOrNull { it.id == id && it.uri == uri.toString() }
-                    if (updated?.thumbPath != metadata.thumbnailPath) {
+                var metadataWasStored = false
+                dataMutationLock.write {
+                    if (!beginImport()) {
                         ThumbnailStore.delete(app, metadata.thumbnailPath)
+                    } else {
+                        try {
+                            // Keep the identity check and update indivisible with respect to restore/clear.
+                            val current = store.allVideos().firstOrNull { it.id == id }
+                            if (current != null && current.uri == uri.toString()) {
+                                store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
+                                val updated = store.allVideos().firstOrNull { it.id == id && it.uri == uri.toString() }
+                                if (updated?.thumbPath != metadata.thumbnailPath) {
+                                    ThumbnailStore.delete(app, metadata.thumbnailPath)
+                                } else {
+                                    metadataWasStored = true
+                                }
+                            } else {
+                                ThumbnailStore.delete(app, metadata.thumbnailPath)
+                            }
+                        } finally {
+                            finishImport()
+                        }
                     }
+                }
+                if (metadataWasStored) {
                     Handler(Looper.getMainLooper()).post {
                         if (!closed) onMetadataReady()
                     }
-                } else {
-                    ThumbnailStore.delete(app, metadata.thumbnailPath)
                 }
             }
         }
         return added
     }
 
-    fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int = dataMutationLock.read {
-        if (!beginImport()) return@read 0
+    fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int = dataMutationLock.write {
+        if (!beginImport()) return@write 0
         try {
             importFolderInternal(treeUri, onMetadataReady)
         } finally {
@@ -553,6 +575,13 @@ class NativeLibraryRepository(context: Context) {
             )
         }.onFailure {
             runCatching { app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+        val hasPersistedRead = app.contentResolver.persistedUriPermissions.any {
+            it.uri == treeUri && it.isReadPermission
+        }
+        if (!hasPersistedRead) {
+            Log.e("Frame", "Unable to register video folder without persistent read permission: $treeUri")
+            return false
         }
         val root = DocumentFile.fromTreeUri(app, treeUri) ?: return false
         fun find(directory: DocumentFile, relativePath: String): String? {
@@ -852,6 +881,22 @@ class NativeLibraryRepository(context: Context) {
     fun clearUnusedCache(onComplete: (CacheCleanupResult) -> Unit) {
         thumbnailExecutor.execute {
             val result = runCatching {
+                dataMutationLock.write {
+                    if (!beginImport()) return@write CacheCleanupResult(0, 0L)
+                    try {
+                        clearUnusedCacheLocked()
+                    } finally {
+                        finishImport()
+                    }
+                }
+            }.getOrDefault(CacheCleanupResult(0, 0L))
+            Handler(Looper.getMainLooper()).post {
+                if (!closed) onComplete(result)
+            }
+        }
+    }
+
+    private fun clearUnusedCacheLocked(): CacheCleanupResult {
                 val retainedThumbnails = (
                     store.allVideos().mapNotNull { it.thumbPath } +
                         store.allReviews().mapNotNull { it.coverPath } +
@@ -897,12 +942,8 @@ class NativeLibraryRepository(context: Context) {
                 }
                 app.cacheDir.listFiles()?.forEach(::clearTemporaryFiles)
                 CacheCleanupResult(deletedFiles, freedBytes)
-            }.getOrDefault(CacheCleanupResult(0, 0L))
-            Handler(Looper.getMainLooper()).post {
-                if (!closed) onComplete(result)
-            }
-        }
     }
+
     fun clearAll() = dataMutationLock.write {
         if (!beginImport()) return@write
         try {
@@ -931,7 +972,7 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun saveCategories(names: List<String>) = store.saveCategories(names)
+    fun saveCategories(names: List<String>) = dataMutationLock.write { store.saveCategories(names) }
 
     @Synchronized fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) {
         if (closed || durationMs <= 0L || !store.containsVideo(videoId)) return
