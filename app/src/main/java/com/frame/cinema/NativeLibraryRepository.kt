@@ -362,7 +362,7 @@ class NativeLibraryRepository(context: Context) {
         val candidate = File(app.filesDir, directoryName)
         if (!candidate.exists()) return@runCatching null
         candidate.canonicalFile.takeIf {
-            it.path.startsWith(filesRoot.path + File.separator) && it.isDirectory
+            it.path == File(filesRoot, directoryName).path && it.isDirectory
         }
     }.getOrNull()
 
