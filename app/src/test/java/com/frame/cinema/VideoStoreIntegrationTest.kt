@@ -650,9 +650,11 @@ class VideoStoreIntegrationTest {
         val timestamp = 1_801_234_567_000L
         val dayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
             .format(java.util.Date(timestamp))
-        repository.update(video(88L))
+        val seedStore = VideoStore(context)
+        seedStore.upsert(video(88L))
         repository.recordWatchTime(88L, 5_000L, timestamp)
         repository.close()
+        seedStore.close()
 
         val reopenedStore = VideoStore(context)
         try {
