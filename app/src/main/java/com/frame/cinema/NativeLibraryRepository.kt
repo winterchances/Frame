@@ -141,7 +141,9 @@ class NativeLibraryRepository(context: Context) {
             video.thumbPath?.let { addAsset("video_thumbnail", video.id, it) }
         }
         store.allReviews().forEach { review ->
-            review.coverPath?.let { addAsset("review_cover", review.id, it) }
+            review.coverPath
+                ?.takeIf { isOwnedFile(File(it), "review_covers") }
+                ?.let { addAsset("review_cover", review.id, it) }
         }
         store.allMovieReviews().forEach { review ->
             review.coverPath?.let { addAsset("movie_review_cover", review.id, it) }
