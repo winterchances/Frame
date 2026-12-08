@@ -1069,8 +1069,8 @@ private fun FrameNativeApp(
                         folderSources = repository.backupFolderSources(),
                         subtitlePreferences = repository.backupSubtitlePreferences(),
                         subtitleTracks = repository.backupSubtitleTracks(),
-                        assets = repository.backupAssets(),
                         movieReviews = repository.backupMovieReviews(),
+                        assets = repository.backupAssets(),
                         hiddenVideoIds = hiddenVideoIdsSnapshot,
                         hiddenStandaloneReviewIds = hiddenStandaloneIdsSnapshot,
                         appPreferences = BackupAppPreferences(
