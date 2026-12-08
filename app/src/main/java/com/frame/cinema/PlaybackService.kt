@@ -48,7 +48,8 @@ class PlaybackService : MediaSessionService() {
             player.duration.takeIf {
                 it > 0L && it != androidx.media3.common.C.TIME_UNSET
             } ?: 0L,
-            player.playbackState == Player.STATE_ENDED
+            player.playbackState == Player.STATE_ENDED,
+            System.currentTimeMillis()
         )
     }
 
@@ -56,7 +57,8 @@ class PlaybackService : MediaSessionService() {
         videoId: Long,
         positionMs: Long,
         durationMs: Long,
-        ended: Boolean
+        ended: Boolean,
+        capturedAt: Long
     ) {
         if (isDestroying) return
         progressExecutor.execute {
@@ -67,7 +69,8 @@ class PlaybackService : MediaSessionService() {
                     videoId,
                     positionMs.coerceAtLeast(0L),
                     resolvedDurationMs.coerceAtLeast(0L),
-                    ended
+                    ended,
+                    capturedAt
                 )
             }.onFailure { error ->
                 Log.e("PlaybackService", "Unable to persist playback progress for video $videoId", error)
