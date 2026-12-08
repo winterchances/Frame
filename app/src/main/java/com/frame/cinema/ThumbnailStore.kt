@@ -43,6 +43,9 @@ object ThumbnailStore {
     private fun directory(context: Context): File {
         val filesRoot = context.filesDir.canonicalFile
         val directory = File(context.filesDir, "video-thumbnails")
+        check(!java.nio.file.Files.isSymbolicLink(directory.toPath())) {
+            "Thumbnail directory must not be a symbolic link"
+        }
         if (!directory.exists() && !directory.mkdirs()) {
             throw IllegalStateException("Unable to create thumbnail directory")
         }
