@@ -417,6 +417,7 @@ class MainActivity : ComponentActivity() {
         val activePlayer = player
         val mediaId = activePlayer?.currentMediaItem?.mediaId
         val videoId = mediaId?.toLongOrNull()
+        val progressCapturedAt = System.currentTimeMillis()
         if (videoId != null &&
             (activePlayer.playbackState == Player.STATE_READY ||
                 activePlayer.playbackState == Player.STATE_ENDED)
@@ -425,7 +426,8 @@ class MainActivity : ComponentActivity() {
                 videoId,
                 activePlayer.currentPosition.coerceAtLeast(0L),
                 activePlayer.duration.coerceAtLeast(0L),
-                activePlayer.playbackState == Player.STATE_ENDED
+                activePlayer.playbackState == Player.STATE_ENDED,
+                progressCapturedAt
             )
         }
         if (!backgroundPlaybackAllowed) activePlayer?.pause()
