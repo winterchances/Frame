@@ -52,6 +52,8 @@ class NativeLibraryRepository(context: Context) {
     private var backgroundCloseScheduled = false
     private var pendingWatchTimeTotalMs = 0L
 
+    fun <T> withConsistentRead(block: () -> T): T = dataMutationLock.read(block)
+
     fun videos(): List<VideoItem> = store.libraryVideos()
     fun backupVideos(): List<VideoItem> = store.allVideos()
     fun reviews(): List<ReviewEntry> = store.allReviews()
@@ -346,7 +348,7 @@ class NativeLibraryRepository(context: Context) {
         uris: List<Uri>,
         onMetadataReady: () -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
-    ): Int = dataMutationLock.read {
+    ): Int = dataMutationLock.write {
         if (!beginImport()) return@read 0
         try {
             importUrisInternal(uris, onMetadataReady, folderSources)
