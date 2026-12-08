@@ -405,6 +405,56 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         writableDatabase.insertWithOnConflict("videos", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
+    /** Updates editable metadata without writing a potentially stale playback snapshot. */
+    @Synchronized fun updateMetadata(video: VideoItem) {
+        val values = ContentValues().apply {
+            put("name", video.name)
+            put("size", video.size)
+            put("date", video.date)
+            put("added_at", video.addedAt)
+            put("is_fav", if (video.isFav) 1 else 0)
+            put("category", video.category)
+            put("bg_index", video.bgIndex)
+            put("review", video.review)
+            put("rating", video.rating)
+            put("thumb_path", video.thumbPath)
+            put("is_in_library", if (video.isInLibrary == false) 0 else 1)
+            put("original_file_name", video.originalFileName)
+            put("filename_metadata_json", video.filenameMetadataJson)
+            put("name_manually_edited", if (video.nameManuallyEdited) 1 else 0)
+            if (video.detailsJson == null) putNull("details_json") else put("details_json", video.detailsJson)
+            put("file_deleted", if (video.fileDeleted) 1 else 0)
+        }
+        writableDatabase.update("videos", values, "id = ?", arrayOf(video.id.toString()))
+    }
+
+    @Synchronized fun updateStatus(id: Long, target: String) {
+        when (target) {
+            "未看" -> writableDatabase.execSQL(
+                "UPDATE videos SET progress = 0, status = 'all', playback_position_ms = 0, playback_completed = 0 WHERE id = ?",
+                arrayOf(id)
+            )
+            "在看" -> writableDatabase.execSQL(
+                "UPDATE videos SET status = 'playing' WHERE id = ?",
+                arrayOf(id)
+            )
+            else -> writableDatabase.execSQL(
+                """UPDATE videos SET progress = 100, status = 'watched', playback_completed = 1,
+                    playback_position_ms = COALESCE(playback_position_ms,
+                        CASE WHEN duration_ms > 0 THEN CAST(duration_ms * progress / 100.0 AS INTEGER) ELSE NULL END)
+                    WHERE id = ?""",
+                arrayOf(id)
+            )
+        }
+    }
+
+    @Synchronized fun updateLibraryState(id: Long, inLibrary: Boolean, fileDeleted: Boolean) {
+        writableDatabase.execSQL(
+            "UPDATE videos SET is_in_library = ?, file_deleted = ? WHERE id = ?",
+            arrayOf(if (inLibrary) 1 else 0, if (fileDeleted) 1 else 0, id)
+        )
+    }
+
     @Synchronized fun updateAll(videos: List<VideoItem>) {
         writableDatabase.beginTransaction()
         try {
