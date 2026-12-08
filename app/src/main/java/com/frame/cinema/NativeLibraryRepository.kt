@@ -130,6 +130,17 @@ class NativeLibraryRepository(context: Context) {
             if (bytes.isEmpty() || bytes.size > MAX_BACKUP_ASSET_BYTES) {
                 throw BackupAssetException("备份资源为空或超过单文件大小限制：" + kind + "/" + ownerId)
             }
+            val imageOptions = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, imageOptions)
+            val imagePixels = imageOptions.outWidth.toLong() * imageOptions.outHeight.toLong()
+            if (
+                imageOptions.outWidth <= 0 || imageOptions.outHeight <= 0 ||
+                imageOptions.outWidth > MAX_BACKUP_IMAGE_DIMENSION ||
+                imageOptions.outHeight > MAX_BACKUP_IMAGE_DIMENSION ||
+                imagePixels > MAX_BACKUP_IMAGE_PIXELS
+            ) {
+                throw BackupAssetException("备份图片无法解码或分辨率超过安全限制：" + kind + "/" + ownerId)
+            }
             totalAssetBytes += bytes.size
             if (totalAssetBytes > MAX_BACKUP_TOTAL_ASSET_BYTES) {
                 throw BackupAssetException("备份图片总量超过限制")
