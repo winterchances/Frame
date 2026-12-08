@@ -447,6 +447,31 @@ class MainActivity : ComponentActivity() {
 
 private const val MAX_BACKUP_FILE_BYTES = 24 * 1024 * 1024
 
+private class LimitedBackupInputStream(
+    input: java.io.InputStream,
+    private val maxBytes: Long
+) : java.io.FilterInputStream(input) {
+    private var readBytes = 0L
+
+    override fun read(): Int {
+        val value = super.read()
+        if (value >= 0) recordBytes(1)
+        return value
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val allowed = minOf(length.toLong(), (maxBytes - readBytes + 1).coerceAtLeast(0L)).toInt()
+        val count = super.read(buffer, offset, allowed)
+        if (count > 0) recordBytes(count)
+        return count
+    }
+
+    private fun recordBytes(count: Int) {
+        readBytes += count
+        if (readBytes > maxBytes) throw java.io.IOException("备份文件超过大小限制")
+    }
+}
+
 private class LimitedBackupOutputStream(
     output: java.io.OutputStream,
     private val maxBytes: Long
@@ -1093,32 +1118,24 @@ private fun FrameNativeApp(
         scope.launch {
             try {
                 val imported = withContext(Dispatchers.IO) {
-                    val json = context.contentResolver.openInputStream(uri)?.use { input ->
-                        val output = java.io.ByteArrayOutputStream()
-                        val buffer = ByteArray(8 * 1024)
-                        var total = 0
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            total += count
-                            if (total > MAX_BACKUP_FILE_BYTES) {
-                                throw java.io.IOException("备份文件超过大小限制")
+                    val backup = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val limitedInput = LimitedBackupInputStream(input, MAX_BACKUP_FILE_BYTES.toLong())
+                        val reader = com.google.gson.stream.JsonReader(
+                            java.io.InputStreamReader(limitedInput, Charsets.UTF_8)
+                        )
+                        reader.use {
+                            val gson = com.google.gson.Gson()
+                            if (reader.peek() == com.google.gson.stream.JsonToken.BEGIN_ARRAY) {
+                                val type = object : com.google.gson.reflect.TypeToken<List<VideoItem>>() {}.type
+                                val legacyVideos = gson.fromJson<List<VideoItem>>(reader, type)
+                                // Keep reviews null so the restore path can migrate legacy video.review fields.
+                                LibraryBackup(legacyVideos, reviews = null)
+                            } else {
+                                gson.fromJson(reader, LibraryBackup::class.java)
+                                    ?: throw com.google.gson.JsonSyntaxException("JSON 内容为空")
                             }
-                            output.write(buffer, 0, count)
                         }
-                        output.toString(Charsets.UTF_8.name())
                     } ?: throw java.io.IOException("无法读取文件")
-                    val gson = com.google.gson.Gson()
-                    val root = com.google.gson.JsonParser.parseString(json)
-                    val backup = if (root.isJsonArray) {
-                        val type = object : com.google.gson.reflect.TypeToken<List<VideoItem>>() {}.type
-                        val legacyVideos = gson.fromJson<List<VideoItem>>(root, type)
-                        // Keep reviews null so the restore path can migrate legacy video.review fields.
-                        LibraryBackup(legacyVideos, reviews = null)
-                    } else {
-                        gson.fromJson(root, LibraryBackup::class.java)
-                            ?: throw com.google.gson.JsonSyntaxException("JSON 内容为空")
-                    }
                     require(isSupportedLibraryBackupSchemaVersion(backup.schemaVersion))
                     require(backup.videos.all {
                         it.uri.isNotBlank() && it.name.isNotBlank() && it.date.isNotBlank() &&
