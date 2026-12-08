@@ -683,6 +683,68 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun metadataUpdateCannotOverwriteNewerPlaybackSnapshot() {
+        val store = VideoStore(context)
+        try {
+            val staleSnapshot = video(92L).copy(isFav = true, progress = 0f, playbackPositionMs = 0L)
+            store.upsert(staleSnapshot)
+            store.updatePlayback(92L, 72_000L, 120_000L, ended = false, lastPlayedAt = 900L)
+
+            store.updateMetadata(staleSnapshot.copy(category = "新分类"))
+
+            val saved = store.allVideos().single()
+            assertEquals(72_000L, saved.playbackPositionMs)
+            assertEquals(60f, saved.progress, 0.001f)
+            assertEquals(900L, saved.lastPlayedAt)
+            assertTrue(saved.isFav)
+            assertEquals("新分类", saved.category)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun explicitStatusUpdateChangesPlaybackFieldsWithoutStaleVideoSnapshot() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(video(93L).copy(durationMs = 120_000L))
+            store.updatePlayback(93L, 80_000L, 120_000L, ended = false, lastPlayedAt = 1_000L)
+            store.updateStatus(93L, "未看")
+
+            val reset = store.allVideos().single()
+            assertEquals(0L, reset.playbackPositionMs)
+            assertEquals(0f, reset.progress, 0.001f)
+            assertEquals("all", reset.status)
+            assertFalse(reset.playbackCompleted)
+            assertEquals(1_000L, reset.lastPlayedAt)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun backupRestoreDropsUntrustedAbsoluteThumbnailPaths() {
+        val repository = NativeLibraryRepository(context)
+        val external = java.io.File(context.cacheDir, "not-an-app-thumbnail.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("not a trusted asset")
+        }
+        try {
+            repository.replaceAll(
+                items = listOf(video(94L).copy(thumbPath = external.absolutePath)),
+                reviews = emptyList(),
+                categories = listOf("我的最爱", "全部分类")
+            )
+            assertNull(repository.backupVideos().single().thumbPath)
+            ThumbnailStore.delete(context, external.absolutePath)
+            assertTrue("Deleting a thumbnail must never delete a file outside the owned directory", external.exists())
+        } finally {
+            repository.close()
+            external.delete()
+        }
+    }
+
+    @Test
     fun savingZeroPlaybackPositionClearsThePreviousResumePoint() {
         val store = VideoStore(context)
         try {
