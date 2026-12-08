@@ -117,7 +117,8 @@ class PlaybackService : MediaSessionService() {
                         oldVideoId,
                         oldPosition.positionMs,
                         0L,
-                        reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION
+                        reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION,
+                        System.currentTimeMillis()
                     )
                 } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                     savePlaybackProgress(player)
