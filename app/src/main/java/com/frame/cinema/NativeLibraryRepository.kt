@@ -431,9 +431,9 @@ class NativeLibraryRepository(context: Context) {
                 // Import may be cancelled by removing the item or clearing the library while
                 // metadata extraction is running. Keep metadata on a hidden row without restoring it.
                 val current = store.allVideos().firstOrNull { it.id == id }
-                if (current != null) {
+                if (current != null && current.uri == uri.toString()) {
                     store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
-                    val updated = store.allVideos().firstOrNull { it.id == id }
+                    val updated = store.allVideos().firstOrNull { it.id == id && it.uri == uri.toString() }
                     if (updated?.thumbPath != metadata.thumbnailPath) {
                         ThumbnailStore.delete(app, metadata.thumbnailPath)
                     }
