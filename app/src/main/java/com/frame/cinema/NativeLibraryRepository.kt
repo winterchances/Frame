@@ -67,7 +67,8 @@ class NativeLibraryRepository(context: Context) {
     fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews().map { review ->
         val snapshotPath = review.coverPath?.let { path ->
             val source = File(path).takeIf {
-                it.isFile && (isOwnedFile(it, "review_covers") || isOwnedFile(it, "video-thumbnails"))
+                it.isFile && it.length() in 1..MAX_BACKUP_ASSET_BYTES.toLong() &&
+                    (isOwnedFile(it, "review_covers") || isOwnedFile(it, "video-thumbnails"))
             } ?: return@let null
             val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
             val alreadyInReviewCovers = isOwnedFile(source, "review_covers")
@@ -106,8 +107,10 @@ class NativeLibraryRepository(context: Context) {
                 "movie_review_cover" -> isOwnedFile(file, "review_covers") || isOwnedFile(file, "video-thumbnails")
                 else -> false
             }
-            if (!file.isFile || !isExpectedPath) {
-                throw BackupAssetException("备份资源路径无效：" + kind + "/" + ownerId)
+            if (!file.isFile || !isExpectedPath ||
+                file.length() <= 0L || file.length() > MAX_BACKUP_ASSET_BYTES
+            ) {
+                throw BackupAssetException("备份资源路径无效或超过大小限制：" + kind + "/" + ownerId)
             }
             val bytes = try {
                 file.readBytes()
