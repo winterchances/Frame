@@ -693,6 +693,48 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun playbackSnapshotForOldUriCannotUpdateRestoredVideoWithSameId() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(
+                video(99L).copy(
+                    uri = "content://video/old-source",
+                    progress = 12f,
+                    status = "playing",
+                    playbackPositionMs = 14_000L,
+                    lastPlayedAt = 100L
+                )
+            )
+            store.upsert(
+                video(99L).copy(
+                    uri = "content://video/restored-source",
+                    progress = 62f,
+                    status = "playing",
+                    playbackPositionMs = 74_000L,
+                    lastPlayedAt = 150L
+                )
+            )
+
+            store.updatePlayback(
+                99L,
+                positionMs = 30_000L,
+                durationMs = 120_000L,
+                ended = false,
+                lastPlayedAt = 200L,
+                expectedUri = "content://video/old-source"
+            )
+
+            val restored = store.allVideos().single()
+            assertEquals("content://video/restored-source", restored.uri)
+            assertEquals(62f, restored.progress, 0.001f)
+            assertEquals(74_000L, restored.playbackPositionMs)
+            assertEquals(150L, restored.lastPlayedAt)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun metadataUpdateCannotOverwriteNewerPlaybackSnapshot() {
         val store = VideoStore(context)
         try {
