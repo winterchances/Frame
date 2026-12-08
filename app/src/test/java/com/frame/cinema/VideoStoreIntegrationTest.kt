@@ -762,6 +762,35 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun backupReviewExportDropsCoverPathsOutsideTheOwnedDirectory() {
+        val repository = NativeLibraryRepository(context)
+        val store = VideoStore(context)
+        val external = java.io.File(context.cacheDir, "not-an-app-review-cover.jpg").apply {
+            parentFile?.mkdirs()
+            writeText("external review cover")
+        }
+        try {
+            store.addReview(
+                videoId = null,
+                content = "独立随记",
+                rating = 0f,
+                createdAt = 1_801_234_567_000L,
+                title = "独立记录",
+                coverPath = external.absolutePath
+            )
+
+            val backupReview = repository.backupReviews().single()
+            assertNull("Backup must not retain an external absolute cover path", backupReview.coverPath)
+            assertTrue("Backup export should omit the untrusted asset instead of failing", repository.backupAssets().isEmpty())
+            assertTrue(external.exists())
+        } finally {
+            store.close()
+            repository.close()
+            external.delete()
+        }
+    }
+
+    @Test
     fun savingZeroPlaybackPositionClearsThePreviousResumePoint() {
         val store = VideoStore(context)
         try {
