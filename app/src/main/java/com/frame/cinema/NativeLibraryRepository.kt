@@ -822,7 +822,7 @@ class NativeLibraryRepository(context: Context) {
     fun saveCategories(names: List<String>) = store.saveCategories(names)
 
     @Synchronized fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) {
-        if (durationMs <= 0L) return
+        if (closed || durationMs <= 0L) return
         val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
         val key = videoId to dayKey
         pendingWatchTimes[key] = (pendingWatchTimes[key] ?: 0L) + durationMs
@@ -858,8 +858,14 @@ class NativeLibraryRepository(context: Context) {
 
     fun videoDurationMs(id: Long): Long = store.videoDurationMs(id)
 
-    fun updatePlayback(id: Long, positionMs: Long, durationMs: Long, ended: Boolean = false) {
-        store.updatePlayback(id, positionMs, durationMs, ended, System.currentTimeMillis())
+    fun updatePlayback(
+        id: Long,
+        positionMs: Long,
+        durationMs: Long,
+        ended: Boolean = false,
+        lastPlayedAt: Long = System.currentTimeMillis()
+    ) {
+        store.updatePlayback(id, positionMs, durationMs, ended, lastPlayedAt)
     }
 
     private fun queryName(uri: Uri): String {
@@ -901,6 +907,8 @@ class NativeLibraryRepository(context: Context) {
     @Synchronized fun close() {
         if (closed) return
         closed = true
+        // Persist sub-threshold watch time before returning; queued cleanup still owns final DB close.
+        flushWatchTime()
         if (activeImports == 0) scheduleBackgroundClose()
     }
 }
