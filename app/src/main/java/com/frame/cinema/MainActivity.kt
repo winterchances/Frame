@@ -422,13 +422,17 @@ class MainActivity : ComponentActivity() {
             (activePlayer.playbackState == Player.STATE_READY ||
                 activePlayer.playbackState == Player.STATE_ENDED)
         ) {
-            repository.updatePlayback(
-                videoId,
-                activePlayer.currentPosition.coerceAtLeast(0L),
-                activePlayer.duration.coerceAtLeast(0L),
-                activePlayer.playbackState == Player.STATE_ENDED,
-                progressCapturedAt
-            )
+            val expectedUri = activePlayer.currentMediaItem?.localConfiguration?.uri?.toString()
+            if (expectedUri != null) {
+                repository.updatePlayback(
+                    videoId,
+                    activePlayer.currentPosition.coerceAtLeast(0L),
+                    activePlayer.duration.coerceAtLeast(0L),
+                    activePlayer.playbackState == Player.STATE_ENDED,
+                    progressCapturedAt,
+                    expectedUri
+                )
+            }
         }
         if (!backgroundPlaybackAllowed) activePlayer?.pause()
         super.onStop()
