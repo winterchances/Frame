@@ -878,7 +878,7 @@ class NativeLibraryRepository(context: Context) {
             }
         }
     }
-    @Synchronized fun clearAll() = dataMutationLock.write {
+    fun clearAll() = dataMutationLock.write {
         flushWatchTime()
         val thumbnailPaths = store.allVideos().mapNotNull { it.thumbPath }
         store.clear()
