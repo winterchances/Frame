@@ -47,8 +47,9 @@ object ThumbnailStore {
             throw IllegalStateException("Unable to create thumbnail directory")
         }
         val canonicalDirectory = directory.canonicalFile
-        check(canonicalDirectory.path.startsWith(filesRoot.path + File.separator)) {
-            "Thumbnail directory must remain inside app-private storage"
+        val expectedDirectory = File(filesRoot, "video-thumbnails")
+        check(canonicalDirectory.path == expectedDirectory.path) {
+            "Thumbnail directory must not be redirected through a symbolic link"
         }
         return canonicalDirectory
     }
