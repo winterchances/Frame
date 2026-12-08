@@ -984,7 +984,7 @@ class NativeLibraryRepository(context: Context) {
                     }
                 }
                 app.cacheDir.listFiles()?.forEach(::clearTemporaryFiles)
-                CacheCleanupResult(deletedFiles, freedBytes)
+        return CacheCleanupResult(deletedFiles, freedBytes)
     }
 
     fun clearAll() = dataMutationLock.write {
