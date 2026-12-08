@@ -40,8 +40,18 @@ object ThumbnailStore {
             runCatching { retriever.release() }
         }
     }
-    private fun directory(context: Context): File =
-        File(context.filesDir, "video-thumbnails").apply { mkdirs() }
+    private fun directory(context: Context): File {
+        val filesRoot = context.filesDir.canonicalFile
+        val directory = File(context.filesDir, "video-thumbnails")
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IllegalStateException("Unable to create thumbnail directory")
+        }
+        val canonicalDirectory = directory.canonicalFile
+        check(canonicalDirectory.path.startsWith(filesRoot.path + File.separator)) {
+            "Thumbnail directory must remain inside app-private storage"
+        }
+        return canonicalDirectory
+    }
 
     fun createVideoThumbnail(context: Context, uri: Uri, videoId: Long): String? {
         val retriever = MediaMetadataRetriever()
@@ -83,7 +93,9 @@ object ThumbnailStore {
     fun isOwnedPath(context: Context, path: String?): Boolean {
         if (path.isNullOrBlank()) return false
         return runCatching {
-            val root = directory(context).canonicalFile
+            val filesRoot = context.filesDir.canonicalFile
+            val root = directory(context)
+            if (!root.path.startsWith(filesRoot.path + File.separator)) return@runCatching false
             val candidate = File(path).canonicalFile
             candidate.path.startsWith(root.path + File.separator)
         }.getOrDefault(false)
@@ -94,6 +106,9 @@ object ThumbnailStore {
     }
 
     fun clear(context: Context) {
-        directory(context).listFiles()?.forEach { it.delete() }
+        val root = runCatching { directory(context) }.getOrNull() ?: return
+        root.listFiles()?.forEach { file ->
+            if (isOwnedPath(context, file.absolutePath)) runCatching { file.delete() }
+        }
     }
 }
