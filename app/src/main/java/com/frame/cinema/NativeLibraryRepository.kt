@@ -1019,13 +1019,15 @@ class NativeLibraryRepository(context: Context) {
 
     fun saveCategories(names: List<String>) = withMutation { store.saveCategories(names) }
 
-    @Synchronized fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) {
-        if (closed || durationMs <= 0L || !store.containsVideo(videoId)) return
-        val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
-        val key = videoId to dayKey
-        pendingWatchTimes[key] = (pendingWatchTimes[key] ?: 0L) + durationMs
-        pendingWatchTimeTotalMs += durationMs
-        if (pendingWatchTimeTotalMs >= 10_000L) flushWatchTime()
+    fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) = withMutation {
+        synchronized(this) {
+            if (closed || durationMs <= 0L || !store.containsVideo(videoId)) return@withMutation
+            val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
+            val key = videoId to dayKey
+            pendingWatchTimes[key] = (pendingWatchTimes[key] ?: 0L) + durationMs
+            pendingWatchTimeTotalMs += durationMs
+            if (pendingWatchTimeTotalMs >= 10_000L) flushWatchTime()
+        }
     }
 
     @Synchronized fun flushWatchTime() {
@@ -1039,7 +1041,7 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun weeklyWatchTimeMs(now: Long = System.currentTimeMillis()): Long {
+    fun weeklyWatchTimeMs(now: Long = System.currentTimeMillis()): Long = withMutation {
         flushWatchTime()
         val calendar = java.util.Calendar.getInstance().apply {
             timeInMillis = now
@@ -1051,7 +1053,7 @@ class NativeLibraryRepository(context: Context) {
             set(java.util.Calendar.MILLISECOND, 0)
         }
         val firstDay = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(calendar.time)
-        return store.watchTimeSince(firstDay)
+        store.watchTimeSince(firstDay)
     }
 
     fun videoDurationMs(id: Long): Long = store.videoDurationMs(id)
@@ -1062,7 +1064,7 @@ class NativeLibraryRepository(context: Context) {
         durationMs: Long,
         ended: Boolean = false,
         lastPlayedAt: Long = System.currentTimeMillis()
-    ) {
+    ) = withMutation {
         store.updatePlayback(id, positionMs, durationMs, ended, lastPlayedAt)
     }
 
