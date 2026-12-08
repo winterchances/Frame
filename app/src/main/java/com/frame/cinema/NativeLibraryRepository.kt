@@ -711,10 +711,15 @@ class NativeLibraryRepository(context: Context) {
                 "全部分类"
         }
         try {
-            store.replaceAll(
-                restored, restoredCategories, restoredReviews,
-                watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews
-            )
+            synchronized(this) {
+                flushWatchTime()
+                store.replaceAll(
+                    restored, restoredCategories, restoredReviews,
+                    watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews
+                )
+                pendingWatchTimes.clear()
+                pendingWatchTimeTotalMs = 0L
+            }
         } catch (error: Exception) {
             createdAssetFiles.forEach { it.delete() }
             throw error
@@ -895,11 +900,14 @@ class NativeLibraryRepository(context: Context) {
     fun clearAll() = dataMutationLock.write {
         if (!beginImport()) return@write
         try {
-        flushWatchTime()
-        val thumbnailPaths = store.allVideos().mapNotNull { it.thumbPath }
-        store.clear()
-        pendingWatchTimes.clear()
-        pendingWatchTimeTotalMs = 0L
+        val thumbnailPaths = synchronized(this) {
+            flushWatchTime()
+            val paths = store.allVideos().mapNotNull { it.thumbPath }
+            store.clear()
+            pendingWatchTimes.clear()
+            pendingWatchTimeTotalMs = 0L
+            paths
+        }
         thumbnailPaths.forEach { ThumbnailStore.delete(app, it) }
         File(app.filesDir, "review_covers").deleteRecursively()
         ThumbnailStore.clear(app)
@@ -920,7 +928,7 @@ class NativeLibraryRepository(context: Context) {
     fun saveCategories(names: List<String>) = store.saveCategories(names)
 
     @Synchronized fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) {
-        if (closed || durationMs <= 0L) return
+        if (closed || durationMs <= 0L || !store.containsVideo(videoId)) return
         val dayKey = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date(timestamp))
         val key = videoId to dayKey
         pendingWatchTimes[key] = (pendingWatchTimes[key] ?: 0L) + durationMs
