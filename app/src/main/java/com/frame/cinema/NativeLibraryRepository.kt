@@ -889,13 +889,13 @@ class NativeLibraryRepository(context: Context) {
         }
         if (!hasWritePermission) return@withMutation false
         runCatching {
-            var directory = DocumentFile.fromTreeUri(app, treeUri) ?: return false
+            var directory = DocumentFile.fromTreeUri(app, treeUri) ?: return@runCatching false
             source.relativePath.split('/').filter { it.isNotBlank() }.forEach { segment ->
-                directory = directory.findFile(segment) ?: return false
+                directory = directory.findFile(segment) ?: return@runCatching false
             }
             val targetUri = Uri.parse(item.uri)
             val target = directory.listFiles().firstOrNull { sameDocument(it.uri, targetUri) }
-                ?: return false
+                ?: return@runCatching false
             target.delete()
         }.onFailure {
             Log.e("Frame", "Unable to delete video through its selected folder", it)
