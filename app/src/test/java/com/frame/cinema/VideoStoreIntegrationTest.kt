@@ -813,6 +813,53 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun restoreRejectsSymlinkedReviewCoverDirectoryWithoutReplacingLibraryData() {
+        val coverDirectory = java.io.File(context.filesDir, "review_covers")
+        val externalDirectory = java.io.File(context.cacheDir, "external-review-cover-directory").apply {
+            mkdirs()
+        }
+        val externalFile = java.io.File(externalDirectory, "keep.txt").apply {
+            writeText("must remain untouched")
+        }
+        val store = VideoStore(context)
+        val repository = NativeLibraryRepository(context)
+        val bitmap = android.graphics.Bitmap.createBitmap(2, 2, android.graphics.Bitmap.Config.ARGB_8888)
+        val imageBytes = java.io.ByteArrayOutputStream().also {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }.toByteArray()
+        bitmap.recycle()
+        try {
+            coverDirectory.deleteRecursively()
+            java.nio.file.Files.createSymbolicLink(coverDirectory.toPath(), externalDirectory.toPath())
+            store.upsert(video(95L))
+
+            val failure = runCatching {
+                repository.replaceAll(
+                    items = listOf(video(96L)),
+                    reviews = listOf(ReviewEntry(97L, 96L, "封面测试", createdAt = 1_801_234_567_000L)),
+                    categories = listOf("我的最爱", "全部分类"),
+                    assets = listOf(
+                        BackupAsset(
+                            "review_cover",
+                            97L,
+                            android.util.Base64.encodeToString(imageBytes, android.util.Base64.NO_WRAP)
+                        )
+                    )
+                )
+            }.exceptionOrNull()
+
+            assertTrue("Restore must reject a redirected review-cover directory", failure is BackupAssetException)
+            assertEquals(listOf(95L), store.allVideos().map { it.id })
+            assertTrue(externalFile.exists())
+        } finally {
+            store.close()
+            repository.close()
+            runCatching { java.nio.file.Files.deleteIfExists(coverDirectory.toPath()) }
+            externalDirectory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun savingZeroPlaybackPositionClearsThePreviousResumePoint() {
         val store = VideoStore(context)
         try {
