@@ -272,6 +272,10 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
     }
 
+    @Synchronized fun containsVideo(id: Long): Boolean =
+        readableDatabase.rawQuery("SELECT 1 FROM videos WHERE id = ? LIMIT 1", arrayOf(id.toString()))
+            .use { it.moveToFirst() }
+
     @Synchronized fun allVideos(): List<VideoItem> = readableDatabase.rawQuery(
         "SELECT * FROM videos ORDER BY added_at DESC", null
     ).use { cursor ->
