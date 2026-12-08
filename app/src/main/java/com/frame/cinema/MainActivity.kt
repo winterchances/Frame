@@ -445,9 +445,9 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 private const val MAX_BACKUP_FILE_BYTES = 24 * 1024 * 1024
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FrameNativeApp(
     repository: NativeLibraryRepository,
