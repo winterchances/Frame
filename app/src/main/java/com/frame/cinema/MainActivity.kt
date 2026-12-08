@@ -447,6 +447,31 @@ class MainActivity : ComponentActivity() {
 
 private const val MAX_BACKUP_FILE_BYTES = 24 * 1024 * 1024
 
+private class LimitedBackupOutputStream(
+    output: java.io.OutputStream,
+    private val maxBytes: Long
+) : java.io.FilterOutputStream(output) {
+    private var writtenBytes = 0L
+
+    override fun write(value: Int) {
+        ensureCapacity(1)
+        out.write(value)
+        writtenBytes++
+    }
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
+        ensureCapacity(length)
+        out.write(buffer, offset, length)
+        writtenBytes += length
+    }
+
+    private fun ensureCapacity(additionalBytes: Int) {
+        if (writtenBytes + additionalBytes > maxBytes) {
+            throw java.io.IOException("备份文件超过大小限制")
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun FrameNativeApp(
@@ -1033,14 +1058,21 @@ private fun FrameNativeApp(
                     }
                     val output = context.contentResolver.openOutputStream(uri)
                         ?: throw java.io.IOException("无法打开目标文件")
-                    output.bufferedWriter(Charsets.UTF_8).use { writer ->
-                        com.google.gson.Gson().toJson(backup, writer)
-                    }
+                    LimitedBackupOutputStream(output, MAX_BACKUP_FILE_BYTES.toLong())
+                        .bufferedWriter(Charsets.UTF_8).use { writer ->
+                            com.google.gson.Gson().toJson(backup, writer)
+                        }
                 }
                 notify("数据导出成功")
                 sheet = SheetType.NONE
-            } catch (_: BackupAssetException) {
-                notify("数据导出失败：有封面或缩略图无法读取")
+            } catch (error: BackupAssetException) {
+                notify("数据导出失败：" + (error.message ?: "备份资源无效"))
+            } catch (error: java.io.IOException) {
+                if (error.message?.contains("超过大小限制") == true) {
+                    notify("数据导出失败：备份文件超过24MB，请减少封面数量")
+                } else {
+                    notify("数据导出失败")
+                }
             } catch (_: Exception) {
                 notify("数据导出失败")
             }
