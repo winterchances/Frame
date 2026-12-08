@@ -80,8 +80,17 @@ object ThumbnailStore {
         }
     }
 
+    fun isOwnedPath(context: Context, path: String?): Boolean {
+        if (path.isNullOrBlank()) return false
+        return runCatching {
+            val root = directory(context).canonicalFile
+            val candidate = File(path).canonicalFile
+            candidate.path.startsWith(root.path + File.separator)
+        }.getOrDefault(false)
+    }
+
     fun delete(context: Context, path: String?) {
-        if (!path.isNullOrBlank()) runCatching { File(path).delete() }
+        if (isOwnedPath(context, path)) runCatching { File(path!!).delete() }
     }
 
     fun clear(context: Context) {
