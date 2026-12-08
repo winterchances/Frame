@@ -662,6 +662,26 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun olderPlaybackSnapshotCannotOverwriteNewerProgress() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(video(91L).copy(durationMs = 120_000L))
+            store.updatePlayback(91L, 60_000L, 120_000L, ended = false, lastPlayedAt = 200L)
+
+            // Activity and Service can enqueue snapshots through different repository instances.
+            // A delayed older snapshot must not move the resume point backwards.
+            store.updatePlayback(91L, 15_000L, 120_000L, ended = false, lastPlayedAt = 100L)
+
+            val saved = store.allVideos().single()
+            assertEquals(60_000L, saved.playbackPositionMs)
+            assertEquals(50f, saved.progress, 0.001f)
+            assertEquals(200L, saved.lastPlayedAt)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun savingZeroPlaybackPositionClearsThePreviousResumePoint() {
         val store = VideoStore(context)
         try {
