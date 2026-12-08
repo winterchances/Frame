@@ -791,6 +791,28 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun thumbnailDirectorySymlinkCannotEscapeAppPrivateStorage() {
+        val thumbnailDirectory = java.io.File(context.filesDir, "video-thumbnails")
+        val externalDirectory = java.io.File(context.cacheDir, "external-thumbnail-directory").apply {
+            mkdirs()
+        }
+        val externalFile = java.io.File(externalDirectory, "keep.jpg").apply {
+            writeText("must remain untouched")
+        }
+        try {
+            thumbnailDirectory.deleteRecursively()
+            java.nio.file.Files.createSymbolicLink(thumbnailDirectory.toPath(), externalDirectory.toPath())
+
+            assertFalse(ThumbnailStore.isOwnedPath(context, externalFile.absolutePath))
+            ThumbnailStore.delete(context, externalFile.absolutePath)
+            assertTrue("A symlinked asset root must not authorize deletion outside app storage", externalFile.exists())
+        } finally {
+            runCatching { java.nio.file.Files.deleteIfExists(thumbnailDirectory.toPath()) }
+            externalDirectory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun savingZeroPlaybackPositionClearsThePreviousResumePoint() {
         val store = VideoStore(context)
         try {
