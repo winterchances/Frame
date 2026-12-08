@@ -735,6 +735,52 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun backupSnapshotLockCoordinatesActivityAndPlaybackServiceRepositories() {
+        val snapshotRepository = NativeLibraryRepository(context)
+        val playbackRepository = NativeLibraryRepository(context)
+        val store = VideoStore(context)
+        val snapshotStarted = java.util.concurrent.CountDownLatch(1)
+        val releaseSnapshot = java.util.concurrent.CountDownLatch(1)
+        val playbackWriteFinished = java.util.concurrent.CountDownLatch(1)
+        try {
+            store.upsert(video(100L))
+            val snapshotThread = Thread {
+                snapshotRepository.withConsistentRead {
+                    snapshotStarted.countDown()
+                    check(releaseSnapshot.await(3, java.util.concurrent.TimeUnit.SECONDS))
+                }
+            }
+            snapshotThread.start()
+            assertTrue(snapshotStarted.await(3, java.util.concurrent.TimeUnit.SECONDS))
+
+            val playbackThread = Thread {
+                playbackRepository.updatePlayback(
+                    100L,
+                    positionMs = 25_000L,
+                    durationMs = 120_000L,
+                    lastPlayedAt = 500L
+                )
+                playbackWriteFinished.countDown()
+            }
+            playbackThread.start()
+
+            assertFalse(
+                "PlaybackService writes must wait while another repository exports a consistent snapshot",
+                playbackWriteFinished.await(200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            )
+            releaseSnapshot.countDown()
+            assertTrue(playbackWriteFinished.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            snapshotThread.join(3_000L)
+            playbackThread.join(3_000L)
+        } finally {
+            releaseSnapshot.countDown()
+            store.close()
+            snapshotRepository.close()
+            playbackRepository.close()
+        }
+    }
+
+    @Test
     fun metadataUpdateCannotOverwriteNewerPlaybackSnapshot() {
         val store = VideoStore(context)
         try {
