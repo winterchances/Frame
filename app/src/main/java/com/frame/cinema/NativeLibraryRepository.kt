@@ -40,8 +40,9 @@ class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
-    private val dataMutationLock = ReentrantReadWriteLock(true)
     private companion object {
+        // Shared by the Activity and PlaybackService repositories in this process.
+        val dataMutationLock = ReentrantReadWriteLock(true)
         const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024
         const val MAX_BACKUP_TOTAL_ASSET_BYTES = 16 * 1024 * 1024
         const val MAX_BACKUP_ASSET_BASE64_CHARS = MAX_BACKUP_ASSET_BYTES * 4 / 3 + 8
@@ -1063,9 +1064,10 @@ class NativeLibraryRepository(context: Context) {
         positionMs: Long,
         durationMs: Long,
         ended: Boolean = false,
-        lastPlayedAt: Long = System.currentTimeMillis()
+        lastPlayedAt: Long = System.currentTimeMillis(),
+        expectedUri: String? = null
     ) = withMutation {
-        store.updatePlayback(id, positionMs, durationMs, ended, lastPlayedAt)
+        store.updatePlayback(id, positionMs, durationMs, ended, lastPlayedAt, expectedUri)
     }
 
     private fun queryName(uri: Uri): String {
@@ -1113,11 +1115,13 @@ class NativeLibraryRepository(context: Context) {
         thumbnailExecutor.shutdown()
     }
 
-    @Synchronized fun close() {
-        if (closed) return
-        closed = true
-        // Persist sub-threshold watch time before returning; queued cleanup still owns final DB close.
-        flushWatchTime()
-        if (activeImports == 0) scheduleBackgroundClose()
+    fun close() = dataMutationLock.write {
+        synchronized(this) {
+            if (closed) return@write
+            closed = true
+            // Persist sub-threshold watch time before returning; queued cleanup still owns final DB close.
+            flushWatchTime()
+            if (activeImports == 0) scheduleBackgroundClose()
+        }
     }
 }
