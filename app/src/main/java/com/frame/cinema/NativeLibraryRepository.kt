@@ -1109,8 +1109,10 @@ class NativeLibraryRepository(context: Context) {
         backgroundCloseScheduled = true
         // The close task runs after all queued thumbnail/cache tasks and after active imports finish.
         thumbnailExecutor.execute {
-            flushWatchTime()
-            store.close()
+            dataMutationLock.write {
+                flushWatchTime()
+                store.close()
+            }
         }
         thumbnailExecutor.shutdown()
     }
