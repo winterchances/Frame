@@ -364,6 +364,7 @@ class NativeLibraryRepository(context: Context) {
     private fun ensureOwnedDirectory(directoryName: String): File? = runCatching {
         val filesRoot = app.filesDir.canonicalFile
         val expected = File(filesRoot, directoryName)
+        if (java.nio.file.Files.isSymbolicLink(expected.toPath())) return@runCatching null
         if (!expected.exists() && !expected.mkdirs()) return@runCatching null
         expected.canonicalFile.takeIf { it.path == expected.path && it.isDirectory }
     }.getOrNull()
