@@ -5,6 +5,7 @@ on:
     branches:
       - fix/audit-data-integrity
       - native-android
+      - fix/data-safety-finalization
   workflow_dispatch:
 
 permissions:
