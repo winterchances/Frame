@@ -1063,7 +1063,7 @@ private fun FrameNativeApp(
                     val backup = repository.withConsistentRead {
                         LibraryBackup(
                         videos = repository.backupVideos(),
-                        reviews = repository.reviews(),
+                        reviews = repository.backupReviews(),
                         categories = repository.categories(),
                         watchTimes = repository.backupWatchTimes(),
                         folderSources = repository.backupFolderSources(),
@@ -1083,10 +1083,16 @@ private fun FrameNativeApp(
                     }
                     val output = context.contentResolver.openOutputStream(uri)
                         ?: throw java.io.IOException("无法打开目标文件")
-                    LimitedBackupOutputStream(output, MAX_BACKUP_FILE_BYTES.toLong())
-                        .bufferedWriter(Charsets.UTF_8).use { writer ->
-                            com.google.gson.Gson().toJson(backup, writer)
-                        }
+                    try {
+                        LimitedBackupOutputStream(output, MAX_BACKUP_FILE_BYTES.toLong())
+                            .bufferedWriter(Charsets.UTF_8).use { writer ->
+                                com.google.gson.Gson().toJson(backup, writer)
+                            }
+                    } catch (error: Exception) {
+                        // CreateDocument has already created the destination; remove a partial backup if possible.
+                        runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                        throw error
+                    }
                 }
                 notify("数据导出成功")
                 sheet = SheetType.NONE
