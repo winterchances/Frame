@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - fix/audit-data-integrity
+      - fix/close-progress-ordering
       - native-android
   workflow_dispatch:
 
