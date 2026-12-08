@@ -1001,11 +1001,11 @@ private fun FrameNativeApp(
     val exportDataLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) {
+        if (uri != null) scope.launch {
             try {
-                val appPreferences = context.getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
-                val json = com.google.gson.Gson().toJson(
-                    LibraryBackup(
+                withContext(Dispatchers.IO) {
+                    val appPreferences = context.getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
+                    val backup = LibraryBackup(
                         videos = repository.backupVideos(),
                         reviews = repository.reviews(),
                         categories = repository.categories(),
@@ -1024,10 +1024,12 @@ private fun FrameNativeApp(
                             appearanceMode = appPreferences.getString("appearance_mode", "system") ?: "system"
                         )
                     )
-                )
-                val output = context.contentResolver.openOutputStream(uri)
-                    ?: throw java.io.IOException("无法打开目标文件")
-                output.bufferedWriter(Charsets.UTF_8).use { it.write(json) }
+                    val output = context.contentResolver.openOutputStream(uri)
+                        ?: throw java.io.IOException("无法打开目标文件")
+                    output.bufferedWriter(Charsets.UTF_8).use { writer ->
+                        com.google.gson.Gson().toJson(backup, writer)
+                    }
+                }
                 notify("数据导出成功")
                 sheet = SheetType.NONE
             } catch (_: BackupAssetException) {
@@ -1048,83 +1050,94 @@ private fun FrameNativeApp(
     }
 
     fun importBackup(uri: Uri) {
-        try {
-            val json = context.contentResolver.openInputStream(uri)
-                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                ?: throw java.io.IOException("无法读取文件")
-            val imported = try {
-                val gson = com.google.gson.Gson()
-                val root = com.google.gson.JsonParser.parseString(json)
-                val backup = if (root.isJsonArray) {
-                    val type = object : com.google.gson.reflect.TypeToken<List<VideoItem>>() {}.type
-                    run {
+        scope.launch {
+            try {
+                val imported = withContext(Dispatchers.IO) {
+                    val json = context.contentResolver.openInputStream(uri)?.use { input ->
+                        val output = java.io.ByteArrayOutputStream()
+                        val buffer = ByteArray(8 * 1024)
+                        var total = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            if (total > MAX_BACKUP_FILE_BYTES) {
+                                throw java.io.IOException("备份文件超过大小限制")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        output.toString(Charsets.UTF_8.name())
+                    } ?: throw java.io.IOException("无法读取文件")
+                    val gson = com.google.gson.Gson()
+                    val root = com.google.gson.JsonParser.parseString(json)
+                    val backup = if (root.isJsonArray) {
+                        val type = object : com.google.gson.reflect.TypeToken<List<VideoItem>>() {}.type
                         val legacyVideos = gson.fromJson<List<VideoItem>>(root, type)
                         // Keep reviews null so the restore path can migrate legacy video.review fields.
                         LibraryBackup(legacyVideos, reviews = null)
+                    } else {
+                        gson.fromJson(root, LibraryBackup::class.java)
+                            ?: throw com.google.gson.JsonSyntaxException("JSON 内容为空")
                     }
-                } else {
-                    gson.fromJson(root, LibraryBackup::class.java)
-                        ?: throw com.google.gson.JsonSyntaxException("JSON 内容为空")
-                }
-                require(isSupportedLibraryBackupSchemaVersion(backup.schemaVersion))
-                require(backup.videos.all {
-                    it.uri.isNotBlank() && it.name.isNotBlank() && it.date.isNotBlank() &&
-                        it.status.isNotBlank() && it.category.isNotBlank() &&
-                        it.progress.isFinite()
-                })
-                require(backup.videos.map { it.uri }.distinct().size == backup.videos.size)
-                require(
-                    hasValidBackupReviewOwnership(
-                        videos = backup.videos,
-                        reviews = backup.reviews,
-                        movieReviews = backup.movieReviews.orEmpty()
+                    require(isSupportedLibraryBackupSchemaVersion(backup.schemaVersion))
+                    require(backup.videos.all {
+                        it.uri.isNotBlank() && it.name.isNotBlank() && it.date.isNotBlank() &&
+                            it.status.isNotBlank() && it.category.isNotBlank() &&
+                            it.progress.isFinite()
+                    })
+                    require(backup.videos.map { it.uri }.distinct().size == backup.videos.size)
+                    require(
+                        hasValidBackupReviewOwnership(
+                            videos = backup.videos,
+                            reviews = backup.reviews,
+                            movieReviews = backup.movieReviews.orEmpty()
+                        )
                     )
-                )
-                backup
-            } catch (_: Exception) {
-                notify("文件格式错误")
-                return
-            }
-            repository.replaceAll(
-                imported.videos,
-                imported.reviews,
-                imported.categories,
-                imported.watchTimes.orEmpty(),
-                imported.folderSources.orEmpty(),
-                imported.subtitlePreferences.orEmpty(),
-                imported.subtitleTracks.orEmpty(),
-                imported.assets.orEmpty(),
-                imported.movieReviews
-            )
-            val importedVideoIds = imported.videos.map { it.id }.toSet()
-            val importedStandaloneIds = imported.reviews.orEmpty()
-                .filter { it.videoId == null && it.standaloneGroupId == null }
-                .map { it.id }
-                .toSet()
-            recordCardVisibilityState.replaceHiddenCards(
-                imported.hiddenVideoIds.orEmpty().filter { it in importedVideoIds },
-                imported.hiddenStandaloneReviewIds.orEmpty().filter { it in importedStandaloneIds }
-            )
-            imported.appPreferences?.let { saved ->
-                preferences.edit()
-                    .putBoolean("allow_background", saved.allowBackground)
-                    .putBoolean("keep_awake", saved.keepAwake)
-                    .putInt("subtitle_text_size_percent", saved.subtitleTextSizePercent.coerceIn(50, 100))
-                    .apply()
-                saved.appearanceMode?.takeIf { it == "system" || it == "light" || it == "dark" }?.let { mode ->
-                    onAppearanceModeChange(mode)
+                    repository.replaceAll(
+                        backup.videos,
+                        backup.reviews,
+                        backup.categories,
+                        backup.watchTimes.orEmpty(),
+                        backup.folderSources.orEmpty(),
+                        backup.subtitlePreferences.orEmpty(),
+                        backup.subtitleTracks.orEmpty(),
+                        backup.assets.orEmpty(),
+                        backup.movieReviews
+                    )
+                    backup
                 }
-                allowBackground = saved.allowBackground
-                keepAwake = saved.keepAwake
-                onBackgroundPlaybackChanged(saved.allowBackground)
-                onKeepAwake(saved.keepAwake)
+                val importedVideoIds = imported.videos.map { it.id }.toSet()
+                val importedStandaloneIds = imported.reviews.orEmpty()
+                    .filter { it.videoId == null && it.standaloneGroupId == null }
+                    .map { it.id }
+                    .toSet()
+                recordCardVisibilityState.replaceHiddenCards(
+                    imported.hiddenVideoIds.orEmpty().filter { it in importedVideoIds },
+                    imported.hiddenStandaloneReviewIds.orEmpty().filter { it in importedStandaloneIds }
+                )
+                imported.appPreferences?.let { saved ->
+                    preferences.edit()
+                        .putBoolean("allow_background", saved.allowBackground)
+                        .putBoolean("keep_awake", saved.keepAwake)
+                        .putInt("subtitle_text_size_percent", saved.subtitleTextSizePercent.coerceIn(50, 100))
+                        .apply()
+                    saved.appearanceMode?.takeIf { it == "system" || it == "light" || it == "dark" }?.let { mode ->
+                        onAppearanceModeChange(mode)
+                    }
+                    allowBackground = saved.allowBackground
+                    keepAwake = saved.keepAwake
+                    onBackgroundPlaybackChanged(saved.allowBackground)
+                    onKeepAwake(saved.keepAwake)
+                }
+                refresh()
+                notify("数据导入成功；如视频或外挂字幕无法访问，请重新授权文件/文件夹")
+            } catch (_: BackupAssetException) {
+                notify("数据导入失败：备份中的封面或缩略图无效，原有数据未替换")
+            } catch (_: java.io.IOException) {
+                notify("数据导入失败：文件无法读取或超过大小限制")
+            } catch (_: Exception) {
+                notify("数据导入失败：文件格式错误或数据无效")
             }
-            refresh()
-            notify("数据导入成功；如视频或外挂字幕无法访问，请重新授权文件/文件夹")
-        } catch (_: BackupAssetException) {
-            notify("数据导入失败：备份中的封面或缩略图无效，原有数据未替换")
-        } catch (_: Exception) {
-            notify("数据导入失败")
         }
     }
 
@@ -1659,19 +1672,7 @@ private fun FrameNativeApp(
                         onMultiSelectModeChange = { libraryMultiSelectMode = it },
                         onBatchMove = { ids, target -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(category = target)) } }; refresh() },
                         onBatchFavorite = { ids, value -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(isFav = value)) } }; refresh() },
-                        onBatchStatus = { ids, target -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { item ->
-                            repository.update(when (target) {
-                                "未看" -> item.copy(progress = 0f, status = "all", playbackPositionMs = 0L, playbackCompleted = false)
-                                "在看" -> item.copy(status = "playing")
-                                else -> item.copy(
-                                    progress = 100f,
-                                    status = "watched",
-                                    playbackCompleted = true,
-                                    playbackPositionMs = item.playbackPositionMs
-                                        ?: if (item.durationMs > 0L) (item.durationMs * item.progress / 100f).toLong() else null
-                                )
-                            })
-                        } }; refresh() },
+                        onBatchStatus = { ids, target -> ids.forEach { id -> repository.updateStatus(id, target) }; refresh() },
                         onBatchRemove = { ids -> ids.forEach(repository::removeFromLibrary); refresh() }
                         )
                     }
@@ -3378,9 +3379,11 @@ private fun FrameNativeApp(
                                         notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
                                     }
                                 } else {
-                                    repository.clearAll()
-                                    recordCardVisibilityState.clear()
-                                    refresh()
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { repository.clearAll() }
+                                        recordCardVisibilityState.clear()
+                                        refresh()
+                                    }
                                 }
                             }, contentAlignment = Alignment.Center) { Text(if (clearCacheConfirmation) "确认清理" else "确认清空", color = Color.White, fontWeight = FontWeight.SemiBold) }
                         }
