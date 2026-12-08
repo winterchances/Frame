@@ -1085,9 +1085,9 @@ private fun FrameNativeApp(
                         )
                         )
                     }
-                    val output = context.contentResolver.openOutputStream(uri)
-                        ?: throw java.io.IOException("无法打开目标文件")
                     try {
+                        val output = context.contentResolver.openOutputStream(uri)
+                            ?: throw java.io.IOException("无法打开目标文件")
                         LimitedBackupOutputStream(output, MAX_BACKUP_FILE_BYTES.toLong())
                             .bufferedWriter(Charsets.UTF_8).use { writer ->
                                 com.google.gson.Gson().toJson(backup, writer)
