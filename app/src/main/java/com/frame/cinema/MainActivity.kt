@@ -1,5 +1,7 @@
 package com.frame.cinema
 
+private const val MAX_BACKUP_FILE_BYTES = 24 * 1024 * 1024
+
 import android.Manifest
 import android.content.ContentValues
 import android.content.Context
@@ -1001,7 +1003,10 @@ private fun FrameNativeApp(
     val exportDataLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri != null) scope.launch {
+        if (uri != null) {
+            val hiddenVideoIdsSnapshot = hiddenRecordCardVideoIds.toList()
+            val hiddenStandaloneIdsSnapshot = hiddenStandaloneReviewIds.toList()
+            scope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     val appPreferences = context.getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
@@ -1015,8 +1020,8 @@ private fun FrameNativeApp(
                         subtitleTracks = repository.backupSubtitleTracks(),
                         assets = repository.backupAssets(),
                         movieReviews = repository.backupMovieReviews(),
-                        hiddenVideoIds = hiddenRecordCardVideoIds.toList(),
-                        hiddenStandaloneReviewIds = hiddenStandaloneReviewIds.toList(),
+                        hiddenVideoIds = hiddenVideoIdsSnapshot,
+                        hiddenStandaloneReviewIds = hiddenStandaloneIdsSnapshot,
                         appPreferences = BackupAppPreferences(
                             allowBackground = appPreferences.getBoolean("allow_background", true),
                             keepAwake = appPreferences.getBoolean("keep_awake", true),
@@ -1036,6 +1041,7 @@ private fun FrameNativeApp(
                 notify("数据导出失败：有封面或缩略图无法读取")
             } catch (_: Exception) {
                 notify("数据导出失败")
+            }
             }
         }
     }
