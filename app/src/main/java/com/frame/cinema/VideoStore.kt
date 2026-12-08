@@ -373,7 +373,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 playback_position_ms = CASE WHEN ? = 1 THEN 0 ELSE MAX(?, 0) END,
                 playback_completed = ?,
                 last_played_at = ?
-            WHERE id = ? AND last_played_at <= ?
+            WHERE id = ? AND last_played_at < ?
             """.trimIndent(),
             arrayOf(
                 durationMs, durationMs,
