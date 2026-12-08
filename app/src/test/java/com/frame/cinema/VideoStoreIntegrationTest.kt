@@ -730,6 +730,11 @@ class VideoStoreIntegrationTest {
             writeText("not a trusted asset")
         }
         try {
+            repository.update(video(94L).copy(thumbPath = external.absolutePath))
+            assertTrue(
+                "Backup export must reject paths outside the app-owned asset directory",
+                runCatching { repository.backupAssets() }.exceptionOrNull() is BackupAssetException
+            )
             repository.replaceAll(
                 items = listOf(video(94L).copy(thumbPath = external.absolutePath)),
                 reviews = emptyList(),
