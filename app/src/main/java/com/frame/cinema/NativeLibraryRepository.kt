@@ -41,7 +41,11 @@ class NativeLibraryRepository(context: Context) {
     private val store = VideoStore(app)
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
     private val dataMutationLock = ReentrantReadWriteLock(true)
-    private companion object { const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024 }
+    private companion object {
+        const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024
+        const val MAX_BACKUP_TOTAL_ASSET_BYTES = 16 * 1024 * 1024
+        const val MAX_BACKUP_ASSET_BASE64_CHARS = MAX_BACKUP_ASSET_BYTES * 4 / 3 + 8
+    }
     private val pendingWatchTimes = linkedMapOf<Pair<Long, String>, Long>()
     @Volatile private var closed = false
     private var activeImports = 0
@@ -84,10 +88,16 @@ class NativeLibraryRepository(context: Context) {
     fun backupSubtitleTracks(): List<BackupSubtitleTrack> = store.allSubtitleTracks()
 
     fun backupAssets(): List<BackupAsset> = buildList {
+        var totalAssetBytes = 0L
         fun addAsset(kind: String, ownerId: Long, path: String) {
             val file = File(path)
-            val expectedDirectory = if (kind == "video_thumbnail") "video-thumbnails" else "review_covers"
-            if (!file.isFile || !isOwnedFile(file, expectedDirectory)) {
+            val isExpectedPath = when (kind) {
+                "video_thumbnail" -> isOwnedFile(file, "video-thumbnails")
+                "review_cover" -> isOwnedFile(file, "review_covers")
+                "movie_review_cover" -> isOwnedFile(file, "review_covers") || isOwnedFile(file, "video-thumbnails")
+                else -> false
+            }
+            if (!file.isFile || !isExpectedPath) {
                 throw BackupAssetException("备份资源路径无效：" + kind + "/" + ownerId)
             }
             val bytes = try {
@@ -97,6 +107,10 @@ class NativeLibraryRepository(context: Context) {
             }
             if (bytes.isEmpty() || bytes.size > MAX_BACKUP_ASSET_BYTES) {
                 throw BackupAssetException("备份资源为空或超过单文件大小限制：" + kind + "/" + ownerId)
+            }
+            totalAssetBytes += bytes.size
+            if (totalAssetBytes > MAX_BACKUP_TOTAL_ASSET_BYTES) {
+                throw BackupAssetException("备份图片总量超过限制")
             }
             add(BackupAsset(kind, ownerId, Base64.encodeToString(bytes, Base64.NO_WRAP)))
         }
@@ -597,9 +611,21 @@ class NativeLibraryRepository(context: Context) {
         val oldThumbnails = store.allVideos().mapNotNull { it.thumbPath }.toSet()
         val oldReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
             store.allMovieReviews().mapNotNull { it.coverPath }).toSet()
+        val oldPersistedPermissions = app.contentResolver.persistedUriPermissions.toList()
+        val retainedUris = buildSet {
+            items.mapNotNullTo(this) { runCatching { Uri.parse(it.uri) }.getOrNull() }
+            folderSources.mapNotNullTo(this) { runCatching { Uri.parse(it.source.treeUri) }.getOrNull() }
+            subtitlePreferences.mapNotNullTo(this) {
+                it.preference.selectedUri?.let { value -> runCatching { Uri.parse(value) }.getOrNull() }
+            }
+            subtitleTracks.mapNotNullTo(this) {
+                runCatching { Uri.parse(it.track.uri) }.getOrNull()
+            }
+        }
         val restoredAssetPaths = mutableMapOf<Pair<String, Long>, String>()
         val createdAssetFiles = mutableListOf<File>()
 
+        var restoredAssetBytes = 0L
         try {
             val videoIds = items.map { it.id }.toSet()
             val reviewIds = reviews.orEmpty().map { it.id }.toSet()
@@ -617,8 +643,15 @@ class NativeLibraryRepository(context: Context) {
                 }
                 require(ownerExists) { "备份资源找不到对应记录：" + asset.kind + "/" + asset.ownerId }
 
+                require(asset.dataBase64.length <= MAX_BACKUP_ASSET_BASE64_CHARS) {
+                    "备份资源超过单文件大小限制：" + asset.kind + "/" + asset.ownerId
+                }
                 val bytes = Base64.decode(asset.dataBase64, Base64.DEFAULT)
-                require(bytes.isNotEmpty()) { "备份资源为空：" + asset.kind + "/" + asset.ownerId }
+                require(bytes.isNotEmpty() && bytes.size <= MAX_BACKUP_ASSET_BYTES) {
+                    "备份资源为空或超过单文件大小限制：" + asset.kind + "/" + asset.ownerId
+                }
+                restoredAssetBytes += bytes.size
+                require(restoredAssetBytes <= MAX_BACKUP_TOTAL_ASSET_BYTES) { "备份图片总量超过限制" }
                 val imageOptions = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, imageOptions)
                 require(imageOptions.outWidth > 0 && imageOptions.outHeight > 0) {
@@ -674,6 +707,14 @@ class NativeLibraryRepository(context: Context) {
         } catch (error: Exception) {
             createdAssetFiles.forEach { it.delete() }
             throw error
+        }
+        oldPersistedPermissions.filter { it.uri !in retainedUris }.forEach { permission ->
+            val flags = (if (permission.isReadPermission) Intent.FLAG_GRANT_READ_URI_PERMISSION else 0) or
+                (if (permission.isWritePermission) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0)
+            if (flags != 0) {
+                runCatching { app.contentResolver.releasePersistableUriPermission(permission.uri, flags) }
+                    .onFailure { Log.w("Frame", "Unable to release obsolete URI permission after restore", it) }
+            }
         }
         oldThumbnails.forEach { path ->
             val stillReferenced = isReviewCoverReferenced(
