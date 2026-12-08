@@ -566,11 +566,11 @@ class NativeLibraryRepository(context: Context) {
 
     fun subtitlePreference(videoId: Long): SubtitlePreference = store.subtitlePreference(videoId)
 
-    fun saveSubtitlePreference(videoId: Long, preference: SubtitlePreference) {
+    fun saveSubtitlePreference(videoId: Long, preference: SubtitlePreference) = withMutation {
         store.saveSubtitlePreference(videoId, preference)
     }
 
-    fun saveSubtitleTrack(videoId: Long, track: SubtitleTrackEntry) {
+    fun saveSubtitleTrack(videoId: Long, track: SubtitleTrackEntry) = withMutation {
         store.saveSubtitleTrack(videoId, track)
     }
 
@@ -601,7 +601,7 @@ class NativeLibraryRepository(context: Context) {
         return hasWritePermission
     }
 
-    fun registerVideoFolderSource(videoId: Long, videoUri: Uri, treeUri: Uri): Boolean {
+    fun registerVideoFolderSource(videoId: Long, videoUri: Uri, treeUri: Uri): Boolean = withMutation {
         runCatching {
             app.contentResolver.takePersistableUriPermission(
                 treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -614,9 +614,9 @@ class NativeLibraryRepository(context: Context) {
         }
         if (!hasPersistedRead) {
             Log.e("Frame", "Unable to register video folder without persistent read permission: $treeUri")
-            return false
+            return@withMutation false
         }
-        val root = DocumentFile.fromTreeUri(app, treeUri) ?: return false
+        val root = DocumentFile.fromTreeUri(app, treeUri) ?: return@withMutation false
         fun find(directory: DocumentFile, relativePath: String): String? {
             directory.listFiles().forEach { child ->
                 if (child.isDirectory) {
@@ -628,9 +628,9 @@ class NativeLibraryRepository(context: Context) {
             }
             return null
         }
-        val parentPath = find(root, "") ?: return false
+        val parentPath = find(root, "") ?: return@withMutation false
         store.saveVideoFolderSource(videoId, VideoFolderSource(treeUri.toString(), parentPath))
-        return true
+        true
     }
 
     fun findSiblingSubtitles(videoId: Long, videoName: String): List<Pair<Uri, String>> {
@@ -670,9 +670,9 @@ class NativeLibraryRepository(context: Context) {
 
     private fun fileExtension(name: String?): String = name?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
 
-    fun update(item: VideoItem) = store.updateMetadata(item)
+    fun update(item: VideoItem) = withMutation { store.updateMetadata(item) }
 
-    fun updateStatus(videoId: Long, target: String) = store.updateStatus(videoId, target)
+    fun updateStatus(videoId: Long, target: String) = withMutation { store.updateStatus(videoId, target) }
 
     fun replaceAll(
         items: List<VideoItem>,
@@ -823,19 +823,19 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun rename(id: Long, name: String) {
+    fun rename(id: Long, name: String) = withMutation {
         store.allVideos().firstOrNull { it.id == id }?.let {
             store.updateMetadata(it.copy(name = name, nameManuallyEdited = true))
         }
     }
 
-    fun favorite(id: Long) {
+    fun favorite(id: Long) = withMutation {
         store.allVideos().firstOrNull { it.id == id }?.let {
             store.updateMetadata(it.copy(isFav = !it.isFav))
         }
     }
 
-    fun moveCategory(id: Long, category: String) {
+    fun moveCategory(id: Long, category: String) = withMutation {
         store.allVideos().firstOrNull { it.id == id }?.let {
             store.updateMetadata(it.copy(category = category))
         }
@@ -879,15 +879,15 @@ class NativeLibraryRepository(context: Context) {
         return ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri("external"), mediaId)
     }
 
-    fun deleteFolderVideo(id: Long): Boolean {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return false
-        val source = store.videoFolderSource(id) ?: return false
+    fun deleteFolderVideo(id: Long): Boolean = withMutation {
+        val item = store.allVideos().firstOrNull { it.id == id } ?: return@withMutation false
+        val source = store.videoFolderSource(id) ?: return@withMutation false
         val treeUri = Uri.parse(source.treeUri)
         val hasWritePermission = app.contentResolver.persistedUriPermissions.any {
             it.uri == treeUri && it.isWritePermission
         }
-        if (!hasWritePermission) return false
-        return runCatching {
+        if (!hasWritePermission) return@withMutation false
+        runCatching {
             var directory = DocumentFile.fromTreeUri(app, treeUri) ?: return false
             source.relativePath.split('/').filter { it.isNotBlank() }.forEach { segment ->
                 directory = directory.findFile(segment) ?: return false
@@ -901,18 +901,18 @@ class NativeLibraryRepository(context: Context) {
         }.getOrDefault(false)
     }
 
-    fun markLocalVideoDeleted(id: Long): Boolean {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return false
+    fun markLocalVideoDeleted(id: Long): Boolean = withMutation {
+        val item = store.allVideos().firstOrNull { it.id == id } ?: return@withMutation false
         store.updateLibraryState(id, inLibrary = false, fileDeleted = true)
-        return true
+        true
     }
 
-    fun clearRecent() {
+    fun clearRecent() = withMutation {
         flushWatchTime()
         store.clearRecentTimestamps()
     }
 
-    fun deleteRecent(id: Long) {
+    fun deleteRecent(id: Long) = withMutation {
         flushWatchTime()
         store.clearRecentTimestamp(id)
     }
@@ -1017,7 +1017,7 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun saveCategories(names: List<String>) = dataMutationLock.write { store.saveCategories(names) }
+    fun saveCategories(names: List<String>) = withMutation { store.saveCategories(names) }
 
     @Synchronized fun recordWatchTime(videoId: Long, durationMs: Long, timestamp: Long = System.currentTimeMillis()) {
         if (closed || durationMs <= 0L || !store.containsVideo(videoId)) return
