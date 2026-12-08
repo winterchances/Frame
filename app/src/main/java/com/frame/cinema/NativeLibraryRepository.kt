@@ -80,18 +80,22 @@ class NativeLibraryRepository(context: Context) {
                 it.isFile && it.length() in 1..MAX_BACKUP_ASSET_BYTES.toLong() &&
                     (isOwnedFile(it, "review_covers") || isOwnedFile(it, "video-thumbnails"))
             } ?: return@let null
-            val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
             val alreadyInReviewCovers = isOwnedFile(source, "review_covers")
             if (alreadyInReviewCovers) {
                 source.absolutePath
             } else {
                 // Keep the original usable cover if snapshot migration fails.
-                runCatching {
-                    source.copyTo(
-                        File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
-                        overwrite = true
-                    ).absolutePath
-                }.getOrDefault(source.absolutePath)
+                val directory = ensureOwnedDirectory("review_covers")
+                if (directory == null) {
+                    source.absolutePath
+                } else {
+                    runCatching {
+                        source.copyTo(
+                            File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
+                            overwrite = true
+                        ).absolutePath
+                    }.getOrDefault(source.absolutePath)
+                }
             }
         }
         if (snapshotPath != review.coverPath) store.updateMovieReviewCover(review.id, snapshotPath)
@@ -168,7 +172,7 @@ class NativeLibraryRepository(context: Context) {
         val reviewCoverPath = video.thumbPath?.let { sourcePath ->
             runCatching {
                 val source = File(sourcePath).takeIf { it.isFile } ?: return@runCatching null
-                val directory = File(app.filesDir, "review_covers").apply { mkdirs() }
+                val directory = ensureOwnedDirectory("review_covers") ?: return@runCatching null
                 source.copyTo(File(directory, "movie_review_${UUID.randomUUID()}.jpg"), overwrite = true).absolutePath
             }.getOrNull()
         } ?: video.thumbPath
@@ -357,13 +361,18 @@ class NativeLibraryRepository(context: Context) {
         if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
+    private fun ensureOwnedDirectory(directoryName: String): File? = runCatching {
+        val filesRoot = app.filesDir.canonicalFile
+        val expected = File(filesRoot, directoryName)
+        if (!expected.exists() && !expected.mkdirs()) return@runCatching null
+        expected.canonicalFile.takeIf { it.path == expected.path && it.isDirectory }
+    }.getOrNull()
+
     private fun ownedDirectory(directoryName: String): File? = runCatching {
         val filesRoot = app.filesDir.canonicalFile
-        val candidate = File(app.filesDir, directoryName)
-        if (!candidate.exists()) return@runCatching null
-        candidate.canonicalFile.takeIf {
-            it.path == File(filesRoot, directoryName).path && it.isDirectory
-        }
+        val expected = File(filesRoot, directoryName)
+        if (!expected.exists()) return@runCatching null
+        expected.canonicalFile.takeIf { it.path == expected.path && it.isDirectory }
     }.getOrNull()
 
     private fun isOwnedFile(file: File, directoryName: String): Boolean = runCatching {
@@ -379,10 +388,12 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    private fun saveReviewCover(uri: Uri, reviewId: Long): String? =
-        writeReviewCoverAtomically(File(app.filesDir, "review_covers"), reviewId) {
+    private fun saveReviewCover(uri: Uri, reviewId: Long): String? {
+        val directory = ensureOwnedDirectory("review_covers") ?: return null
+        return writeReviewCoverAtomically(directory, reviewId) {
             app.contentResolver.openInputStream(uri)
         }
+    }
 
     fun importUris(
         uris: List<Uri>,
@@ -734,11 +745,9 @@ class NativeLibraryRepository(context: Context) {
                     "备份图片分辨率超过安全限制：" + asset.kind + "/" + asset.ownerId
                 }
 
-                val directory = when (asset.kind) {
-                    "video_thumbnail" -> File(app.filesDir, "video-thumbnails")
-                    else -> File(app.filesDir, "review_covers")
-                }
-                check(directory.isDirectory || directory.mkdirs()) { "无法创建备份资源目录" }
+                val directoryName = if (asset.kind == "video_thumbnail") "video-thumbnails" else "review_covers"
+                val directory = ensureOwnedDirectory(directoryName)
+                    ?: throw IllegalStateException("备份资源目录不安全或无法创建")
                 val target = File(directory, "backup_" + asset.kind + "_" + asset.ownerId + "_" + UUID.randomUUID() + ".jpg")
                 createdAssetFiles += target
                 java.io.FileOutputStream(target).use { output ->
