@@ -52,7 +52,14 @@ class NativeLibraryRepository(context: Context) {
     private var backgroundCloseScheduled = false
     private var pendingWatchTimeTotalMs = 0L
 
-    fun <T> withConsistentRead(block: () -> T): T = dataMutationLock.read(block)
+    fun <T> withConsistentRead(block: () -> T): T = dataMutationLock.read {
+        if (!beginImport()) throw IllegalStateException("Repository is closed")
+        try {
+            block()
+        } finally {
+            finishImport()
+        }
+    }
 
     fun videos(): List<VideoItem> = store.libraryVideos()
     fun backupVideos(): List<VideoItem> = store.allVideos()
