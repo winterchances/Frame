@@ -510,7 +510,7 @@ class VideoStoreIntegrationTest {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
         try {
-            repository.update(video(85L))
+            store.upsert(video(85L))
             repository.recordWatchTime(85L, 5_000L, 1_801_234_567_000L)
 
             repository.clearAll()
@@ -538,7 +538,7 @@ class VideoStoreIntegrationTest {
             writeText("review cover")
         }
         try {
-            repository.update(video(86L).copy(thumbPath = thumbnail.absolutePath))
+            store.upsert(video(86L).copy(thumbPath = thumbnail.absolutePath))
             store.addReview(
                 videoId = 86L,
                 content = "保留的随记",
@@ -576,7 +576,8 @@ class VideoStoreIntegrationTest {
         val repository = NativeLibraryRepository(context)
         try {
             val deleted = video(87L).copy(isInLibrary = false, fileDeleted = true)
-            repository.update(deleted)
+            val store = VideoStore(context)
+            store.upsert(deleted)
 
             assertEquals(0, repository.importUris(listOf(android.net.Uri.parse(deleted.uri))))
 
@@ -584,6 +585,7 @@ class VideoStoreIntegrationTest {
             assertEquals(false, unchanged.isInLibrary)
             assertTrue(unchanged.fileDeleted)
         } finally {
+            store.close()
             repository.close()
         }
     }
@@ -727,12 +729,13 @@ class VideoStoreIntegrationTest {
     @Test
     fun backupRestoreDropsUntrustedAbsoluteThumbnailPaths() {
         val repository = NativeLibraryRepository(context)
+        val store = VideoStore(context)
         val external = java.io.File(context.cacheDir, "not-an-app-thumbnail.jpg").apply {
             parentFile?.mkdirs()
             writeText("not a trusted asset")
         }
         try {
-            repository.update(video(94L).copy(thumbPath = external.absolutePath))
+            store.upsert(video(94L).copy(thumbPath = external.absolutePath))
             assertTrue(
                 "Backup export must reject paths outside the app-owned asset directory",
                 runCatching { repository.backupAssets() }.exceptionOrNull() is BackupAssetException
@@ -746,6 +749,7 @@ class VideoStoreIntegrationTest {
             ThumbnailStore.delete(context, external.absolutePath)
             assertTrue("Deleting a thumbnail must never delete a file outside the owned directory", external.exists())
         } finally {
+            store.close()
             repository.close()
             external.delete()
         }
