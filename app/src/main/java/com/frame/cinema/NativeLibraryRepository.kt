@@ -21,7 +21,6 @@ import java.io.File
 import android.util.Base64
 import java.util.concurrent.Executors
 import java.util.concurrent.locks.ReentrantReadWriteLock
-import kotlin.concurrent.read
 import kotlin.concurrent.write
 
 /**
