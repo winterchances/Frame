@@ -353,7 +353,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             arrayOf(id.toString())
         ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
 
-    @Synchronized fun updatePlayback(id: Long, positionMs: Long, durationMs: Long, ended: Boolean, lastPlayedAt: Long) {
+    @Synchronized fun updatePlayback(
+        id: Long,
+        positionMs: Long,
+        durationMs: Long,
+        ended: Boolean,
+        lastPlayedAt: Long,
+        expectedUri: String? = null
+    ) {
         val position = positionMs.coerceAtLeast(0L)
         val completed = if (ended) 1 else 0
         writableDatabase.execSQL(
@@ -378,13 +385,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 playback_completed = ?,
                 last_played_at = ?
             WHERE id = ? AND last_played_at < ?
+                AND (? IS NULL OR uri = ?)
             """.trimIndent(),
             arrayOf(
                 durationMs, durationMs,
                 completed,
                 durationMs, durationMs, position, durationMs, durationMs,
                 completed, position, durationMs, durationMs,
-                completed, position, completed, lastPlayedAt, id, lastPlayedAt
+                completed, position, completed, lastPlayedAt, id, lastPlayedAt, expectedUri, expectedUri
             )
         )
     }
