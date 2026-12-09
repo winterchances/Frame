@@ -105,21 +105,21 @@ internal fun VideoDetailsSwipePreview(
             val fields = listOf("类型" to details.genre, "制作" to details.production, "平台" to details.platform)
                 .filter { it.second.isNotBlank() }
             fields.forEachIndexed { index, field ->
-                if (index > 0) Spacer(Modifier.height(2.dp))
-                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (index > 0) Spacer(Modifier.height(0.dp))
+                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(field.first, Modifier.width(58.dp), style = labelStyle)
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
             if (details.tips.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
+                Spacer(Modifier.height(0.dp))
+                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
                     Text(details.tips, Modifier.weight(1f).padding(top = 12.dp), style = bodyStyle.copy(lineHeight = 20.sp))
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(0.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                         Text("标签", style = labelStyle)

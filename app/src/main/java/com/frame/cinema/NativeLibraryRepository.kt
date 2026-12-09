@@ -153,6 +153,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun backupAssets(): List<BackupAsset> = buildList {
         var totalAssetBytes = 0L
+        val assetDeduplicator = BackupAssetDeduplicator()
         fun addAsset(kind: String, ownerId: Long, path: String) {
             val file = File(path)
             val isExpectedPath = when (kind) {
@@ -185,9 +186,8 @@ class NativeLibraryRepository(context: Context) {
             ) {
                 throw BackupAssetException("备份图片无法解码或分辨率超过安全限制：" + kind + "/" + ownerId)
             }
-            val isGeneratedThumbnail = kind == "video_thumbnail" &&
-                !file.nameWithoutExtension.contains("-custom-")
-            val maxDimension = if (isGeneratedThumbnail) 640 else 1600
+            // Only backup copies are resized; source cover files remain unchanged.
+            val maxDimension = if (kind == "video_thumbnail") 1200 else 1400
             val sampleSize = backupImageSampleSize(
                 imageOptions.outWidth,
                 imageOptions.outHeight,
@@ -201,12 +201,10 @@ class NativeLibraryRepository(context: Context) {
             ) ?: throw BackupAssetException("备份图片无法解码：" + kind + "/" + ownerId)
             val optimizedBytes = try {
                 val output = java.io.ByteArrayOutputStream()
-                val format = if (bitmap.hasAlpha()) {
-                    android.graphics.Bitmap.CompressFormat.PNG
-                } else {
-                    android.graphics.Bitmap.CompressFormat.JPEG
-                }
-                val quality = if (isGeneratedThumbnail) 70 else 82
+                // WebP preserves alpha and is substantially smaller than PNG.
+                val format = if (bitmap.hasAlpha()) android.graphics.Bitmap.CompressFormat.WEBP
+                    else android.graphics.Bitmap.CompressFormat.JPEG
+                val quality = 76
                 check(bitmap.compress(format, quality, output)) {
                     "备份图片压缩失败：" + kind + "/" + ownerId
                 }
@@ -217,6 +215,17 @@ class NativeLibraryRepository(context: Context) {
             }
             if (optimizedBytes.size > MAX_BACKUP_ASSET_BYTES) {
                 throw BackupAssetException("备份图片超过单文件大小限制：" + kind + "/" + ownerId)
+            }
+            val storageGroup = when (kind) {
+                "video_thumbnail" -> "video-thumbnails"
+                "review_cover" -> "review_covers"
+                "movie_review_cover" -> if (isOwnedFile(file, "video-thumbnails")) "video-thumbnails" else "review_covers"
+                else -> kind
+            }
+            val assetRef = assetDeduplicator.referenceFor(storageGroup, kind, ownerId, optimizedBytes)
+            if (assetRef != null) {
+                add(BackupAsset(kind, ownerId, "", assetRef))
+                return
             }
             totalAssetBytes += optimizedBytes.size
             if (totalAssetBytes > MAX_BACKUP_TOTAL_ASSET_BYTES) {
@@ -775,6 +784,7 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         val restoredAssetPaths = mutableMapOf<Pair<String, Long>, String>()
+        val restoredAssetPathsByReference = mutableMapOf<String, String>()
         val createdAssetFiles = mutableListOf<File>()
 
         var restoredAssetBytes = 0L
@@ -795,7 +805,27 @@ class NativeLibraryRepository(context: Context) {
                 }
                 require(ownerExists) { "备份资源找不到对应记录：" + asset.kind + "/" + asset.ownerId }
 
-                require(asset.dataBase64.length <= MAX_BACKUP_ASSET_BASE64_CHARS) {
+                if (asset.assetRef != null) {
+                    require(asset.assetRef.isNotBlank() && asset.dataBase64.isEmpty()) {
+                        "备份资源引用格式无效：" + asset.kind + "/" + asset.ownerId
+                    }
+                    val sharedPath = restoredAssetPathsByReference[asset.assetRef]
+                        ?: throw IllegalArgumentException("备份资源引用不存在：" + asset.assetRef)
+                    val sharedFile = File(sharedPath)
+                    val compatibleReference = when (asset.kind) {
+                        "video_thumbnail" -> isOwnedFile(sharedFile, "video-thumbnails")
+                        "review_cover" -> isOwnedFile(sharedFile, "review_covers")
+                        "movie_review_cover" ->
+                            isOwnedFile(sharedFile, "review_covers") || isOwnedFile(sharedFile, "video-thumbnails")
+                        else -> false
+                    }
+                    require(compatibleReference) { "备份资源引用类型不匹配：" + asset.kind + "/" + asset.ownerId }
+                    restoredAssetPaths[key] = sharedPath
+                    restoredAssetPathsByReference["${asset.kind}/${asset.ownerId}"] = sharedPath
+                    return@forEach
+                }
+
+                require(asset.dataBase64.isNotEmpty() && asset.dataBase64.length <= MAX_BACKUP_ASSET_BASE64_CHARS) {
                     "备份资源超过单文件大小限制：" + asset.kind + "/" + asset.ownerId
                 }
                 val bytes = Base64.decode(asset.dataBase64, Base64.DEFAULT)
@@ -829,6 +859,7 @@ class NativeLibraryRepository(context: Context) {
                 }
                 check(target.isFile && target.length() == bytes.size.toLong()) { "备份资源写入不完整" }
                 restoredAssetPaths[key] = target.absolutePath
+                restoredAssetPathsByReference["${asset.kind}/${asset.ownerId}"] = target.absolutePath
             }
         } catch (error: Exception) {
             createdAssetFiles.forEach { it.delete() }

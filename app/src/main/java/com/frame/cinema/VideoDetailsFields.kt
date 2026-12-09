@@ -43,8 +43,8 @@ internal fun VideoDetailsFields(
 
     visibleFields.forEachIndexed { index, field ->
         val requester = remember(field.first) { BringIntoViewRequester() }
-        if (index > 0) Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (index > 0) Spacer(Modifier.height(0.dp))
+        Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.Text(field.first, Modifier.width(58.dp), style = labelStyle)
             if (editing) {
                 BasicTextField(
@@ -72,8 +72,8 @@ internal fun VideoDetailsFields(
 
     if (showTips) {
         val requester = remember { BringIntoViewRequester() }
-        Spacer(Modifier.height(2.dp))
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
+        Spacer(Modifier.height(0.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
             androidx.compose.material3.Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
             if (editing) {
                 BasicTextField(
@@ -100,7 +100,7 @@ internal fun VideoDetailsFields(
 
     if (showTags) {
         val requester = remember { BringIntoViewRequester() }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(0.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                 androidx.compose.material3.Text("标签", style = labelStyle)

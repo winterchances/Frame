@@ -32,6 +32,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -320,6 +321,7 @@ internal fun HomePage(
                                     with(snapFling) { performFling(initialVelocity * .58f) }
                             }
                         }
+                        CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
                         LazyRow(state = heroListState, flingBehavior = gentleSnapFling, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             itemsIndexed(continuing, key = { _, video -> video.id }) { _, video ->
                                 Box(
@@ -348,6 +350,7 @@ internal fun HomePage(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }
