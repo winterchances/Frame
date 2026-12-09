@@ -2321,23 +2321,12 @@ private fun FrameNativeApp(
                             Text("保存", color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    SheetType.MOVE -> Column(
-                        Modifier.fillMaxWidth()
-                            .wrapContentHeight()
-                            .padding(horizontal = 20.dp)
-                    ) {
+                    SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("移动到分类", bottomPadding = 20.dp)
-                        val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
-                        val maxMoveListHeight = (LocalConfiguration.current.screenHeightDp.dp * .85f - 96.dp)
-                            .coerceAtLeast(24.dp)
-                        val naturalMoveListHeight = 52.dp * moveCategories.size +
-                            12.dp * (moveCategories.size - 1).coerceAtLeast(0) + 24.dp
                         Column(
-                            Modifier.fillMaxWidth()
-                                .height(naturalMoveListHeight.coerceAtMost(maxMoveListHeight))
-                                .verticalScroll(rememberScrollState())
-                                .padding(bottom = 24.dp)
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                         ) {
+                            val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
                             }
