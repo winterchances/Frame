@@ -126,7 +126,7 @@ internal fun VideoDetailsSwipePreview(
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(0.dp))
+                Spacer(Modifier.height(if (details.tips.isNotBlank() && tipsLineCount > 1) 12.dp else 0.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                         Text("标签", style = labelStyle)
