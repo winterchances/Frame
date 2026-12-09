@@ -119,7 +119,7 @@ internal fun VideoDetailsSwipePreview(
                     Text(
                         details.tips,
                         Modifier.weight(1f).padding(top = 12.dp)
-                            .then(if (tipsLineCount.intValue > 1) Modifier.heightIn(min = 64.dp) else Modifier),
+                            ,
                         style = bodyStyle.copy(lineHeight = 20.sp),
                         onTextLayout = { tipsLineCount.intValue = it.lineCount }
                     )
