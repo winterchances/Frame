@@ -79,7 +79,7 @@ internal fun VideoDetailsFields(
                 BasicTextField(
                     value = details.tips,
                     onValueChange = onTipsChanged,
-                    modifier = Modifier.weight(1f).padding(top = 12.dp).defaultMinSize(minHeight = 64.dp)
+                    modifier = Modifier.weight(1f).padding(top = 12.dp)
                         .bringIntoViewRequester(requester)
                         .onFocusChanged { onFocusChanged(requester, it.isFocused) },
                     decorationBox = { inner ->
