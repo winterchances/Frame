@@ -72,7 +72,7 @@ internal fun VideoDetailsFields(
 
     if (showTips) {
         val requester = remember { BringIntoViewRequester() }
-        var viewedTipsLineCount by remember(details.tips) { mutableIntStateOf(1) }
+        var tipsLineCount by remember(details.tips) { mutableIntStateOf(1) }
         Spacer(Modifier.height(0.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
             androidx.compose.material3.Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
@@ -91,15 +91,16 @@ internal fun VideoDetailsFields(
                             inner()
                         }
                     },
-                    textStyle = textStyle.copy(lineHeight = 20.sp)
+                    textStyle = textStyle.copy(lineHeight = 20.sp),
+                    onTextLayout = { tipsLineCount = it.lineCount }
                 )
             } else {
                 androidx.compose.material3.Text(
                     details.tips,
                     modifier = Modifier.weight(1f).padding(top = 12.dp)
-                        .then(if (viewedTipsLineCount > 1) Modifier.heightIn(min = 64.dp) else Modifier),
+                        .then(if (tipsLineCount > 1) Modifier.heightIn(min = 64.dp) else Modifier),
                     style = textStyle.copy(lineHeight = 20.sp),
-                    onTextLayout = { viewedTipsLineCount = it.lineCount }
+                    onTextLayout = { tipsLineCount = it.lineCount }
                 )
             }
         }
@@ -107,7 +108,7 @@ internal fun VideoDetailsFields(
 
     if (showTags) {
         val requester = remember { BringIntoViewRequester() }
-        Spacer(Modifier.height(0.dp))
+        Spacer(Modifier.height(if (showTips && tipsLineCount > 1) 12.dp else 0.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
             Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                 androidx.compose.material3.Text("标签", style = labelStyle)
