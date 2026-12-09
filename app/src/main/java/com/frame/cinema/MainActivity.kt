@@ -635,6 +635,22 @@ private fun FrameNativeApp(
         tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
         label = "fab-rotation"
     )
+    val showHomeScrollTop by remember(homeListState) {
+        derivedStateOf {
+            page == MainPage.HOME &&
+                (homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 20)
+        }
+    }
+    val homeTopButtonProgress by animateFloatAsState(
+        if (showHomeScrollTop) 1f else 0f,
+        tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
+        label = "home-scroll-top-progress"
+    )
+    val homeTopButtonLift by animateDpAsState(
+        if (showFab) 120.dp else 0.dp,
+        tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
+        label = "home-scroll-top-lift"
+    )
     var search by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
     val searchKeyboardController = LocalSoftwareKeyboardController.current
@@ -1825,6 +1841,35 @@ private fun FrameNativeApp(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(FrameHamburgerIcon, null, tint = MainText, modifier = Modifier.size(20.dp).rotate(fabRotation))
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 84.dp)
+                        .size(48.dp)
+                        .graphicsLayer {
+                            alpha = homeTopButtonProgress
+                            scaleX = .5f + .5f * homeTopButtonProgress
+                            scaleY = .5f + .5f * homeTopButtonProgress
+                            translationY = -homeTopButtonLift.toPx() + 20.dp.toPx() * (1f - homeTopButtonProgress)
+                        }
+                        .then(
+                            if (showHomeScrollTop) {
+                                Modifier.noRippleClickable {
+                                    scope.launch { homeListState.animateScrollToItem(0) }
+                                }
+                            } else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.size(48.dp)
+                            .shadow(4.dp, CircleShape, ambientColor = ActiveAccent.copy(alpha = .4f), spotColor = ActiveAccent.copy(alpha = .4f))
+                            .clip(CircleShape)
+                            .background(ActiveAccent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.KeyboardArrowUp, "回到顶部", tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
                 }
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
                     BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
