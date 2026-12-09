@@ -59,6 +59,15 @@ internal fun clearTemporaryCacheFiles(cacheDirectory: File, onFileDeleted: (Long
 }
 
 
+internal fun backupImageSampleSize(width: Int, height: Int, maxDimension: Int): Int {
+    require(width > 0 && height > 0 && maxDimension > 0)
+    var sampleSize = 1
+    while (maxOf(width / sampleSize, height / sampleSize) > maxDimension) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 internal class BackupAssetException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class NativeLibraryRepository(context: Context) {
@@ -171,11 +180,42 @@ class NativeLibraryRepository(context: Context) {
             ) {
                 throw BackupAssetException("备份图片无法解码或分辨率超过安全限制：" + kind + "/" + ownerId)
             }
-            totalAssetBytes += bytes.size
-            if (totalAssetBytes > MAX_BACKUP_TOTAL_ASSET_BYTES) {
-                throw BackupAssetException("备份图片总量超过限制")
+            val maxDimension = if (kind == "video_thumbnail") 640 else 1600
+            val sampleSize = backupImageSampleSize(
+                imageOptions.outWidth,
+                imageOptions.outHeight,
+                maxDimension
+            )
+            val bitmap = android.graphics.BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                android.graphics.BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            ) ?: throw BackupAssetException("备份图片无法解码：" + kind + "/" + ownerId)
+            val optimizedBytes = try {
+                val output = java.io.ByteArrayOutputStream()
+                val format = if (bitmap.hasAlpha()) {
+                    android.graphics.Bitmap.CompressFormat.PNG
+                } else {
+                    android.graphics.Bitmap.CompressFormat.JPEG
+                }
+                val quality = if (kind == "video_thumbnail") 70 else 82
+                check(bitmap.compress(format, quality, output)) {
+                    "备份图片压缩失败：" + kind + "/" + ownerId
+                }
+                val compressed = output.toByteArray()
+                if (compressed.isNotEmpty() && compressed.size < bytes.size) compressed else bytes
+            } finally {
+                bitmap.recycle()
             }
-            add(BackupAsset(kind, ownerId, Base64.encodeToString(bytes, Base64.NO_WRAP)))
+            if (optimizedBytes.size > MAX_BACKUP_ASSET_BYTES) {
+                throw BackupAssetException("备份图片超过单文件大小限制：" + kind + "/" + ownerId)
+            }
+            totalAssetBytes += optimizedBytes.size
+            if (totalAssetBytes > MAX_BACKUP_TOTAL_ASSET_BYTES) {
+                throw BackupAssetException("备份图片总量仍超过限制；请检查自定义封面数量")
+            }
+            add(BackupAsset(kind, ownerId, Base64.encodeToString(optimizedBytes, Base64.NO_WRAP)))
         }
 
         store.allVideos().forEach { video ->
