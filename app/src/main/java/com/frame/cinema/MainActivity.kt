@@ -2321,22 +2321,16 @@ private fun FrameNativeApp(
                             Text("保存", color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    SheetType.MOVE -> Column(
-                        Modifier.fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                    ) {
+                    SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                         SheetHeading("移动到分类", bottomPadding = 20.dp)
-                        val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
-                            Modifier.fillMaxWidth()
-                                .weight(1f, fill = false)
-                                .verticalScroll(rememberScrollState())
+                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
                         ) {
+                            val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
                             }
                         }
-                        Spacer(Modifier.height(24.dp))
                     }
                     SheetType.REVIEW_CREATE_OPTIONS -> Column(
                         Modifier.fillMaxWidth().padding(horizontal = 20.dp),
