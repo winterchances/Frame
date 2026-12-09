@@ -33,6 +33,32 @@ import kotlin.concurrent.write
  */
 data class CacheCleanupResult(val deletedFiles: Int, val freedBytes: Long)
 
+/**
+ * Removes temporary cache contents without traversing symbolic links.
+ * A linked cache root is left untouched; nested links are removed as links only.
+ */
+internal fun clearTemporaryCacheFiles(cacheDirectory: File, onFileDeleted: (Long) -> Unit) {
+    if (java.nio.file.Files.isSymbolicLink(cacheDirectory.toPath())) return
+
+    fun clear(file: File) {
+        val path = file.toPath()
+        if (java.nio.file.Files.isSymbolicLink(path)) {
+            runCatching { java.nio.file.Files.deleteIfExists(path) }
+            return
+        }
+        if (file.isFile) {
+            val size = file.length()
+            if (runCatching { file.delete() }.getOrDefault(false)) onFileDeleted(size)
+        } else if (file.isDirectory) {
+            file.listFiles()?.forEach(::clear)
+            runCatching { file.delete() }
+        }
+    }
+
+    cacheDirectory.listFiles()?.forEach(::clear)
+}
+
+
 internal class BackupAssetException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 class NativeLibraryRepository(context: Context) {
@@ -971,19 +997,10 @@ class NativeLibraryRepository(context: Context) {
                     removeUnreferenced(it, retainedReviewCovers)
                 }
 
-                fun clearTemporaryFiles(file: File) {
-                    if (file.isFile) {
-                        val size = file.length()
-                        if (runCatching { file.delete() }.getOrDefault(false)) {
-                            deletedFiles++
-                            freedBytes += size
-                        }
-                    } else if (file.isDirectory) {
-                        file.listFiles()?.forEach(::clearTemporaryFiles)
-                        runCatching { file.delete() }
-                    }
+                clearTemporaryCacheFiles(app.cacheDir) { size ->
+                    deletedFiles++
+                    freedBytes += size
                 }
-                app.cacheDir.listFiles()?.forEach(::clearTemporaryFiles)
         return CacheCleanupResult(deletedFiles, freedBytes)
     }
 
