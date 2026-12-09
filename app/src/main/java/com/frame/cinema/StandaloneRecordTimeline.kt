@@ -38,7 +38,8 @@ internal fun StandaloneRecordTimeline(
     entry: ReviewEntry,
     childReviews: List<ReviewEntry>,
     expanded: Boolean,
-    entryBringIntoView: BringIntoViewRequester,
+    highlightedEntryId: Long?,
+    targetEntryBringIntoViewRequester: BringIntoViewRequester,
     entryTextColor: Color,
     onEdit: (ReviewEntry) -> Unit
 ) {
@@ -102,7 +103,11 @@ internal fun StandaloneRecordTimeline(
                     Column(
                         Modifier.weight(1f)
                             .padding(start = 10.dp, top = 1.dp, bottom = 8.dp)
-                            .then(if (timelineEntry.id == entry.id) Modifier.bringIntoViewRequester(entryBringIntoView) else Modifier)
+                            .then(
+                                if (timelineEntry.id == highlightedEntryId) {
+                                    Modifier.bringIntoViewRequester(targetEntryBringIntoViewRequester)
+                                } else Modifier
+                            )
                             .noRippleClickable { onEdit(timelineEntry) }
                     ) {
                         Text(
@@ -114,7 +119,7 @@ internal fun StandaloneRecordTimeline(
                         )
                         Text(
                             timelineEntry.content,
-                            color = entryTextColor,
+                            color = if (timelineEntry.id == highlightedEntryId) ActiveAccent else MainText.copy(alpha = 0.78f),
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
                             modifier = Modifier.padding(top = 7.dp)
