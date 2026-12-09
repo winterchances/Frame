@@ -111,7 +111,7 @@ internal fun VideoDetailsSwipePreview(
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
-            var tipsLineCount by remember(details.tips) { androidx.compose.runtime.mutableIntStateOf(1) }
+            val tipsLineCount = remember(details.tips) { androidx.compose.runtime.mutableIntStateOf(1) }
             if (details.tips.isNotBlank()) {
                 Spacer(Modifier.height(0.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
@@ -119,14 +119,14 @@ internal fun VideoDetailsSwipePreview(
                     Text(
                         details.tips,
                         Modifier.weight(1f).padding(top = 12.dp)
-                            .then(if (tipsLineCount > 1) Modifier.heightIn(min = 64.dp) else Modifier),
+                            .then(if (tipsLineCount.intValue > 1) Modifier.heightIn(min = 64.dp) else Modifier),
                         style = bodyStyle.copy(lineHeight = 20.sp),
-                        onTextLayout = { tipsLineCount = it.lineCount }
+                        onTextLayout = { tipsLineCount.intValue = it.lineCount }
                     )
                 }
             }
             if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(if (details.tips.isNotBlank() && tipsLineCount > 1) 12.dp else 0.dp))
+                Spacer(Modifier.height(if (details.tips.isNotBlank() && tipsLineCount.intValue > 1) 12.dp else 0.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                         Text("标签", style = labelStyle)
