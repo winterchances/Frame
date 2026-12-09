@@ -118,8 +118,7 @@ internal fun VideoDetailsSwipePreview(
                     Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
                     Text(
                         details.tips,
-                        Modifier.weight(1f).padding(top = 12.dp)
-                            ,
+                        Modifier.weight(1f).padding(top = 12.dp),
                         style = bodyStyle.copy(lineHeight = 20.sp),
                         onTextLayout = { tipsLineCount.intValue = it.lineCount }
                     )
