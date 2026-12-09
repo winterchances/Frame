@@ -111,8 +111,8 @@ internal fun VideoDetailsSwipePreview(
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
+            var tipsLineCount by remember(details.tips) { androidx.compose.runtime.mutableIntStateOf(1) }
             if (details.tips.isNotBlank()) {
-                var tipsLineCount by remember(details.tips) { androidx.compose.runtime.mutableIntStateOf(1) }
                 Spacer(Modifier.height(0.dp))
                 Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
