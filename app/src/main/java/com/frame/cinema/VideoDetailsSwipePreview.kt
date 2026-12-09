@@ -10,6 +10,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -111,35 +116,66 @@ internal fun VideoDetailsSwipePreview(
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
-            if (details.tips.isNotBlank()) {
-                Spacer(Modifier.height(0.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
-                    Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
-                    Text(details.tips, Modifier.weight(1f).padding(top = 12.dp), style = bodyStyle.copy(lineHeight = 20.sp))
-                }
-            }
-            if (details.tags.orEmpty().isNotEmpty()) {
-                Spacer(Modifier.height(0.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
-                        Text("标签", style = labelStyle)
-                    }
-                    FlowRow(
-                        Modifier.weight(1f).heightIn(min = 44.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        details.tags.orEmpty().forEach { tag ->
-                            Box(
-                                Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50))
-                                    .background(secondarySurfaceColor)
-                                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                                contentAlignment = Alignment.CenterStart
+            androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+                val noteMinHeight = 44.dp.roundToPx()
+                val notePlaceable = if (details.tips.isNotBlank()) {
+                    subcompose("note") {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
+                            Text(
+                                details.tips,
+                                Modifier.weight(1f).padding(top = 12.dp),
+                                style = bodyStyle.copy(lineHeight = 20.sp)
+                            )
+                        }
+                    }.first().measure(constraints)
+                } else null
+
+                val tagPlaceable = if (details.tags.orEmpty().isNotEmpty()) {
+                    subcompose("tags") {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
+                                Text("标签", style = labelStyle)
+                            }
+                            FlowRow(
+                                Modifier.weight(1f).heightIn(min = 44.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(tag, style = bodyStyle.copy(color = mutedTextColor), softWrap = true)
+                                details.tags.orEmpty().forEach { tag ->
+                                    Box(
+                                        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50))
+                                            .background(secondarySurfaceColor)
+                                            .padding(horizontal = 11.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Text(tag, style = bodyStyle.copy(color = mutedTextColor), softWrap = true)
+                                    }
+                                }
                             }
                         }
-                    }
+                    }.first().measure(constraints)
+                } else null
+
+                val gap = if (
+                    notePlaceable != null &&
+                    tagPlaceable != null &&
+                    notePlaceable.height > noteMinHeight
+                ) 12.dp.roundToPx() else 0
+                val width = constraints.maxWidth
+                val height = (notePlaceable?.height ?: 0) + gap + (tagPlaceable?.height ?: 0)
+                layout(width, constraints.constrainHeight(height)) {
+                    var y = 0
+                    notePlaceable?.placeRelative(0, y)
+                    y += notePlaceable?.height ?: 0
+                    y += gap
+                    tagPlaceable?.placeRelative(0, y)
                 }
             }
         }
