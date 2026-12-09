@@ -3,14 +3,32 @@ package com.frame.cinema
 import java.io.File
 import java.io.InputStream
 import java.util.UUID
+import java.security.MessageDigest
 
 /**
  * Pure data-integrity rules shared by production code and JVM tests.
  */
-internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 1
+internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 2
 
 internal fun isSupportedLibraryBackupSchemaVersion(version: Int?): Boolean =
-    version == null || version == CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
+    version == null || version in 1..CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
+
+internal class BackupAssetDeduplicator {
+    private val canonicalOwnerByDigest = mutableMapOf<Pair<String, String>, String>()
+
+    fun referenceFor(storageGroup: String, kind: String, ownerId: Long, bytes: ByteArray): String? {
+        require(storageGroup.isNotBlank() && kind.isNotBlank())
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
+            (it.toInt() and 0xff).toString(16).padStart(2, '0')
+        }
+        val digestKey = "$storageGroup:$kind" to digest
+        val ownerKey = "$kind/$ownerId"
+        val existing = canonicalOwnerByDigest[digestKey]
+        if (existing != null) return existing
+        canonicalOwnerByDigest[digestKey] = ownerKey
+        return null
+    }
+}
 internal fun isReviewCoverReferenced(
     candidatePath: String?,
     reviewCoverPaths: Iterable<String?>,

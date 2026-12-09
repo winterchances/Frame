@@ -87,6 +87,22 @@ class ReviewDataIntegrityTest {
     }
 
     @Test
+    fun backupAssetDeduplicationReferencesOnlyEarlierIdenticalPayloadsInSameStorageGroup() {
+        val deduplicator = BackupAssetDeduplicator()
+        val payload = "same image bytes".toByteArray()
+        assertNull(deduplicator.referenceFor("video-thumbnails", "video_thumbnail", 1L, payload))
+        assertEquals("video_thumbnail/1", deduplicator.referenceFor("video-thumbnails", "video_thumbnail", 2L, payload.copyOf()))
+        assertNull(deduplicator.referenceFor("review_covers", "review_cover", 3L, payload))
+        assertNull(deduplicator.referenceFor("review_covers", "movie_review_cover", 5L, payload))
+        assertNull(deduplicator.referenceFor("movie-review-covers", "movie_review_cover", 6L, payload))
+        assertEquals(
+            "movie_review_cover/6",
+            deduplicator.referenceFor("movie-review-covers", "movie_review_cover", 7L, payload.copyOf())
+        )
+        assertNull(deduplicator.referenceFor("video-thumbnails", "video_thumbnail", 4L, "different".toByteArray()))
+    }
+
+    @Test
     fun sharedCoverIsRetainedWhenAnyRecordStillReferencesIt() {
         val directory = createTempDirectory("frame-cover-shared")
         try {
@@ -198,9 +214,11 @@ class ReviewDataIntegrityTest {
         assertTrue(isSupportedLibraryBackupSchemaVersion(legacy.schemaVersion))
 
         val current = LibraryBackup(videos = emptyList(), reviews = emptyList())
+        assertEquals(2, CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION)
         assertEquals(CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION, current.schemaVersion)
+        assertTrue(isSupportedLibraryBackupSchemaVersion(1))
         assertTrue(isSupportedLibraryBackupSchemaVersion(current.schemaVersion))
-        assertTrue(gson.toJson(current).contains("\"schemaVersion\":1"))
+        assertTrue(gson.toJson(current).contains("\"schemaVersion\":2"))
 
         assertFalse(
             isSupportedLibraryBackupSchemaVersion(

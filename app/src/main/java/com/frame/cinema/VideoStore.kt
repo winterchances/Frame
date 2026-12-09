@@ -39,7 +39,7 @@ data class BackupWatchTime(val videoId: Long, val dayKey: String, val durationMs
 data class BackupFolderSource(val videoId: Long, val source: VideoFolderSource)
 data class BackupSubtitlePreference(val videoId: Long, val preference: SubtitlePreference)
 data class BackupSubtitleTrack(val videoId: Long, val track: SubtitleTrackEntry)
-data class BackupAsset(val kind: String, val ownerId: Long, val dataBase64: String)
+data class BackupAsset(val kind: String, val ownerId: Long, val dataBase64: String, val assetRef: String? = null)
 data class BackupAppPreferences(
     val allowBackground: Boolean = true,
     val keepAwake: Boolean = true,
@@ -61,7 +61,7 @@ data class LibraryBackup(
     val hiddenVideoIds: List<Long>? = null,
     val hiddenStandaloneReviewIds: List<Long>? = null,
     // Missing values identify backups created before explicit schema versioning.
-    val schemaVersion: Int? = 1
+    val schemaVersion: Int? = CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
 )
 
 data class VideoItem(

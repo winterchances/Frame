@@ -153,6 +153,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.PlatformTextStyle
@@ -635,6 +636,8 @@ private fun FrameNativeApp(
         label = "fab-rotation"
     )
     var search by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+    val searchKeyboardController = LocalSoftwareKeyboardController.current
     val recordPageUiState = rememberRecordPageUiState()
     var recordSearch by recordPageUiState.search
     var reviewVideoSearch by recordPageUiState.reviewVideoSearch
@@ -803,6 +806,13 @@ private fun FrameNativeApp(
     }
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
+    LaunchedEffect(displayedSheet) {
+        if (displayedSheet == SheetType.SEARCH) {
+            withFrameNanos { }
+            searchFocusRequester.requestFocus()
+            searchKeyboardController?.show()
+        }
+    }
 
     fun refresh() {
         videos = repository.videos()
@@ -2145,6 +2155,7 @@ private fun FrameNativeApp(
                             search,
                             { search = it },
                             Modifier.fillMaxWidth().height(50.dp)
+                                .focusRequester(searchFocusRequester)
                                 .onFocusChanged { sheetKeyboardUp = it.isFocused }
                                 .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                 .clip(RoundedCornerShape(16.dp))
@@ -2317,9 +2328,13 @@ private fun FrameNativeApp(
                     ) {
                         SheetHeading("移动到分类", bottomPadding = 20.dp)
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
+                        val maxMoveListHeight = (LocalConfiguration.current.screenHeightDp.dp * .85f - 96.dp)
+                            .coerceAtLeast(24.dp)
+                        val naturalMoveListHeight = 52.dp * moveCategories.size +
+                            12.dp * (moveCategories.size - 1).coerceAtLeast(0) + 24.dp
                         Column(
                             Modifier.fillMaxWidth()
-                                .heightIn(max = (LocalConfiguration.current.screenHeightDp.dp * .85f - 96.dp).coerceAtLeast(0.dp))
+                                .height(naturalMoveListHeight.coerceAtMost(maxMoveListHeight))
                                 .verticalScroll(rememberScrollState())
                                 .padding(bottom = 24.dp)
                         ) {
@@ -3494,6 +3509,7 @@ private fun FrameNativeApp(
                 onBackdropClick = {
                     showCategoryDrawer = false
                     categoryEditMode = false
+                    editingCategoryName = null
                 },
                 onToggleEditMode = {
                     categoryEditMode = !categoryEditMode
@@ -3502,11 +3518,6 @@ private fun FrameNativeApp(
                 onNewCategory = {
                     newCategoryName = ""
                     sheet = SheetType.NEW_CATEGORY
-                },
-                onClose = {
-                    showCategoryDrawer = false
-                    categoryEditMode = false
-                    editingCategoryName = null
                 },
                 onSelectCategory = {
                     category = it

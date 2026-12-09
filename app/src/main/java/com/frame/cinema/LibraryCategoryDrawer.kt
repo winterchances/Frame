@@ -52,7 +52,6 @@ internal fun LibraryCategoryDrawer(
     onBackdropClick: () -> Unit,
     onToggleEditMode: () -> Unit,
     onNewCategory: () -> Unit,
-    onClose: () -> Unit,
     onSelectCategory: (String) -> Unit,
     onReorderCategories: (List<String>) -> Unit,
     onEditingCategoryDraftChange: (String) -> Unit,
@@ -88,11 +87,9 @@ internal fun LibraryCategoryDrawer(
                 ) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("分类管理", Modifier.weight(1f), color = MainText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                        ActionIcon(if (editMode) Icons.Outlined.Check else Icons.Outlined.Edit, if (editMode) "完成编辑" else "编辑分类", onToggleEditMode)
-                        Spacer(Modifier.width(8.dp))
                         ActionIcon(Icons.Outlined.Add, "新建分类", onNewCategory)
                         Spacer(Modifier.width(8.dp))
-                        ActionIcon(Icons.Outlined.Close, "关闭分类管理", onClose)
+                        ActionIcon(if (editMode) Icons.Outlined.Check else Icons.Outlined.Edit, if (editMode) "完成编辑" else "编辑分类", onToggleEditMode)
                     }
                     LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                         items(listOf("全部", "全部分类", "我的最爱"), key = { it }) { value ->
