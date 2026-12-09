@@ -62,7 +62,12 @@ internal fun clearTemporaryCacheFiles(cacheDirectory: File, onFileDeleted: (Long
 internal fun backupImageSampleSize(width: Int, height: Int, maxDimension: Int): Int {
     require(width > 0 && height > 0 && maxDimension > 0)
     var sampleSize = 1
-    while (maxOf(width / sampleSize, height / sampleSize) > maxDimension) {
+    while (
+        maxOf(
+            (width + sampleSize - 1) / sampleSize,
+            (height + sampleSize - 1) / sampleSize
+        ) > maxDimension
+    ) {
         sampleSize *= 2
     }
     return sampleSize
