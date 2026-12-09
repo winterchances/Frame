@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -27,6 +28,7 @@ internal fun VideoCardTitleWithEnglishFallback(
     maxLines: Int = 1,
     showEnglish: Boolean = true,
     combineEnglish: Boolean = false,
+    textAlign: TextAlign = TextAlign.Start,
     lineHeight: TextUnit = TextUnit.Unspecified,
     englishSpacing: Dp = 0.dp
 ) {
@@ -43,6 +45,7 @@ internal fun VideoCardTitleWithEnglishFallback(
             maxLines = maxLines,
             showEnglish = showEnglish,
             combineEnglish = combineEnglish,
+            textAlign = textAlign,
             lineHeight = lineHeight,
             englishSpacing = englishSpacing
         )
@@ -53,6 +56,7 @@ internal fun VideoCardTitleWithEnglishFallback(
             color = color,
             fontSize = fontSize,
             fontWeight = fontWeight,
+            textAlign = textAlign,
             lineHeight = lineHeight,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis
