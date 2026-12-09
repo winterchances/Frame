@@ -97,8 +97,7 @@ internal fun VideoDetailsFields(
             } else {
                 androidx.compose.material3.Text(
                     details.tips,
-                    modifier = Modifier.weight(1f).padding(top = 12.dp)
-                        ,
+                    modifier = Modifier.weight(1f).padding(top = 12.dp),
                     style = textStyle.copy(lineHeight = 20.sp),
                     onTextLayout = { tipsLineCount = it.lineCount }
                 )
