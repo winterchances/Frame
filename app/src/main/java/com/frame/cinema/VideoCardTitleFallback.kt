@@ -30,9 +30,7 @@ internal fun VideoCardTitleWithEnglishFallback(
     lineHeight: TextUnit = TextUnit.Unspecified,
     englishSpacing: Dp = 0.dp
 ) {
-    val containsChinese = name.any { char ->
-        char in '\u3400'..'\u4DBF' || char in '\u4E00'..'\u9FFF' || char in '\uF900'..'\uFAFF'
-    }
+    val containsChinese = containsChineseTitleCharacters(name)
     if (containsChinese) {
         VideoCardTitle(
             name = name,
@@ -60,4 +58,8 @@ internal fun VideoCardTitleWithEnglishFallback(
             overflow = TextOverflow.Ellipsis
         )
     }
+}
+
+internal fun containsChineseTitleCharacters(title: String): Boolean = title.any { char ->
+    char in '\u3400'..'\u4DBF' || char in '\u4E00'..'\u9FFF' || char in '\uF900'..'\uFAFF'
 }
