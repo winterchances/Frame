@@ -5,6 +5,7 @@ on:
     branches:
       - fix/audit-data-integrity
       - native-android
+      - fix/cache-cleanup-symlink-safety
   workflow_dispatch:
 
 permissions:
