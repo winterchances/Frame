@@ -1947,6 +1947,9 @@ private fun FrameNativeApp(
                             when (displayedSheet) {
                                 SheetType.SETTINGS ->
                                     Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
+                                SheetType.MOVE ->
+                                    Modifier.wrapContentHeight(unbounded = true)
+                                        .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
                                 SheetType.VIDEO_DETAILS -> Modifier.fillMaxHeight(.78f)
                                 SheetType.SEARCH, SheetType.RECORD_SEARCH ->
                                     Modifier.fillMaxHeight(.85f)
