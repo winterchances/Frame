@@ -2319,8 +2319,9 @@ private fun FrameNativeApp(
                         val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
                         Column(
                             Modifier.fillMaxWidth()
-                                .padding(bottom = 24.dp)
+                                .heightIn(max = (LocalConfiguration.current.screenHeightDp.dp * .85f - 96.dp).coerceAtLeast(0.dp))
                                 .verticalScroll(rememberScrollState())
+                                .padding(bottom = 24.dp)
                         ) {
                             moveCategories.forEachIndexed { index, cat ->
                                 SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
