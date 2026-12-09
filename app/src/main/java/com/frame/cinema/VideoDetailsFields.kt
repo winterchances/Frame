@@ -80,7 +80,7 @@ internal fun VideoDetailsFields(
                 BasicTextField(
                     value = details.tips,
                     onValueChange = onTipsChanged,
-                    modifier = Modifier.weight(1f).padding(top = 12.dp).defaultMinSize(minHeight = 64.dp)
+                    modifier = Modifier.weight(1f).padding(top = 12.dp)
                         .bringIntoViewRequester(requester)
                         .onFocusChanged { onFocusChanged(requester, it.isFocused) },
                     decorationBox = { inner ->
@@ -98,7 +98,7 @@ internal fun VideoDetailsFields(
                 androidx.compose.material3.Text(
                     details.tips,
                     modifier = Modifier.weight(1f).padding(top = 12.dp)
-                        .then(if (tipsLineCount > 1) Modifier.heightIn(min = 64.dp) else Modifier),
+                        ,
                     style = textStyle.copy(lineHeight = 20.sp),
                     onTextLayout = { tipsLineCount = it.lineCount }
                 )
