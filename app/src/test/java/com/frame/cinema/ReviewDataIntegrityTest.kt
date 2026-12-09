@@ -83,6 +83,7 @@ class ReviewDataIntegrityTest {
         assertEquals(4, backupImageSampleSize(1920, 1080, 640))
         assertEquals(2, backupImageSampleSize(1920, 1080, 1600))
         assertEquals(1, backupImageSampleSize(1280, 720, 1600))
+        assertEquals(4, backupImageSampleSize(1281, 720, 640))
     }
 
     @Test
