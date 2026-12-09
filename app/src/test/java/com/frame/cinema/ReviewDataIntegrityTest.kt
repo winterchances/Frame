@@ -79,6 +79,13 @@ class ReviewDataIntegrityTest {
     }
 
     @Test
+    fun backupImageSamplingKeepsThumbnailsSmallerThanReviewCovers() {
+        assertEquals(4, backupImageSampleSize(1920, 1080, 640))
+        assertEquals(2, backupImageSampleSize(1920, 1080, 1600))
+        assertEquals(1, backupImageSampleSize(1280, 720, 1600))
+    }
+
+    @Test
     fun sharedCoverIsRetainedWhenAnyRecordStillReferencesIt() {
         val directory = createTempDirectory("frame-cover-shared")
         try {
