@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -211,6 +212,29 @@ internal fun RecordsPage(
     val standaloneReviews = pageData.standaloneReviews
     val recordItems = pageData.recordItems
     val recordGroupVideos = pageData.recordGroupVideos
+    val targetReviewEntry = targetReviewId?.let { id -> reviews.firstOrNull { it.id == id } }
+    val targetStandaloneRootId = targetReviewEntry?.let { entry ->
+        when {
+            entry.standaloneGroupId != null -> entry.standaloneGroupId
+            entry.videoId == null -> entry.id
+            else -> null
+        }
+    }
+    val targetRecordItemIndex = remember(recordItems, targetVideoId, targetReviewEntry, targetStandaloneRootId) {
+        when {
+            targetVideoId != null -> recordItems.indexOfFirst { it.first?.id == targetVideoId }
+            targetReviewEntry?.videoId != null -> recordItems.indexOfFirst { it.first?.id == targetReviewEntry.videoId }
+            targetStandaloneRootId != null -> recordItems.indexOfFirst { it.second?.id == targetStandaloneRootId }
+            else -> -1
+        }
+    }
+    LaunchedEffect(targetReviewId, targetVideoId, targetRecordItemIndex) {
+        if (targetRecordItemIndex >= 0) {
+            // Let the search sheet finish closing before moving the underlying records list.
+            delay(300)
+            listState.animateScrollToItem(5 + targetRecordItemIndex)
+        }
+    }
     val hasRecords = recordItems.isNotEmpty()
     val recordedWorksCount = pageData.recordedWorksCount
     val noteCount = pageData.noteCount
