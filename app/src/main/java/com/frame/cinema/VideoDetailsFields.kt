@@ -41,7 +41,6 @@ internal fun VideoDetailsFields(
     val visibleFields = if (editing) fields else fields.filter { it.second.isNotBlank() }
     val showTips = editing || details.tips.isNotBlank()
     val showTags = editing || details.tags.orEmpty().isNotEmpty()
-    var tipsLineCount by remember(details.tips) { mutableIntStateOf(1) }
 
     visibleFields.forEachIndexed { index, field ->
         val requester = remember(field.first) { BringIntoViewRequester() }
@@ -72,7 +71,9 @@ internal fun VideoDetailsFields(
         }
     }
 
-    if (!editing && showTips && showTags) {
+    if (showTips && showTags) {
+        val tipsRequester = remember { BringIntoViewRequester() }
+        val tagsRequester = remember { BringIntoViewRequester() }
         androidx.compose.ui.layout.SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
             val noteMinHeight = 44.dp.roundToPx()
             val notePlaceable = subcompose("note") {
@@ -85,11 +86,33 @@ internal fun VideoDetailsFields(
                         Modifier.width(58.dp).padding(top = 12.dp),
                         style = labelStyle
                     )
-                    androidx.compose.material3.Text(
-                        details.tips,
-                        Modifier.weight(1f).padding(top = 12.dp),
-                        style = textStyle.copy(lineHeight = 20.sp)
-                    )
+                    if (editing) {
+                        BasicTextField(
+                            value = details.tips,
+                            onValueChange = onTipsChanged,
+                            modifier = Modifier.weight(1f).padding(top = 12.dp)
+                                .bringIntoViewRequester(tipsRequester)
+                                .onFocusChanged { onFocusChanged(tipsRequester, it.isFocused) },
+                            decorationBox = { inner ->
+                                Box {
+                                    if (details.tips.isEmpty()) {
+                                        androidx.compose.material3.Text(
+                                            "填写想补充的影片资料……",
+                                            style = textStyle.copy(color = mutedTextColor.copy(alpha = .7f), lineHeight = 20.sp)
+                                        )
+                                    }
+                                    inner()
+                                }
+                            },
+                            textStyle = textStyle.copy(lineHeight = 20.sp)
+                        )
+                    } else {
+                        androidx.compose.material3.Text(
+                            details.tips,
+                            Modifier.weight(1f).padding(top = 12.dp),
+                            style = textStyle.copy(lineHeight = 20.sp)
+                        )
+                    }
                 }
             }.first().measure(constraints)
 
@@ -110,10 +133,18 @@ internal fun VideoDetailsFields(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         details.tags.orEmpty().forEach { tag ->
+                            val interactionSource = remember(tag) { MutableInteractionSource() }
                             Box(
                                 Modifier.padding(top = 6.dp)
                                     .clip(RoundedCornerShape(50))
                                     .background(secondarySurfaceColor)
+                                    .then(
+                                        if (editing) Modifier.clickable(
+                                            interactionSource = interactionSource,
+                                            indication = null,
+                                            onClick = { onTagRemoved(tag) }
+                                        ) else Modifier
+                                    )
                                     .padding(horizontal = 11.dp, vertical = 6.dp),
                                 contentAlignment = Alignment.CenterStart
                             ) {
@@ -121,6 +152,30 @@ internal fun VideoDetailsFields(
                                     tag,
                                     style = textStyle.copy(color = mutedTextColor),
                                     softWrap = true
+                                )
+                            }
+                        }
+                        if (editing) {
+                            Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
+                                BasicTextField(
+                                    value = tagInput,
+                                    onValueChange = onTagInputChanged,
+                                    modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(44.dp)
+                                        .bringIntoViewRequester(tagsRequester)
+                                        .onFocusChanged { onFocusChanged(tagsRequester, it.isFocused) },
+                                    singleLine = true,
+                                    decorationBox = { inner ->
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                                            if (tagInput.isEmpty()) {
+                                                androidx.compose.material3.Text(
+                                                    "输入标签",
+                                                    style = textStyle.copy(color = mutedTextColor.copy(alpha = .65f))
+                                                )
+                                            }
+                                            inner()
+                                        }
+                                    },
+                                    textStyle = textStyle
                                 )
                             }
                         }
@@ -152,28 +207,27 @@ internal fun VideoDetailsFields(
                         decorationBox = { inner ->
                             Box {
                                 if (details.tips.isEmpty()) {
-                                    androidx.compose.material3.Text("填写想补充的影片资料……", style = textStyle.copy(color = mutedTextColor.copy(alpha = .7f), lineHeight = 20.sp))
+                                    androidx.compose.material3.Text(
+                                        "填写想补充的影片资料……",
+                                        style = textStyle.copy(color = mutedTextColor.copy(alpha = .7f), lineHeight = 20.sp)
+                                    )
                                 }
                                 inner()
                             }
                         },
-                        textStyle = textStyle.copy(lineHeight = 20.sp),
-                        onTextLayout = { tipsLineCount = it.lineCount }
+                        textStyle = textStyle.copy(lineHeight = 20.sp)
                     )
                 } else {
                     androidx.compose.material3.Text(
                         details.tips,
                         modifier = Modifier.weight(1f).padding(top = 12.dp),
-                        style = textStyle.copy(lineHeight = 20.sp),
-                        onTextLayout = { tipsLineCount = it.lineCount }
+                        style = textStyle.copy(lineHeight = 20.sp)
                     )
                 }
             }
         }
-
         if (showTags) {
             val requester = remember { BringIntoViewRequester() }
-            Spacer(Modifier.height(if (showTips && tipsLineCount > 1) 12.dp else 0.dp))
             Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                 Box(Modifier.width(58.dp).height(44.dp), contentAlignment = Alignment.CenterStart) {
                     androidx.compose.material3.Text("标签", style = labelStyle)
@@ -214,7 +268,10 @@ internal fun VideoDetailsFields(
                                 decorationBox = { inner ->
                                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
                                         if (tagInput.isEmpty()) {
-                                            androidx.compose.material3.Text("输入标签", style = textStyle.copy(color = mutedTextColor.copy(alpha = .65f)))
+                                            androidx.compose.material3.Text(
+                                                "输入标签",
+                                                style = textStyle.copy(color = mutedTextColor.copy(alpha = .65f))
+                                            )
                                         }
                                         inner()
                                     }
