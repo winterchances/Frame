@@ -72,6 +72,7 @@ internal fun VideoDetailsFields(
 
     if (showTips) {
         val requester = remember { BringIntoViewRequester() }
+        var viewedTipsLineCount by remember(details.tips) { mutableIntStateOf(1) }
         Spacer(Modifier.height(0.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
             androidx.compose.material3.Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
@@ -79,7 +80,7 @@ internal fun VideoDetailsFields(
                 BasicTextField(
                     value = details.tips,
                     onValueChange = onTipsChanged,
-                    modifier = Modifier.weight(1f).padding(top = 12.dp)
+                    modifier = Modifier.weight(1f).padding(top = 12.dp).defaultMinSize(minHeight = 64.dp)
                         .bringIntoViewRequester(requester)
                         .onFocusChanged { onFocusChanged(requester, it.isFocused) },
                     decorationBox = { inner ->
@@ -93,7 +94,13 @@ internal fun VideoDetailsFields(
                     textStyle = textStyle.copy(lineHeight = 20.sp)
                 )
             } else {
-                androidx.compose.material3.Text(details.tips, modifier = Modifier.weight(1f).padding(top = 12.dp), style = textStyle.copy(lineHeight = 20.sp))
+                androidx.compose.material3.Text(
+                    details.tips,
+                    modifier = Modifier.weight(1f).padding(top = 12.dp)
+                        .then(if (viewedTipsLineCount > 1) Modifier.heightIn(min = 64.dp) else Modifier),
+                    style = textStyle.copy(lineHeight = 20.sp),
+                    onTextLayout = { viewedTipsLineCount = it.lineCount }
+                )
             }
         }
     }
