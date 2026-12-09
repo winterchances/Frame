@@ -318,10 +318,11 @@ internal fun RecordsPage(
                             val video = recordVideo
                             val entries = sortedReviewsByVideo[video.id].orEmpty()
                             val completed = video.status == "watched" || video.progress >= 100f
-                            val expanded = expandedVideoReviews[video.id] ?: true
                             val highlightedEntryId = entries.firstOrNull {
                                 it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
                             }?.id
+                            val expanded = if (highlightedEntryId != null) true
+                                else expandedVideoReviews[video.id] ?: true
                             val targetEntryBringIntoViewRequester = remember(video.id, highlightedEntryId) {
                                 if (highlightedEntryId != null) BringIntoViewRequester() else null
                             }
@@ -357,11 +358,15 @@ internal fun RecordsPage(
                     } else {
                         item(key = "review_${recordItem.second!!.id}") {
                             val entry = recordItem.second!!
+                            val childReviews = sortedReviewsByStandaloneGroup[entry.id].orEmpty()
+                            val targetIsInStandaloneGroup = targetReviewId == entry.id ||
+                                childReviews.any { it.id == targetReviewId }
                             StandaloneRecordCard(
                                 entry = entry,
-                                expanded = expandedStandaloneReviews[entry.id] ?: true,
+                                expanded = if (targetIsInStandaloneGroup) true
+                                    else expandedStandaloneReviews[entry.id] ?: true,
                                 targetReviewId = targetReviewId,
-                                childReviews = sortedReviewsByStandaloneGroup[entry.id].orEmpty(),
+                                childReviews = childReviews,
                                 standaloneMovieReview = movieReviewsByStandalone[entry.id],
                                 isExporting = exportingStandaloneReviewId != null,
                                 onTargetHandled = onTargetHandled,
