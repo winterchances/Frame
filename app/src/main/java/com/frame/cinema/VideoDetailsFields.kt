@@ -40,6 +40,7 @@ internal fun VideoDetailsFields(
     val visibleFields = if (editing) fields else fields.filter { it.second.isNotBlank() }
     val showTips = editing || details.tips.isNotBlank()
     val showTags = editing || details.tags.orEmpty().isNotEmpty()
+    var tipsLineCount by remember(details.tips) { mutableIntStateOf(1) }
 
     visibleFields.forEachIndexed { index, field ->
         val requester = remember(field.first) { BringIntoViewRequester() }
@@ -72,7 +73,6 @@ internal fun VideoDetailsFields(
 
     if (showTips) {
         val requester = remember { BringIntoViewRequester() }
-        var tipsLineCount by remember(details.tips) { mutableIntStateOf(1) }
         Spacer(Modifier.height(0.dp))
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
             androidx.compose.material3.Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
