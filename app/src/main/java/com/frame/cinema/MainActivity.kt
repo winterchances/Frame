@@ -635,6 +635,30 @@ private fun FrameNativeApp(
         tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
         label = "fab-rotation"
     )
+    val showScrollToTop by remember(homeListState, libraryListState, recentListState, recordsListState, page) {
+        derivedStateOf {
+            when (page) {
+                MainPage.HOME ->
+                    homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 20
+                MainPage.LIBRARY ->
+                    libraryListState.firstVisibleItemIndex > 0 || libraryListState.firstVisibleItemScrollOffset > 20
+                MainPage.RECENT ->
+                    recentListState.firstVisibleItemIndex > 0 || recentListState.firstVisibleItemScrollOffset > 20
+                MainPage.RECORDS ->
+                    recordsListState.firstVisibleItemIndex > 0 || recordsListState.firstVisibleItemScrollOffset > 20
+            }
+        }
+    }
+    val scrollTopButtonProgress by animateFloatAsState(
+        if (showScrollToTop) 1f else 0f,
+        tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
+        label = "scroll-top-progress"
+    )
+    val scrollTopButtonLift by animateDpAsState(
+        if (showFab) 120.dp else 0.dp,
+        tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
+        label = "scroll-top-lift"
+    )
     var search by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
     val searchKeyboardController = LocalSoftwareKeyboardController.current
@@ -1825,6 +1849,42 @@ private fun FrameNativeApp(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(FrameHamburgerIcon, null, tint = MainText, modifier = Modifier.size(20.dp).rotate(fabRotation))
+                }
+                Box(
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = 84.dp)
+                        .size(48.dp)
+                        .graphicsLayer {
+                            alpha = scrollTopButtonProgress
+                            scaleX = .5f + .5f * scrollTopButtonProgress
+                            scaleY = .5f + .5f * scrollTopButtonProgress
+                            translationY = -scrollTopButtonLift.toPx() + 20.dp.toPx() * (1f - scrollTopButtonProgress)
+                        }
+                        .then(
+                            if (showScrollToTop) {
+                                Modifier.noRippleClickable {
+                                    scope.launch {
+                                        when (page) {
+                                            MainPage.HOME -> homeListState.animateScrollToItem(0)
+                                            MainPage.LIBRARY -> libraryListState.animateScrollToItem(0)
+                                            MainPage.RECENT -> recentListState.animateScrollToItem(0)
+                                            MainPage.RECORDS -> recordsListState.animateScrollToItem(0)
+                                        }
+                                    }
+                                }
+                            } else Modifier
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        Modifier.size(48.dp)
+                            .shadow(4.dp, CircleShape, ambientColor = ActiveAccent.copy(alpha = .4f), spotColor = ActiveAccent.copy(alpha = .4f))
+                            .clip(CircleShape)
+                            .background(ActiveAccent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.KeyboardArrowUp, "回到顶部", tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
                 }
                 Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().zIndex(1f)) {
                     BottomPillNavigation(page, hazeState, backdropBlur, onBoundsChanged = { contextMenuNavigationBounds = it }) { page = it; showFab = false }
