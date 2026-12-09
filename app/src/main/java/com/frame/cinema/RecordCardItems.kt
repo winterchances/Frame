@@ -269,10 +269,11 @@ internal fun StandaloneRecordCard(
     onExport: (ReviewEntry, List<ReviewEntry>) -> Unit
 ) {
     var standaloneCardBounds by remember(entry.id) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val entryBringIntoView = remember(entry.id) { BringIntoViewRequester() }
+    val entryBringIntoView = remember(entry.id, targetReviewId) { BringIntoViewRequester() }
     val entryHighlight = entry.id == targetReviewId
+    val targetInStandaloneTimeline = entryHighlight || childReviews.any { it.id == targetReviewId }
     LaunchedEffect(targetReviewId, expanded) {
-        if (entryHighlight && expanded) {
+        if (targetInStandaloneTimeline && expanded) {
             delay(360)
             entryBringIntoView.bringIntoView()
             delay(1500)
@@ -436,7 +437,8 @@ internal fun StandaloneRecordCard(
             entry = entry,
             childReviews = childReviews,
             expanded = expanded,
-            entryBringIntoView = entryBringIntoView,
+            highlightedEntryId = targetReviewId,
+            targetEntryBringIntoViewRequester = entryBringIntoView,
             entryTextColor = entryTextColor,
             onEdit = onEdit
         )
