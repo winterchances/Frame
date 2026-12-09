@@ -5,6 +5,7 @@ on:
     branches:
       - fix/audit-data-integrity
       - native-android
+      - fix/combined-backup-search-ui
   workflow_dispatch:
 
 permissions:
