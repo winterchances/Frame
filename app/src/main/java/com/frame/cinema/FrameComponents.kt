@@ -310,7 +310,7 @@ internal fun VideoRow(video: VideoItem, subtitle: String, onClick: () -> Unit) {
             if (video.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((video.progress / 100f).coerceIn(0f, 1f)).height(3.dp).background(ActiveAccent))
         }
         Column(Modifier.weight(1f).padding(start = 15.dp)) {
-            VideoCardTitle(video.name, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
+            VideoCardTitleWithEnglishFallback(video.name, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
             Text(subtitle, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(top = 6.dp))
         }
     }
@@ -348,7 +348,7 @@ internal fun PosterCardVisual(video: VideoItem, compact: Boolean, highlighted: B
             }
             if (video.isFav) Text("♥", color = Color.White, modifier = Modifier.align(Alignment.TopEnd).padding(7.dp))
         }
-        VideoCardTitle(
+        VideoCardTitleWithEnglishFallback(
             video.name,
             fontSize = 13.sp,
             color = MainText,
