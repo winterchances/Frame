@@ -635,21 +635,29 @@ private fun FrameNativeApp(
         tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
         label = "fab-rotation"
     )
-    val showHomeScrollTop by remember(homeListState) {
+    val showScrollToTop by remember(homeListState, libraryListState, recentListState, recordsListState, page) {
         derivedStateOf {
-            page == MainPage.HOME &&
-                (homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 20)
+            when (page) {
+                MainPage.HOME ->
+                    homeListState.firstVisibleItemIndex > 0 || homeListState.firstVisibleItemScrollOffset > 20
+                MainPage.LIBRARY ->
+                    libraryListState.firstVisibleItemIndex > 0 || libraryListState.firstVisibleItemScrollOffset > 20
+                MainPage.RECENT ->
+                    recentListState.firstVisibleItemIndex > 0 || recentListState.firstVisibleItemScrollOffset > 20
+                MainPage.RECORDS ->
+                    recordsListState.firstVisibleItemIndex > 0 || recordsListState.firstVisibleItemScrollOffset > 20
+            }
         }
     }
-    val homeTopButtonProgress by animateFloatAsState(
-        if (showHomeScrollTop) 1f else 0f,
+    val scrollTopButtonProgress by animateFloatAsState(
+        if (showScrollToTop) 1f else 0f,
         tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
-        label = "home-scroll-top-progress"
+        label = "scroll-top-progress"
     )
-    val homeTopButtonLift by animateDpAsState(
+    val scrollTopButtonLift by animateDpAsState(
         if (showFab) 120.dp else 0.dp,
         tween(300, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, .2f, 1f)),
-        label = "home-scroll-top-lift"
+        label = "scroll-top-lift"
     )
     var search by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
@@ -1847,15 +1855,22 @@ private fun FrameNativeApp(
                         .padding(end = 16.dp, bottom = 84.dp)
                         .size(48.dp)
                         .graphicsLayer {
-                            alpha = homeTopButtonProgress
-                            scaleX = .5f + .5f * homeTopButtonProgress
-                            scaleY = .5f + .5f * homeTopButtonProgress
-                            translationY = -homeTopButtonLift.toPx() + 20.dp.toPx() * (1f - homeTopButtonProgress)
+                            alpha = scrollTopButtonProgress
+                            scaleX = .5f + .5f * scrollTopButtonProgress
+                            scaleY = .5f + .5f * scrollTopButtonProgress
+                            translationY = -scrollTopButtonLift.toPx() + 20.dp.toPx() * (1f - scrollTopButtonProgress)
                         }
                         .then(
-                            if (showHomeScrollTop) {
+                            if (showScrollToTop) {
                                 Modifier.noRippleClickable {
-                                    scope.launch { homeListState.animateScrollToItem(0) }
+                                    scope.launch {
+                                        when (page) {
+                                            MainPage.HOME -> homeListState.animateScrollToItem(0)
+                                            MainPage.LIBRARY -> libraryListState.animateScrollToItem(0)
+                                            MainPage.RECENT -> recentListState.animateScrollToItem(0)
+                                            MainPage.RECORDS -> recordsListState.animateScrollToItem(0)
+                                        }
+                                    }
                                 }
                             } else Modifier
                         ),
