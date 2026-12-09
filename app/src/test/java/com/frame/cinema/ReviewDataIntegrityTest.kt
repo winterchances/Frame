@@ -39,6 +39,45 @@ class ReviewDataIntegrityTest {
         standaloneReviewId = standaloneReviewId
     )
 
+
+    @Test
+    fun temporaryCacheCleanupNeverTraversesSymbolicLinks() {
+        val cacheRoot = java.nio.file.Files.createTempDirectory("frame-cache-root").toFile()
+        val externalRoot = java.nio.file.Files.createTempDirectory("frame-cache-external").toFile()
+        val externalFile = File(externalRoot, "keep.txt").apply { writeText("outside cache") }
+        val ordinaryFile = File(cacheRoot, "temporary.tmp").apply { writeText("temporary") }
+        val nestedLink = File(cacheRoot, "external-link")
+        val linkedRootParent = java.nio.file.Files.createTempDirectory("frame-cache-link-root").toFile()
+        val linkedRoot = File(linkedRootParent, "cache")
+
+        try {
+            java.nio.file.Files.createSymbolicLink(nestedLink.toPath(), externalRoot.toPath())
+
+            var deletedCount = 0
+            var deletedBytes = 0L
+            clearTemporaryCacheFiles(cacheRoot) { size ->
+                deletedCount++
+                deletedBytes += size
+            }
+
+            assertFalse("Ordinary cache files should still be cleaned", ordinaryFile.exists())
+            assertFalse("The nested symbolic link itself should be removed", nestedLink.exists() || java.nio.file.Files.isSymbolicLink(nestedLink.toPath()))
+            assertTrue("Files outside the cache root must remain untouched", externalFile.exists())
+            assertEquals(1, deletedCount)
+            assertEquals("temporary".length.toLong(), deletedBytes)
+
+            java.nio.file.Files.createSymbolicLink(linkedRoot.toPath(), externalRoot.toPath())
+            clearTemporaryCacheFiles(linkedRoot) { error("A linked cache root must not be traversed") }
+            assertTrue("A symbolic-link cache root must not expose external files to cleanup", externalFile.exists())
+        } finally {
+            runCatching { java.nio.file.Files.deleteIfExists(nestedLink.toPath()) }
+            runCatching { java.nio.file.Files.deleteIfExists(linkedRoot.toPath()) }
+            cacheRoot.deleteRecursively()
+            linkedRootParent.deleteRecursively()
+            externalRoot.deleteRecursively()
+        }
+    }
+
     @Test
     fun sharedCoverIsRetainedWhenAnyRecordStillReferencesIt() {
         val directory = createTempDirectory("frame-cover-shared")
