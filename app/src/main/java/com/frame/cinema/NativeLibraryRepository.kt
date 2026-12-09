@@ -185,7 +185,9 @@ class NativeLibraryRepository(context: Context) {
             ) {
                 throw BackupAssetException("备份图片无法解码或分辨率超过安全限制：" + kind + "/" + ownerId)
             }
-            val maxDimension = if (kind == "video_thumbnail") 640 else 1600
+            val isGeneratedThumbnail = kind == "video_thumbnail" &&
+                !file.nameWithoutExtension.contains("-custom-")
+            val maxDimension = if (isGeneratedThumbnail) 640 else 1600
             val sampleSize = backupImageSampleSize(
                 imageOptions.outWidth,
                 imageOptions.outHeight,
@@ -204,7 +206,7 @@ class NativeLibraryRepository(context: Context) {
                 } else {
                     android.graphics.Bitmap.CompressFormat.JPEG
                 }
-                val quality = if (kind == "video_thumbnail") 70 else 82
+                val quality = if (isGeneratedThumbnail) 70 else 82
                 check(bitmap.compress(format, quality, output)) {
                     "备份图片压缩失败：" + kind + "/" + ownerId
                 }
