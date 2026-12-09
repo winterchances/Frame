@@ -2226,7 +2226,7 @@ private fun FrameNativeApp(
                                                 Thumbnail(video, Modifier.fillMaxSize())
                                             }
                                             Column(Modifier.weight(1f)) {
-                                                VideoCardTitle(
+                                                VideoCardTitleWithEnglishFallback(
                                                     video.name,
                                                     color = MainText,
                                                     fontSize = 16.sp,
@@ -2553,7 +2553,7 @@ private fun FrameNativeApp(
                             }
                             Spacer(Modifier.height(16.dp))
                         } else if (linkedVideo != null) {
-                            VideoCardTitle(
+                            VideoCardTitleWithEnglishFallback(
                                 linkedVideo.name,
                                 color = MainText,
                                 fontSize = 14.sp,
@@ -2673,7 +2673,7 @@ private fun FrameNativeApp(
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(PosterBrush(video.bgIndex))
                                             ) { Thumbnail(video, Modifier.fillMaxSize()) }
-                                            VideoCardTitle(
+                                            VideoCardTitleWithEnglishFallback(
                                                 video.name,
                                                 color = MainText,
                                                 fontSize = 15.sp,
@@ -2987,7 +2987,7 @@ private fun FrameNativeApp(
                                             Thumbnail(item, modifier, contentScale = ContentScale.FillWidth)
                                         },
                                         titleContent = { name, modifier ->
-                                            VideoCardTitle(
+                                            VideoCardTitleWithEnglishFallback(
                                                 name,
                                                 modifier = modifier,
                                                 fontSize = 20.sp,
@@ -3035,7 +3035,7 @@ private fun FrameNativeApp(
                                         onEdit = { videoDetailsEditing = true }
                                     )
                                     Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = detailImeBottomPadding).verticalScroll(detailScrollState).padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
-                                        VideoCardTitle(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                        VideoCardTitleWithEnglishFallback(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
