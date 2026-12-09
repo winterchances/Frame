@@ -21,14 +21,9 @@ internal class BackupAssetDeduplicator {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") {
             (it.toInt() and 0xff).toString(16).padStart(2, '0')
         }
-        val digestKey = storageGroup to digest
+        val digestKey = "$storageGroup:$kind" to digest
         val ownerKey = "$kind/$ownerId"
-        val existing = if (kind == "movie_review_cover") {
-            // Movie review covers may legally reuse either owned image directory.
-            canonicalOwnerByDigest.entries.firstOrNull { it.key.second == digest }?.value
-        } else {
-            canonicalOwnerByDigest[digestKey]
-        }
+        val existing = canonicalOwnerByDigest[digestKey]
         if (existing != null) return existing
         canonicalOwnerByDigest[digestKey] = ownerKey
         return null

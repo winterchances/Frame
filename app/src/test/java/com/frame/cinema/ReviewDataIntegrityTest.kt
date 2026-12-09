@@ -93,9 +93,11 @@ class ReviewDataIntegrityTest {
         assertNull(deduplicator.referenceFor("video-thumbnails", "video_thumbnail", 1L, payload))
         assertEquals("video_thumbnail/1", deduplicator.referenceFor("video-thumbnails", "video_thumbnail", 2L, payload.copyOf()))
         assertNull(deduplicator.referenceFor("review_covers", "review_cover", 3L, payload))
+        assertNull(deduplicator.referenceFor("review_covers", "movie_review_cover", 5L, payload))
+        assertNull(deduplicator.referenceFor("movie-review-covers", "movie_review_cover", 6L, payload))
         assertEquals(
-            "video_thumbnail/1",
-            deduplicator.referenceFor("review_covers", "movie_review_cover", 5L, payload)
+            "movie_review_cover/6",
+            deduplicator.referenceFor("movie-review-covers", "movie_review_cover", 7L, payload.copyOf())
         )
         assertNull(deduplicator.referenceFor("video-thumbnails", "video_thumbnail", 4L, "different".toByteArray()))
     }

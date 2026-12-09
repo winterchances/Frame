@@ -219,7 +219,8 @@ class NativeLibraryRepository(context: Context) {
             val storageGroup = when (kind) {
                 "video_thumbnail" -> "video-thumbnails"
                 "review_cover" -> "review_covers"
-                "movie_review_cover" -> if (isOwnedFile(file, "video-thumbnails")) "video-thumbnails" else "review_covers"
+                // Movie-review assets always restore into review_covers, regardless of their source directory.
+                "movie_review_cover" -> "movie-review-covers"
                 else -> kind
             }
             val assetRef = assetDeduplicator.referenceFor(storageGroup, kind, ownerId, optimizedBytes)

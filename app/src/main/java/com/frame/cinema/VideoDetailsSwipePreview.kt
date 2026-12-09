@@ -106,14 +106,14 @@ internal fun VideoDetailsSwipePreview(
                 .filter { it.second.isNotBlank() }
             fields.forEachIndexed { index, field ->
                 if (index > 0) Spacer(Modifier.height(0.dp))
-                Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(field.first, Modifier.width(58.dp), style = labelStyle)
                     Text(field.second, Modifier.weight(1f), style = bodyStyle)
                 }
             }
             if (details.tips.isNotBlank()) {
                 Spacer(Modifier.height(0.dp))
-                Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.Top) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.Top) {
                     Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
                     Text(details.tips, Modifier.weight(1f).padding(top = 12.dp), style = bodyStyle.copy(lineHeight = 20.sp))
                 }
