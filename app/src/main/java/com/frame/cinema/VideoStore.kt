@@ -326,6 +326,55 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         writableDatabase.execSQL("UPDATE videos SET last_played_at = 0")
     }
 
+    @Synchronized fun replaceVideoSource(
+        id: Long,
+        uri: String,
+        size: String,
+        originalFileName: String,
+        parsedName: String?,
+        filenameMetadataJson: String?,
+        durationMs: Long,
+        thumbnailPath: String?
+    ): Boolean {
+        val db = writableDatabase
+        val current = allVideos().firstOrNull { it.id == id } ?: return false
+        val safeDuration = durationMs.coerceAtLeast(0L)
+        val position = current.playbackPositionMs?.let { value ->
+            if (safeDuration > 0L) value.coerceAtMost((safeDuration - 1L).coerceAtLeast(0L))
+            else value
+        }
+        val progress = when {
+            current.status == "watched" || current.playbackCompleted -> 100f
+            position != null && safeDuration > 0L ->
+                (position.toDouble() * 100.0 / safeDuration).toFloat().coerceIn(0f, 99.9f)
+            else -> current.progress
+        }
+        val values = ContentValues().apply {
+            put("uri", uri)
+            put("size", size)
+            put("original_file_name", originalFileName)
+            if (!current.nameManuallyEdited) put("name", parsedName ?: originalFileName)
+            put("filename_metadata_json", filenameMetadataJson)
+            if (safeDuration > 0L) put("duration_ms", safeDuration)
+            if (position != null) put("playback_position_ms", position)
+            put("progress", progress)
+            if (thumbnailPath != null && current.thumbPath == null) put("thumb_path", thumbnailPath)
+            put("is_in_library", 1)
+            put("file_deleted", 0)
+        }
+        db.beginTransaction()
+        return try {
+            val changed = db.update("videos", values, "id=?", arrayOf(id.toString()))
+            if (changed != 1) return false
+            // A folder scan source describes the old file's location and is no longer valid.
+            db.delete("video_folder_sources", "video_id=?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+            true
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     @Synchronized fun updateImportedMediaMetadata(id: Long, thumbnailPath: String?, durationMs: Long) {
         writableDatabase.execSQL(
             """
