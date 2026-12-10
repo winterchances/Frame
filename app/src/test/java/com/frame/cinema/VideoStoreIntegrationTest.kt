@@ -572,6 +572,17 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun documentIdentityRequiresMatchingProviderAuthority() {
+        val sameProviderFirst = android.net.Uri.parse("content://provider.documents/document/primary%3AMovies%2Fclip.mp4")
+        val sameProviderSecond = android.net.Uri.parse("content://provider.documents/tree/primary%3AMovies/document/primary%3AMovies%2Fclip.mp4")
+        val differentProvider = android.net.Uri.parse("content://other.documents/document/primary%3AMovies%2Fclip.mp4")
+
+        assertTrue(NativeLibraryRepository.sameDocument(sameProviderFirst, sameProviderSecond))
+        assertFalse(NativeLibraryRepository.sameDocument(sameProviderFirst, differentProvider))
+        assertTrue(NativeLibraryRepository.sameDocument(sameProviderFirst, sameProviderFirst))
+    }
+
+    @Test
     fun reimportPersistsReadPermissionAndRestoresDeletedVideo() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
