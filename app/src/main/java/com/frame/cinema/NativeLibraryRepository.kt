@@ -90,6 +90,12 @@ internal fun sameDocumentIdentity(first: Uri, second: Uri): Boolean {
 
 private data class OpenFileIdentity(val device: Long, val inode: Long)
 
+private fun diagnosticUri(uri: Uri): String {
+    val documentId = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull()
+    return "scheme=${uri.scheme}, authority=${uri.authority}, uriHash=${uri.toString().hashCode()}, " +
+        "documentIdHash=${documentId?.hashCode()}"
+}
+
 private fun openFileIdentity(resolver: ContentResolver, uri: Uri): OpenFileIdentity? =
     runCatching {
         resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
@@ -97,6 +103,8 @@ private fun openFileIdentity(resolver: ContentResolver, uri: Uri): OpenFileIdent
             if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_ino == 0L) null
             else OpenFileIdentity(stat.st_dev, stat.st_ino)
         }
+    }.onFailure {
+        Log.w("FrameImportDiag", "fstat failed for ${diagnosticUri(uri)}: ${it.javaClass.simpleName}")
     }.getOrNull()
 
 internal fun sameDocumentIdentity(
@@ -110,9 +118,11 @@ internal fun sameDocumentIdentity(
         val secondId = runCatching { DocumentsContract.getDocumentId(second) }.getOrNull()
         if (firstId != null && secondId != null) return false
     }
-    val firstIdentity = openFileIdentity(resolver, first) ?: return false
-    val secondIdentity = openFileIdentity(resolver, second) ?: return false
-    return firstIdentity == secondIdentity
+    val firstIdentity = openFileIdentity(resolver, first)
+    val secondIdentity = openFileIdentity(resolver, second)
+    val matches = firstIdentity != null && firstIdentity == secondIdentity
+    Log.d("FrameImportDiag", "identity compare result=$matches first={${diagnosticUri(first)}} second={${diagnosticUri(second)}} fd1=$firstIdentity fd2=$secondIdentity")
+    return matches
 }
 
 internal fun findExistingVideoForImport(
@@ -123,9 +133,11 @@ internal fun findExistingVideoForImport(
     val matches = videos.filter {
         sameDocumentIdentity(resolver, Uri.parse(it.uri), uri)
     }
-    return matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
+    val selected = matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
         ?: matches.firstOrNull { it.isInLibrary != false }
         ?: matches.firstOrNull()
+    Log.d("FrameImportDiag", "match scanUri={${diagnosticUri(uri)}} compared=${videos.size} matchedIds=${matches.joinToString { it.id.toString() }} selectedId=${selected?.id}")
+    return selected
 }
 
 class NativeLibraryRepository(context: Context) {
@@ -553,8 +565,10 @@ class NativeLibraryRepository(context: Context) {
     ): Int {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
-        uris.forEach { uri ->
+        Log.i("FrameImportDiag", "import batch start uriCount=${uris.size} existingVideoCount=${usedIds.size}")
+        uris.forEachIndexed { index, uri ->
             val existing = findExistingVideoForImport(store.allVideos(), uri, app.contentResolver)
+            Log.i("FrameImportDiag", "import item index=$index name=${queryName(uri)} uri={${diagnosticUri(uri)}} decision=${if (existing == null) "CREATE" else "MATCH"} videoId=${existing?.id} inLibrary=${existing?.isInLibrary} fileDeleted=${existing?.fileDeleted}")
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
@@ -606,6 +620,7 @@ class NativeLibraryRepository(context: Context) {
                 nameManuallyEdited = false
             )
             store.upsert(item)
+            Log.w("FrameImportDiag", "CREATED videoId=$id name=$originalFileName uri={${diagnosticUri(uri)}}")
             folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
             added++
             thumbnailExecutor.execute {
@@ -639,6 +654,7 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
+        Log.i("FrameImportDiag", "import batch finished inputCount=${uris.size} addedOrRestored=$added")
         return added
     }
 
@@ -648,6 +664,7 @@ class NativeLibraryRepository(context: Context) {
      */
     fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
         val current = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation false
+        Log.i("FrameImportDiag", "replace start videoId=$videoId old={${diagnosticUri(Uri.parse(current.uri))}} new={${diagnosticUri(newUri)}}")
         if (sameDocumentIdentity(app.contentResolver, Uri.parse(current.uri), newUri)) return@withMutation false
         if (store.allVideos().any {
                 it.id != videoId && sameDocumentIdentity(app.contentResolver, Uri.parse(it.uri), newUri)
@@ -710,6 +727,7 @@ class NativeLibraryRepository(context: Context) {
             return@withMutation false
         }
         if (storedThumbnail == null) ThumbnailStore.delete(app, metadata.thumbnailPath)
+        Log.i("FrameImportDiag", "replace complete videoId=$videoId new={${diagnosticUri(newUri)}}")
         true
     }
 
@@ -750,6 +768,7 @@ class NativeLibraryRepository(context: Context) {
                 "readWritePersisted=$readWritePersisted, uri=$treeUri"
         )
         val root = DocumentFile.fromTreeUri(app, treeUri) ?: return 0
+        Log.i("FrameImportDiag", "folder scan start tree={${diagnosticUri(treeUri)}} root={${diagnosticUri(root.uri)}}")
         val files = mutableListOf<Uri>()
         val folderSources = mutableMapOf<String, VideoFolderSource>()
         fun collect(directory: DocumentFile, relativePath: String) {
@@ -761,6 +780,7 @@ class NativeLibraryRepository(context: Context) {
                             else "$relativePath/${child.name.orEmpty()}"
                         collect(child, childPath)
                     } else if (child.type?.startsWith("video/") == true) {
+                        Log.d("FrameImportDiag", "scan video name=${child.name} relativePath=$relativePath uri={${diagnosticUri(child.uri)}}")
                         files += child.uri
                         folderSources[child.uri.toString()] = VideoFolderSource(treeUri.toString(), relativePath)
                     }
@@ -768,6 +788,7 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         collect(root, "")
+        Log.i("FrameImportDiag", "folder scan collected count=${files.size} uniqueUriCount=${files.map { it.toString() }.distinct().size}")
         return importUrisInternal(files, onMetadataReady, folderSources)
     }
 
