@@ -590,7 +590,7 @@ class NativeLibraryRepository(context: Context) {
             }
             if (!permissionConfirmed) {
                 Log.e("Frame", "Skipping video without persistent read permission: $uri")
-                return@forEach
+                return@forEachIndexed
             }
             if (existing != null) {
                 folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
@@ -598,7 +598,7 @@ class NativeLibraryRepository(context: Context) {
                     store.updateLibraryState(existing.id, inLibrary = true, fileDeleted = false)
                     added++
                 }
-                return@forEach
+                return@forEachIndexed
             }
             val originalFileName = queryName(uri)
             val parsedFilename = VideoFilenameParser.parse(originalFileName)
