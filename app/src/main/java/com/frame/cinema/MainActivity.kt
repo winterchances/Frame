@@ -3217,7 +3217,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
                     contextMenuFromRecords -> 38.dp * 5 + 12.dp
-                    else -> 38.dp * 8 + 9.dp
+                    else -> 38.dp * 9 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
