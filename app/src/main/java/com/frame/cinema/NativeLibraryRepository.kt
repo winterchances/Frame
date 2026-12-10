@@ -501,7 +501,9 @@ class NativeLibraryRepository(context: Context) {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            val existing = store.allVideos().firstOrNull { it.uri == uri.toString() }
+            val existing = store.allVideos().firstOrNull {
+                sameDocument(Uri.parse(it.uri), uri)
+            }
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
@@ -595,8 +597,11 @@ class NativeLibraryRepository(context: Context) {
      */
     fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
         val current = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation false
-        if (current.uri == newUri.toString()) return@withMutation false
-        if (store.allVideos().any { it.id != videoId && it.uri == newUri.toString() }) {
+        if (sameDocument(Uri.parse(current.uri), newUri)) return@withMutation false
+        if (store.allVideos().any {
+                it.id != videoId && sameDocument(Uri.parse(it.uri), newUri)
+            }
+        ) {
             throw IllegalArgumentException("这部视频已经在片库中")
         }
 
@@ -812,8 +817,11 @@ class NativeLibraryRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    private fun sameDocument(first: Uri, second: Uri): Boolean {
+    internal fun sameDocument(first: Uri, second: Uri): Boolean {
         if (first == second) return true
+        if (first.scheme != second.scheme || first.authority.isNullOrBlank() ||
+            first.authority != second.authority
+        ) return false
         val firstId = runCatching { DocumentsContract.getDocumentId(first) }.getOrNull()
         val secondId = runCatching { DocumentsContract.getDocumentId(second) }.getOrNull()
         return firstId != null && firstId == secondId
