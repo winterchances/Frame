@@ -1947,6 +1947,9 @@ private fun FrameNativeApp(
                             when (displayedSheet) {
                                 SheetType.SETTINGS ->
                                     Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
+                                SheetType.MOVE ->
+                                    Modifier.wrapContentHeight(align = Alignment.Bottom)
+                                        .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
                                 SheetType.VIDEO_DETAILS -> Modifier.fillMaxHeight(.78f)
                                 SheetType.SEARCH, SheetType.RECORD_SEARCH ->
                                     Modifier.fillMaxHeight(.85f)
@@ -2381,14 +2384,23 @@ private fun FrameNativeApp(
                             Text("保存", color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("移动到分类", bottomPadding = 20.dp)
-                        Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
-                        ) {
-                            val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
-                            moveCategories.forEachIndexed { index, cat ->
-                                SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
+                    SheetType.MOVE -> {
+                        val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            SheetHeading("移动到分类", bottomPadding = 20.dp)
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 24.dp)
+                            ) {
+                                moveCategories.forEachIndexed { index, cat ->
+                                    SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) {
+                                        selected?.let { repository.moveCategory(it.id, cat) }
+                                        refresh()
+                                        sheet = SheetType.NONE
+                                    }
+                                }
                             }
                         }
                     }
@@ -3475,7 +3487,7 @@ private fun FrameNativeApp(
                         )
                     } else {
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refresh(); contextMenuOpen = false }
-                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.MOVE }
+                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; sheetKeyboardUp = false; searchKeyboardController?.hide(); contextMenuOpen = false; sheet = SheetType.MOVE }
                         ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }

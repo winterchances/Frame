@@ -5,6 +5,7 @@ on:
     branches:
       - fix/audit-data-integrity
       - native-android
+      - fix/move-category-sheet-sizing-measured-list
   workflow_dispatch:
 
 permissions:
