@@ -85,6 +85,13 @@ internal fun sameDocument(first: Uri, second: Uri): Boolean {
     return firstId != null && firstId == secondId
 }
 
+internal fun findExistingVideoForImport(videos: List<VideoItem>, uri: Uri): VideoItem? {
+    val matches = videos.filter { sameDocument(Uri.parse(it.uri), uri) }
+    return matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
+        ?: matches.firstOrNull { it.isInLibrary != false }
+        ?: matches.firstOrNull()
+}
+
 class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
@@ -511,9 +518,7 @@ class NativeLibraryRepository(context: Context) {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            val existing = store.allVideos().firstOrNull {
-                sameDocument(Uri.parse(it.uri), uri)
-            }
+            val existing = findExistingVideoForImport(store.allVideos(), uri)
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
