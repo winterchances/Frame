@@ -571,6 +571,7 @@ private fun FrameNativeApp(
     val recordPendingActionsUiState = rememberRecordPendingActionsUiState()
     var pendingRecordCardHideId by recordPendingActionsUiState.recordCardHideId
     var pendingLocalVideoDeleteId by remember { mutableStateOf<Long?>(null) }
+    var pendingReplaceVideoId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRecordId by recordPendingActionsUiState.standaloneRecordId
     var pendingStandaloneRenameId by recordPendingActionsUiState.standaloneRenameId
     var pendingStandaloneCoverId by recordPendingActionsUiState.standaloneCoverId
@@ -1064,6 +1065,26 @@ private fun FrameNativeApp(
             notify("未删除本地视频")
         }
         pendingLocalVideoDeleteId = null
+    }
+    val replaceVideoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val videoId = pendingReplaceVideoId
+        if (uri != null && videoId != null) {
+            scope.launch {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) { repository.replaceVideoSource(videoId, uri) }
+                }
+                result.onSuccess { replaced ->
+                    refresh()
+                    notify(if (replaced) "片源已替换，原有随记和影评已保留；原视频文件仍保留在设备中" else "替换未完成")
+                }.onFailure { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    Log.e("Frame", "Unable to replace video source", error)
+                    notify(error.message ?: "替换视频失败，请重试")
+                }
+            }
+        }
+        pendingReplaceVideoId = null
+        sheet = SheetType.NONE
     }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         val standaloneId = pendingStandaloneCoverId
@@ -3196,7 +3217,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
                     contextMenuFromRecords -> 38.dp * 5 + 12.dp
-                    else -> 38.dp * 8 + 9.dp
+                    else -> 38.dp * 9 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
                     .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
@@ -3491,6 +3512,12 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
+                        ContextMenuAction(Icons.Outlined.SwapHoriz, "替换视频文件", compact = true) {
+                            pendingReplaceVideoId = video.id
+                            selected = video
+                            contextMenuOpen = false
+                            replaceVideoPicker.launch(arrayOf("video/*"))
+                        }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))

@@ -589,6 +589,74 @@ class NativeLibraryRepository(context: Context) {
         return added
     }
 
+    /**
+     * Rebinds an existing record to a different local video without changing its identity.
+     * Notes, reviews, rating, details, watch timeline and cover remain attached to the same ID.
+     */
+    fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
+        val current = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation false
+        if (current.uri == newUri.toString()) return@withMutation false
+        if (store.allVideos().any { it.id != videoId && it.uri == newUri.toString() }) {
+            throw IllegalArgumentException("这部视频已经在片库中")
+        }
+
+        val originalFileName = queryName(newUri).takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("无法读取新视频的文件名")
+        val parsedFilename = VideoFilenameParser.parse(originalFileName)
+        val metadata = ThumbnailStore.createVideoMetadata(
+            app,
+            newUri,
+            (UUID.randomUUID().leastSignificantBits and Long.MAX_VALUE).coerceAtLeast(1L)
+        )
+        if (metadata.durationMs <= 0L && metadata.thumbnailPath == null) {
+            throw IllegalArgumentException("无法读取新视频，请选择有效的视频文件")
+        }
+
+        var permissionConfirmed = app.contentResolver.persistedUriPermissions.any {
+            it.uri == newUri && it.isReadPermission
+        }
+        if (!permissionConfirmed) {
+            runCatching {
+                app.contentResolver.takePersistableUriPermission(
+                    newUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }.onFailure {
+                Log.e("Frame", "Unable to persist read access for replacement video", it)
+            }
+            permissionConfirmed = app.contentResolver.persistedUriPermissions.any {
+                it.uri == newUri && it.isReadPermission
+            }
+        }
+        if (!permissionConfirmed) {
+            ThumbnailStore.delete(app, metadata.thumbnailPath)
+            throw IllegalStateException("无法保存新视频的访问权限，请重新选择文件")
+        }
+
+        val parsedName = parsedFilename?.displayTitle
+        val storedThumbnail = metadata.thumbnailPath.takeIf { current.thumbPath == null }
+        val replaced = try {
+            store.replaceVideoSource(
+                id = videoId,
+                uri = newUri.toString(),
+                size = querySize(newUri),
+                originalFileName = originalFileName,
+                parsedName = parsedName,
+                filenameMetadataJson = parsedFilename?.let { com.google.gson.Gson().toJson(it.metadata) },
+                durationMs = metadata.durationMs,
+                thumbnailPath = storedThumbnail
+            )
+        } catch (error: Exception) {
+            ThumbnailStore.delete(app, metadata.thumbnailPath)
+            throw error
+        }
+        if (!replaced) {
+            ThumbnailStore.delete(app, metadata.thumbnailPath)
+            return@withMutation false
+        }
+        if (storedThumbnail == null) ThumbnailStore.delete(app, metadata.thumbnailPath)
+        true
+    }
+
     fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int = dataMutationLock.write {
         if (!beginImport()) return@write 0
         try {

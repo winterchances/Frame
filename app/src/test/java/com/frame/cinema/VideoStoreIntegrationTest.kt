@@ -1067,6 +1067,85 @@ class VideoStoreIntegrationTest {
         }
     }
 
+    @Test
+    fun replacingVideoSourceKeepsAllRecordOwnershipAndUpdatesPlaybackForNewDuration() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(
+                video(124L).copy(
+                    name = "手动修改的影片名",
+                    size = "100 MB",
+                    nameManuallyEdited = true,
+                    isFav = true,
+                    category = "收藏分类",
+                    rating = 4.5f,
+                    detailsJson = """{"type":"电影","tags":["科幻"]}""",
+                    thumbPath = "/private/cover.jpg",
+                    durationMs = 100_000L,
+                    playbackPositionMs = 60_000L,
+                    progress = 60f,
+                    status = "playing",
+                    lastPlayedAt = 900L
+                )
+            )
+            store.addReview(
+                videoId = 124L,
+                content = "原有随记",
+                rating = 0f,
+                createdAt = 1_000L,
+                playbackPositionMs = 12_000L
+            )
+            store.addMovieReview(
+                videoId = 124L,
+                title = "影片影评",
+                content = "原有影评",
+                now = 1_100L,
+                coverPath = "/private/review-cover.jpg",
+                rating = 4.5f
+            )
+            store.addWatchTime(124L, "2026-12-10", 5_000L)
+            store.saveVideoFolderSource(124L, VideoFolderSource("content://tree/old", "old-folder"))
+
+            assertTrue(
+                store.replaceVideoSource(
+                    id = 124L,
+                    uri = "content://video/new-source",
+                    size = "2 GB",
+                    originalFileName = "New Source 4K.mkv",
+                    parsedName = "新片名",
+                    filenameMetadataJson = """{"resolution":"4K"}""",
+                    durationMs = 200_000L,
+                    thumbnailPath = "/private/new-thumbnail.jpg"
+                )
+            )
+
+            val replaced = store.allVideos().single()
+            assertEquals(124L, replaced.id)
+            assertEquals("content://video/new-source", replaced.uri)
+            assertEquals("2 GB", replaced.size)
+            assertEquals("手动修改的影片名", replaced.name)
+            assertEquals("New Source 4K.mkv", replaced.originalFileName)
+            assertEquals(200_000L, replaced.durationMs)
+            assertEquals(60_000L, replaced.playbackPositionMs)
+            assertEquals(30f, replaced.progress, 0.001f)
+            assertEquals("playing", replaced.status)
+            assertEquals(900L, replaced.lastPlayedAt)
+            assertEquals(4.5f, replaced.rating, 0.001f)
+            assertEquals("收藏分类", replaced.category)
+            assertEquals("""{"type":"电影","tags":["科幻"]}""", replaced.detailsJson)
+            assertEquals("/private/cover.jpg", replaced.thumbPath)
+
+            assertEquals("原有随记", store.allReviews().single().content)
+            assertEquals(124L, store.allReviews().single().videoId)
+            assertEquals("原有影评", store.allMovieReviews().single().content)
+            assertEquals(124L, store.allMovieReviews().single().videoId)
+            assertEquals(BackupWatchTime(124L, "2026-12-10", 5_000L), store.allWatchTimes().single())
+            assertNull(store.videoFolderSource(124L))
+        } finally {
+            store.close()
+        }
+    }
+
     private fun video(id: Long) = VideoItem(
         id = id,
         uri = "content://video/$id",
