@@ -105,6 +105,11 @@ internal fun sameDocumentIdentity(
     second: Uri
 ): Boolean {
     if (sameDocumentIdentity(first, second)) return true
+    if (first.scheme == second.scheme && first.authority == second.authority) {
+        val firstId = runCatching { DocumentsContract.getDocumentId(first) }.getOrNull()
+        val secondId = runCatching { DocumentsContract.getDocumentId(second) }.getOrNull()
+        if (firstId != null && secondId != null) return false
+    }
     val firstIdentity = openFileIdentity(resolver, first) ?: return false
     val secondIdentity = openFileIdentity(resolver, second) ?: return false
     return firstIdentity == secondIdentity
