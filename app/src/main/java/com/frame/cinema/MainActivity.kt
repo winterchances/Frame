@@ -1947,9 +1947,7 @@ private fun FrameNativeApp(
                             when (displayedSheet) {
                                 SheetType.SETTINGS ->
                                     Modifier.heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
-                                SheetType.MOVE ->
-                                    Modifier.wrapContentHeight(unbounded = true)
-                                        .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * .85f)
+                                SheetType.MOVE -> Modifier
                                 SheetType.VIDEO_DETAILS -> Modifier.fillMaxHeight(.78f)
                                 SheetType.SEARCH, SheetType.RECORD_SEARCH ->
                                     Modifier.fillMaxHeight(.85f)
@@ -2384,14 +2382,28 @@ private fun FrameNativeApp(
                             Text("保存", color = MainText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                         }
                     }
-                    SheetType.MOVE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("移动到分类", bottomPadding = 20.dp)
-                        Column(
-                            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)
-                        ) {
-                            val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
-                            moveCategories.forEachIndexed { index, cat ->
-                                SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) { selected?.let { repository.moveCategory(it.id, cat) }; refresh(); sheet = SheetType.NONE }
+                    SheetType.MOVE -> {
+                        val moveCategories = categories.filterNot { it == "全部分类" || it == "我的最爱" }
+                        val navigationBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                        val maxMoveListHeight = (
+                            LocalConfiguration.current.screenHeightDp.dp * .85f -
+                                26.dp - 44.dp - navigationBarHeight
+                            ).coerceAtLeast(0.dp)
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                            SheetHeading("移动到分类", bottomPadding = 20.dp)
+                            Column(
+                                Modifier.fillMaxWidth()
+                                    .heightIn(max = maxMoveListHeight)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(bottom = 24.dp)
+                            ) {
+                                moveCategories.forEachIndexed { index, cat ->
+                                    SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) {
+                                        selected?.let { repository.moveCategory(it.id, cat) }
+                                        refresh()
+                                        sheet = SheetType.NONE
+                                    }
+                                }
                             }
                         }
                     }
