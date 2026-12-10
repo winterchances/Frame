@@ -75,6 +75,16 @@ internal fun backupImageSampleSize(width: Int, height: Int, maxDimension: Int): 
 
 internal class BackupAssetException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+internal fun sameDocument(first: Uri, second: Uri): Boolean {
+    if (first == second) return true
+    if (first.scheme != second.scheme || first.authority.isNullOrBlank() ||
+        first.authority != second.authority
+    ) return false
+    val firstId = runCatching { DocumentsContract.getDocumentId(first) }.getOrNull()
+    val secondId = runCatching { DocumentsContract.getDocumentId(second) }.getOrNull()
+    return firstId != null && firstId == secondId
+}
+
 class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
@@ -817,15 +827,7 @@ class NativeLibraryRepository(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    internal fun sameDocument(first: Uri, second: Uri): Boolean {
-        if (first == second) return true
-        if (first.scheme != second.scheme || first.authority.isNullOrBlank() ||
-            first.authority != second.authority
-        ) return false
-        val firstId = runCatching { DocumentsContract.getDocumentId(first) }.getOrNull()
-        val secondId = runCatching { DocumentsContract.getDocumentId(second) }.getOrNull()
-        return firstId != null && firstId == secondId
-    }
+
 
     private fun fileExtension(name: String?): String = name?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
 
