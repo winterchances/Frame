@@ -1,6 +1,7 @@
 package com.frame.cinema
 
 import android.content.Context
+import android.content.ContentResolver
 import android.util.Log
 import android.content.ContentUris
 import android.content.Intent
@@ -12,6 +13,8 @@ import android.os.Looper
 import android.provider.OpenableColumns
 import android.provider.MediaStore
 import android.provider.DocumentsContract
+import android.system.Os
+import android.system.OsConstants
 import androidx.documentfile.provider.DocumentFile
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -85,8 +88,36 @@ internal fun sameDocumentIdentity(first: Uri, second: Uri): Boolean {
     return firstId != null && firstId == secondId
 }
 
-internal fun findExistingVideoForImport(videos: List<VideoItem>, uri: Uri): VideoItem? {
-    val matches = videos.filter { sameDocumentIdentity(Uri.parse(it.uri), uri) }
+private data class OpenFileIdentity(val device: Long, val inode: Long)
+
+private fun openFileIdentity(resolver: ContentResolver, uri: Uri): OpenFileIdentity? =
+    runCatching {
+        resolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+            val stat = Os.fstat(descriptor.fileDescriptor)
+            if (!OsConstants.S_ISREG(stat.st_mode) || stat.st_ino == 0L) null
+            else OpenFileIdentity(stat.st_dev, stat.st_ino)
+        }
+    }.getOrNull()
+
+internal fun sameDocumentIdentity(
+    resolver: ContentResolver,
+    first: Uri,
+    second: Uri
+): Boolean {
+    if (sameDocumentIdentity(first, second)) return true
+    val firstIdentity = openFileIdentity(resolver, first) ?: return false
+    val secondIdentity = openFileIdentity(resolver, second) ?: return false
+    return firstIdentity == secondIdentity
+}
+
+internal fun findExistingVideoForImport(
+    videos: List<VideoItem>,
+    uri: Uri,
+    resolver: ContentResolver
+): VideoItem? {
+    val matches = videos.filter {
+        sameDocumentIdentity(resolver, Uri.parse(it.uri), uri)
+    }
     return matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
         ?: matches.firstOrNull { it.isInLibrary != false }
         ?: matches.firstOrNull()
@@ -518,7 +549,7 @@ class NativeLibraryRepository(context: Context) {
         var added = 0
         val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            val existing = findExistingVideoForImport(store.allVideos(), uri)
+            val existing = findExistingVideoForImport(store.allVideos(), uri, app.contentResolver)
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
@@ -612,9 +643,9 @@ class NativeLibraryRepository(context: Context) {
      */
     fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
         val current = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation false
-        if (sameDocumentIdentity(Uri.parse(current.uri), newUri)) return@withMutation false
+        if (sameDocumentIdentity(app.contentResolver, Uri.parse(current.uri), newUri)) return@withMutation false
         if (store.allVideos().any {
-                it.id != videoId && sameDocumentIdentity(Uri.parse(it.uri), newUri)
+                it.id != videoId && sameDocumentIdentity(app.contentResolver, Uri.parse(it.uri), newUri)
             }
         ) {
             throw IllegalArgumentException("这部视频已经在片库中")
