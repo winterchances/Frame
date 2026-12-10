@@ -583,6 +583,17 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun folderImportPrefersExistingLibraryRecordWhenDuplicateRowsShareDocument() {
+        val uri = android.net.Uri.parse("content://provider.documents/document/primary%3AMovies%2Fclip.mp4")
+        val alternateUri = "content://provider.documents/tree/primary%3AMovies/document/primary%3AMovies%2Fclip.mp4"
+        val original = video(86L).copy(uri = uri.toString(), isInLibrary = true, fileDeleted = false)
+        val duplicate = video(87L).copy(uri = alternateUri, isInLibrary = false, fileDeleted = false)
+
+        assertEquals(original.id, findExistingVideoForImport(listOf(duplicate, original), uri)?.id)
+        assertEquals(duplicate.id, findExistingVideoForImport(listOf(duplicate.copy(isInLibrary = false), duplicate.copy(id = 88L)), uri)?.id)
+    }
+
+    @Test
     fun reimportPersistsReadPermissionAndRestoresDeletedVideo() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
