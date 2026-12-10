@@ -75,7 +75,7 @@ internal fun backupImageSampleSize(width: Int, height: Int, maxDimension: Int): 
 
 internal class BackupAssetException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
-internal fun sameDocument(first: Uri, second: Uri): Boolean {
+internal fun sameDocumentIdentity(first: Uri, second: Uri): Boolean {
     if (first == second) return true
     if (first.scheme != second.scheme || first.authority.isNullOrBlank() ||
         first.authority != second.authority
@@ -86,7 +86,7 @@ internal fun sameDocument(first: Uri, second: Uri): Boolean {
 }
 
 internal fun findExistingVideoForImport(videos: List<VideoItem>, uri: Uri): VideoItem? {
-    val matches = videos.filter { sameDocument(Uri.parse(it.uri), uri) }
+    val matches = videos.filter { sameDocumentIdentity(Uri.parse(it.uri), uri) }
     return matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
         ?: matches.firstOrNull { it.isInLibrary != false }
         ?: matches.firstOrNull()
@@ -612,9 +612,9 @@ class NativeLibraryRepository(context: Context) {
      */
     fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
         val current = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation false
-        if (sameDocument(Uri.parse(current.uri), newUri)) return@withMutation false
+        if (sameDocumentIdentity(Uri.parse(current.uri), newUri)) return@withMutation false
         if (store.allVideos().any {
-                it.id != videoId && sameDocument(Uri.parse(it.uri), newUri)
+                it.id != videoId && sameDocumentIdentity(Uri.parse(it.uri), newUri)
             }
         ) {
             throw IllegalArgumentException("这部视频已经在片库中")
@@ -833,6 +833,13 @@ class NativeLibraryRepository(context: Context) {
     }
 
 
+
+    private fun sameDocument(first: Uri, second: Uri): Boolean {
+        if (first == second) return true
+        val firstId = runCatching { DocumentsContract.getDocumentId(first) }.getOrNull()
+        val secondId = runCatching { DocumentsContract.getDocumentId(second) }.getOrNull()
+        return firstId != null && firstId == secondId
+    }
 
     private fun fileExtension(name: String?): String = name?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
 
