@@ -589,8 +589,8 @@ class VideoStoreIntegrationTest {
         val original = video(86L).copy(uri = uri.toString(), isInLibrary = true, fileDeleted = false)
         val duplicate = video(87L).copy(uri = alternateUri, isInLibrary = false, fileDeleted = false)
 
-        assertEquals(original.id, findExistingVideoForImport(listOf(duplicate, original), uri)?.id)
-        assertEquals(duplicate.id, findExistingVideoForImport(listOf(duplicate.copy(isInLibrary = false), duplicate.copy(id = 88L)), uri)?.id)
+        assertEquals(original.id, findExistingVideoForImport(listOf(duplicate, original), uri, context.contentResolver)?.id)
+        assertEquals(duplicate.id, findExistingVideoForImport(listOf(duplicate.copy(isInLibrary = false), duplicate.copy(id = 88L)), uri, context.contentResolver)?.id)
     }
 
     @Test
