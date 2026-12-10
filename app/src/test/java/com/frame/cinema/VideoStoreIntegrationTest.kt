@@ -577,9 +577,9 @@ class VideoStoreIntegrationTest {
         val sameProviderSecond = android.net.Uri.parse("content://provider.documents/tree/primary%3AMovies/document/primary%3AMovies%2Fclip.mp4")
         val differentProvider = android.net.Uri.parse("content://other.documents/document/primary%3AMovies%2Fclip.mp4")
 
-        assertTrue(sameDocument(sameProviderFirst, sameProviderSecond))
-        assertFalse(sameDocument(sameProviderFirst, differentProvider))
-        assertTrue(sameDocument(sameProviderFirst, sameProviderFirst))
+        assertTrue(sameDocumentIdentity(sameProviderFirst, sameProviderSecond))
+        assertFalse(sameDocumentIdentity(sameProviderFirst, differentProvider))
+        assertTrue(sameDocumentIdentity(sameProviderFirst, sameProviderFirst))
     }
 
     @Test
