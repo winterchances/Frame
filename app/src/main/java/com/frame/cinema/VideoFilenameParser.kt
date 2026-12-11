@@ -44,9 +44,9 @@ internal fun episodeBadgeText(video: VideoItem): String? {
         episodeBadgeCache.put(cacheKey, "")
         return null
     }
-    val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
+    val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0 }
     val episode = if (end != null && end != start) "EP$start-$end" else "EP$start"
-    val label = metadata.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
+    val label = metadata?.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
     episodeBadgeCache.put(cacheKey, label)
     return label
 }
