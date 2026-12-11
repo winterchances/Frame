@@ -387,7 +387,15 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
             decoded?.asImageBitmap()
         }
     }.value
-    Box(modifier) {
+    Box(
+        modifier.background(
+            if (bitmap == null && !video.thumbPath.isNullOrBlank()) {
+                LocalFramePalette.current.secondarySurface
+            } else {
+                Color.Transparent
+            }
+        )
+    ) {
         if (bitmap != null) {
             Image(
                 bitmap,
