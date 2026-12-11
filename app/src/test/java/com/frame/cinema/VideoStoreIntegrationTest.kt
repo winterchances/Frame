@@ -824,6 +824,26 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun metadataUpdateCannotOverwriteNewerLibraryAndFileDeletionState() {
+        val store = VideoStore(context)
+        try {
+            val staleSnapshot = video(94L).copy(isInLibrary = true, fileDeleted = false)
+            store.upsert(staleSnapshot)
+            store.updateLibraryState(94L, inLibrary = false, fileDeleted = true)
+
+            store.updateMetadata(staleSnapshot.copy(name = "更新后的标题", category = "新分类"))
+
+            val saved = store.allVideos().single()
+            assertEquals("更新后的标题", saved.name)
+            assertEquals("新分类", saved.category)
+            assertEquals(false, saved.isInLibrary)
+            assertTrue(saved.fileDeleted)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun explicitStatusUpdateChangesPlaybackFieldsWithoutStaleVideoSnapshot() {
         val store = VideoStore(context)
         try {
