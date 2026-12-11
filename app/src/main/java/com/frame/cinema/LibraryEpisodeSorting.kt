@@ -9,11 +9,12 @@ private val episodeTitleWhitespace = Regex("\\s+")
 
 private data class EpisodeGroupKey(
     val normalizedTitle: String,
-    val season: Int?
+
 )
 
 private data class EpisodeEntry(
     val video: VideoItem,
+    val season: Int,
     val episodeStart: Int,
     val episodeEnd: Int,
     val originalIndex: Int
@@ -47,7 +48,7 @@ internal fun sortLibraryVideos(
         val title = normalizeEpisodeWorkTitle(metadata.displayTitle)
             .takeIf { it.isNotEmpty() } ?: return@mapIndexedNotNull null
         val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 } ?: start
-        (EpisodeGroupKey(title, metadata.season) to EpisodeEntry(video, start, end, index))
+        (EpisodeGroupKey(title) to EpisodeEntry(video, metadata.season ?: 1, start, end, index))
     }
 
     if (episodeEntries.isEmpty()) return globallySorted
@@ -65,7 +66,8 @@ internal fun sortLibraryVideos(
                 addAll(
                     entriesByWork.getValue(workKey)
                         .sortedWith(
-                            compareBy<EpisodeEntry> { it.episodeStart }
+                            compareBy<EpisodeEntry> { it.season }
+                                .thenBy { it.episodeStart }
                                 .thenBy { it.episodeEnd }
                                 .thenBy { it.originalIndex }
                         )
