@@ -14,6 +14,8 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import android.app.Activity
 import android.content.Intent
 import android.content.ComponentName
@@ -183,6 +185,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 
+
+private val thumbnailDecodeSemaphore = Semaphore(permits = 2)
 
 private val thumbnailBitmapCache = object : LruCache<String, Bitmap>(
     (Runtime.getRuntime().maxMemory() / 1024L / 4L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -376,16 +380,18 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
             null
         } else {
             val decoded = withContext(Dispatchers.IO) {
-                thumbnailBitmapCache.get(path) ?: runCatching {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(path, bounds)
-                    val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
-                    val sampleSize = generateSequence(1) { it * 2 }
-                        .takeWhile { maxDimension / it > 600 }
-                        .lastOrNull() ?: 1
-                    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                    BitmapFactory.decodeFile(path, options)?.also { thumbnailBitmapCache.put(path, it) }
-                }.getOrNull()
+                thumbnailDecodeSemaphore.withPermit {
+                    thumbnailBitmapCache.get(path) ?: runCatching {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(path, bounds)
+                        val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
+                        val sampleSize = generateSequence(1) { it * 2 }
+                            .takeWhile { maxDimension / it > 600 }
+                            .lastOrNull() ?: 1
+                        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                        BitmapFactory.decodeFile(path, options)?.also { thumbnailBitmapCache.put(path, it) }
+                    }.getOrNull()
+                }
             }
             decoded?.asImageBitmap()
         }
