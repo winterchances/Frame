@@ -387,15 +387,31 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
             decoded?.asImageBitmap()
         }
     }.value
-    if (bitmap != null) {
-        Image(
-            bitmap,
-            contentDescription = displayVideoName(video.name),
-            modifier = modifier,
-            contentScale = contentScale
-        )
-    } else {
-        Box(modifier)
+    Box(modifier) {
+        if (bitmap != null) {
+            Image(
+                bitmap,
+                contentDescription = displayVideoName(video.name),
+                modifier = Modifier.fillMaxSize(),
+                contentScale = contentScale
+            )
+        }
+        episodeBadgeText(video)?.let { label ->
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .padding(horizontal = 5.dp, vertical = 3.dp)
+            )
+        }
     }
 }
 
