@@ -2,6 +2,7 @@ package com.frame.cinema
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +33,7 @@ internal fun VideoCardTitleWithEnglishFallback(
     lineHeight: TextUnit = TextUnit.Unspecified,
     englishSpacing: Dp = 0.dp
 ) {
-    val containsChinese = containsChineseTitleCharacters(name)
+    val containsChinese = remember(name) { containsChineseTitleCharacters(name) }
     if (containsChinese) {
         VideoCardTitle(
             name = name,
