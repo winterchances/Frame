@@ -302,6 +302,15 @@ internal fun NativePlayerOverlay(
     var timestampNoteSheetVisible by remember(item.id) { mutableStateOf(false) }
     var timestampNoteText by remember(item.id) { mutableStateOf("") }
     var timestampPositionMs by remember(item.id) { mutableLongStateOf(0L) }
+    val playerEpisodeLabel by produceState<String?>(
+        initialValue = null,
+        item.id,
+        item.filenameMetadataJson,
+        item.originalFileName,
+        item.name
+    ) {
+        value = withContext(Dispatchers.Default) { episodeBadgeText(item) }
+    }
     var subtitleSheetVisible by remember(item.id) { mutableStateOf(false) }
     val subtitleTextSizePreferences = remember {
         context.getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
@@ -646,9 +655,21 @@ internal fun NativePlayerOverlay(
                     horizontalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
                     PlayerIconButton(Icons.Outlined.ArrowBack, "返回", onClose)
-                    Text(displayVideoName(item.name), color = Color.White, fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1,
-                        overflow = TextOverflow.Ellipsis)
+                    Text(
+                        buildString {
+                            append(displayVideoName(item.name))
+                            playerEpisodeLabel?.takeIf { it.isNotBlank() }?.let {
+                                append(" · ")
+                                append(it)
+                            }
+                        },
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                     PlayerIconButton(Icons.Outlined.ScreenRotation, "旋转屏幕", 18, onOrientation)
                     PlayerIconButton(Icons.Outlined.Lock, "锁定屏幕", onToggleLock)
                 }
