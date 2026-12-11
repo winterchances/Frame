@@ -75,7 +75,7 @@ https://github.com/winterchances/Frame/actions/runs/47845996580
 ## 七、分支与交付状态
 
 - 本报告及原始审计修复最初提交于 `fix/audit-data-integrity`；审计报告提交 `5bd8e91` 已成为当前 `native-android` 分支的祖先。GitHub compare 确认该提交相对当前分支为 `behind_by=0`，因此审计成果已进入 Android 原生主线，不再是“尚未合并”的待交付分支。
-- 本次文档更新提交后，`native-android` HEAD 为 `16e965d566dc2ac89dc3709727e3365e2db2d1e5`；上述 53 项统计对应其父提交 `8e4e205f8d84d7cd7e37a71b5750e7ca6b3e5f8a`，该提交未改动测试代码。原始审计日期、审计时基线和修复提交仍保留在报告开头，作为历史溯源信息，不应与当前 HEAD 混淆。
+- 上述 53 项统计按本次文档更新前的代码基线 `8e4e205f8d84d7cd7e37a71b5750e7ca6b3e5f8a` 统计；本次提交只修改文档，没有改动测试代码。原始审计日期、审计时基线和修复提交仍保留在报告开头，作为历史溯源信息，不应与当前代码基线混淆。
 - `main` 仍保留原始 HTML 版本；Android 原生开发线为 `native-android`。不应将原生 Android 改动合并到默认 `main`。
 - 本报告更新只校正文档状态与测试统计，不修改应用代码，不触发 APK 构建、签名或发布。
 - 自动化测试通过仅说明对应测试任务通过；真实设备、不同厂商系统及真实 SAF provider 的行为仍需按第六节所列边界理解。
