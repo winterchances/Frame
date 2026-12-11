@@ -364,6 +364,9 @@ internal fun PosterCardVisual(video: VideoItem, compact: Boolean, highlighted: B
 
 @Composable
 internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+    val episodeBadge = remember(video.filenameMetadataJson, video.originalFileName, video.name) {
+        episodeBadgeText(video)
+    }
     val bitmap = produceState<ImageBitmap?>(
         initialValue = video.thumbPath?.let { thumbnailBitmapCache.get(it)?.asImageBitmap() },
         key1 = video.thumbPath
@@ -401,7 +404,7 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
                 contentScale = contentScale
             )
         }
-        episodeBadgeText(video)?.let { label ->
+        episodeBadge?.let { label ->
             Text(
                 text = label,
                 color = Color.White,
