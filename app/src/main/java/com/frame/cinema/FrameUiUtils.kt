@@ -195,7 +195,7 @@ internal fun VideoCardTitle(
     combineEnglish: Boolean = false,
     englishSpacing: androidx.compose.ui.unit.Dp = 0.dp
 ) {
-    val (primaryTitle, englishTitle) = splitDisplayVideoTitle(name)
+    val (primaryTitle, englishTitle) = remember(name) { splitDisplayVideoTitle(name) }
     Column(modifier, horizontalAlignment = if (textAlign == TextAlign.Center) Alignment.CenterHorizontally else Alignment.Start) {
         if (combineEnglish) {
             Text(
