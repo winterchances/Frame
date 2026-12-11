@@ -387,15 +387,12 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
             decoded?.asImageBitmap()
         }
     }.value
-    Box(
-        modifier.background(
-            if (bitmap == null && !video.thumbPath.isNullOrBlank()) {
-                LocalFramePalette.current.secondarySurface
-            } else {
-                Color.Transparent
-            }
-        )
-    ) {
+    val thumbnailModifier = if (bitmap == null && !video.thumbPath.isNullOrBlank()) {
+        modifier.background(LocalFramePalette.current.secondarySurface)
+    } else {
+        modifier
+    }
+    Box(thumbnailModifier) {
         if (bitmap != null) {
             Image(
                 bitmap,
