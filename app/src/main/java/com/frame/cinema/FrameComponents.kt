@@ -507,9 +507,6 @@ internal fun PrefetchLazyGridThumbnails(
 
 @Composable
 internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
-    val episodeBadge = remember(video.filenameMetadataJson, video.originalFileName, video.name) {
-        episodeBadgeText(video)
-    }
     val bitmap = produceState<ImageBitmap?>(
         initialValue = video.thumbPath?.let { thumbnailBitmapCache.get(it)?.asImageBitmap() },
         key1 = video.thumbPath
@@ -533,22 +530,6 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
                 contentDescription = displayVideoName(video.name),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale
-            )
-        }
-        episodeBadge?.let { label ->
-            Text(
-                text = label,
-                color = Color.White,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(Color.Black.copy(alpha = 0.68f))
-                    .padding(horizontal = 5.dp, vertical = 3.dp)
             )
         }
     }
