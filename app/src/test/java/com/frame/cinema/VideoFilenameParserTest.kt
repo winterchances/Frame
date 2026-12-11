@@ -51,6 +51,10 @@ class VideoFilenameParserTest {
         assertEquals("EP1-3", episodeBadgeText(rangeVideo))
         assertEquals("EP2", episodeBadgeText(singleVideo))
         assertNull(episodeBadgeText(videoWithMetadata(null)))
+        val legacyVideo = videoWithMetadata(null).copy(
+            originalFileName = "越界EP1-3 Out of Line.mkv"
+        )
+        assertEquals("EP1-3", episodeBadgeText(legacyVideo))
     }
 
     private fun videoWithMetadata(json: String?) = VideoItem(
