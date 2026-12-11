@@ -11,6 +11,7 @@ class LibraryEpisodeSortingTest {
     fun mergedEpisodeRangesSortByStartThenEndAndStayInOneWorkGroup() {
         val videos = listOf(
             video(1, "作品 EP1-3", 40, 1, 3),
+            video(6, "作品 EP1-2", 50, 1, 2),
             video(2, "普通电影", 30),
             video(3, "作品 EP12-15", 20, 12, 15),
             video(4, "作品 EP5", 10, 5, 5),
@@ -20,7 +21,7 @@ class LibraryEpisodeSortingTest {
         val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
 
         assertEquals(
-            listOf("作品 EP1-3", "作品 EP5", "作品 EP11", "作品 EP12-15", "普通电影"),
+            listOf("作品 EP1-2", "作品 EP1-3", "作品 EP5", "作品 EP11", "作品 EP12-15", "普通电影"),
             sorted.map { it.name }
         )
     }
@@ -66,7 +67,7 @@ class LibraryEpisodeSortingTest {
     }
 
     @Test
-    fun seasonIsPartOfTheWorkGroupAndEpisodeOrderIsAscending() {
+    fun seasonsSortBeforeEpisodeNumbersWithinOneWork() {
         val videos = listOf(
             video(1, "Series S02E01", 40, 1, 1, title = "Series", season = 2),
             video(2, "Series S01E02", 30, 2, 2, title = "Series", season = 1),
@@ -79,6 +80,19 @@ class LibraryEpisodeSortingTest {
             listOf("Series S01E01", "Series S01E02", "Series S02E01"),
             sorted.map { it.name }
         )
+    }
+
+
+    @Test
+    fun legacyVideosUseOriginalFileNameWhenStoredMetadataIsMissing() {
+        val videos = listOf(
+            video(1, "剧集 EP3", 30).copy(originalFileName = "剧集EP3.mkv"),
+            video(2, "剧集 EP1", 10).copy(originalFileName = "剧集EP1.mkv")
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(listOf("剧集 EP1", "剧集 EP3"), sorted.map { it.name })
     }
 
     private fun video(
