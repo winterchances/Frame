@@ -1,0 +1,110 @@
+package com.frame.cinema
+
+import com.google.gson.Gson
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class LibraryEpisodeSortingTest {
+    private val gson = Gson()
+
+    @Test
+    fun mergedEpisodeRangesSortByStartThenEndAndStayInOneWorkGroup() {
+        val videos = listOf(
+            video(1, "作品 EP1-3", 40, 1, 3),
+            video(2, "普通电影", 30),
+            video(3, "作品 EP12-15", 20, 12, 15),
+            video(4, "作品 EP5", 10, 5, 5),
+            video(5, "作品 EP11", 5, 11, 11)
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(
+            listOf("作品 EP1-3", "作品 EP5", "作品 EP11", "作品 EP12-15", "普通电影"),
+            sorted.map { it.name }
+        )
+    }
+
+    @Test
+    fun globalSortChangesWorkPlacementButNotAscendingEpisodeOrder() {
+        val videos = listOf(
+            video(1, "Zeta EP3", 30, 3, 3, title = "Zeta"),
+            video(2, "Alpha EP2", 20, 2, 2, title = "Alpha"),
+            video(3, "Zeta EP1", 10, 1, 1, title = "Zeta"),
+            video(4, "Alpha EP1", 5, 1, 1, title = "Alpha")
+        )
+
+        val byAdded = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+        assertEquals(
+            listOf("Zeta EP1", "Zeta EP3", "Alpha EP1", "Alpha EP2"),
+            byAdded.map { it.name }
+        )
+
+        val byName = sortLibraryVideos(videos, SortMode.NAME, SortDirection.ASCENDING)
+        assertEquals(
+            listOf("Alpha EP1", "Alpha EP2", "Zeta EP1", "Zeta EP3"),
+            byName.map { it.name }
+        )
+    }
+
+    @Test
+    fun videosWithoutEpisodesRemainStandaloneAndDifferentWorksDoNotMerge() {
+        val videos = listOf(
+            video(1, "作品甲 EP3", 40, 3, 3, title = "作品甲"),
+            video(2, "插在中间的电影", 30),
+            video(3, "作品乙 EP2", 20, 2, 2, title = "作品乙"),
+            video(4, "作品甲 EP1", 10, 1, 1, title = "作品甲"),
+            video(5, "作品乙 EP1", 5, 1, 1, title = "作品乙")
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(
+            listOf("作品甲 EP1", "作品甲 EP3", "插在中间的电影", "作品乙 EP1", "作品乙 EP2"),
+            sorted.map { it.name }
+        )
+    }
+
+    @Test
+    fun seasonIsPartOfTheWorkGroupAndEpisodeOrderIsAscending() {
+        val videos = listOf(
+            video(1, "Series S02E01", 40, 1, 1, title = "Series", season = 2),
+            video(2, "Series S01E02", 30, 2, 2, title = "Series", season = 1),
+            video(3, "Series S01E01", 20, 1, 1, title = "Series", season = 1)
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(
+            listOf("Series S01E01", "Series S01E02", "Series S02E01"),
+            sorted.map { it.name }
+        )
+    }
+
+    private fun video(
+        id: Long,
+        name: String,
+        addedAt: Long,
+        episodeStart: Int? = null,
+        episodeEnd: Int? = null,
+        title: String = "作品",
+        season: Int? = null
+    ) = VideoItem(
+        id = id,
+        uri = "content://test/$id",
+        name = name,
+        size = "",
+        date = "",
+        addedAt = addedAt,
+        filenameMetadataJson = episodeStart?.let {
+            gson.toJson(
+                ParsedFilenameMetadata(
+                    chineseTitle = title,
+                    season = season,
+                    episodeStart = it,
+                    episodeEnd = episodeEnd
+                )
+            )
+        }
+    )
+}
