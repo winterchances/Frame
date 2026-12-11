@@ -443,8 +443,8 @@ internal suspend fun prefetchThumbnailPaths(paths: List<String>) = coroutineScop
 internal fun PrefetchLazyListThumbnails(
     listState: LazyListState,
     contentVersion: Any?,
-    videoAtIndex: (Int) -> VideoItem?,
-    aheadCount: Int = 5
+    aheadCount: Int = 5,
+    videoAtIndex: (Int) -> VideoItem?
 ) {
     val latestVideoAtIndex = rememberUpdatedState(videoAtIndex)
     LaunchedEffect(listState, contentVersion, aheadCount) {
@@ -472,8 +472,8 @@ internal fun PrefetchLazyListThumbnails(
 internal fun PrefetchLazyGridThumbnails(
     gridState: LazyGridState,
     contentVersion: Any?,
-    videoAtIndex: (Int) -> VideoItem?,
-    aheadCount: Int = 6
+    aheadCount: Int = 6,
+    videoAtIndex: (Int) -> VideoItem?
 ) {
     val latestVideoAtIndex = rememberUpdatedState(videoAtIndex)
     LaunchedEffect(gridState, contentVersion, aheadCount) {
