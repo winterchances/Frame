@@ -461,7 +461,6 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("filename_metadata_json", video.filenameMetadataJson)
             put("name_manually_edited", if (video.nameManuallyEdited) 1 else 0)
             if (video.detailsJson == null) putNull("details_json") else put("details_json", video.detailsJson)
-            put("file_deleted", if (video.fileDeleted) 1 else 0)
         }
         writableDatabase.insertWithOnConflict("videos", null, v, SQLiteDatabase.CONFLICT_REPLACE)
     }
@@ -479,7 +478,6 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("review", video.review)
             put("rating", video.rating)
             put("thumb_path", video.thumbPath)
-            put("is_in_library", if (video.isInLibrary == false) 0 else 1)
             put("original_file_name", video.originalFileName)
             put("filename_metadata_json", video.filenameMetadataJson)
             put("name_manually_edited", if (video.nameManuallyEdited) 1 else 0)
