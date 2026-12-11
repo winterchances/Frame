@@ -205,10 +205,14 @@ internal fun HomePage(
     }
     LaunchedEffect(listState, recentExpanded, recent) {
         if (recentExpanded) {
+            var hasUserScrolled = false
             snapshotFlow {
-                listState.layoutInfo.visibleItemsInfo.any { it.index >= 4 }
-            }.collectLatest { nearRecentSection ->
-                if (nearRecentSection) {
+                listState.isScrollInProgress to
+                    listState.layoutInfo.visibleItemsInfo.any { it.index >= 4 }
+            }.collectLatest { (isScrolling, nearRecentSection) ->
+                if (isScrolling) {
+                    hasUserScrolled = true
+                } else if (hasUserScrolled && nearRecentSection) {
                     prefetchThumbnailPaths(recent.take(6).mapNotNull { it.thumbPath })
                 }
             }
