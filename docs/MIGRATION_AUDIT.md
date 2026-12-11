@@ -1,5 +1,17 @@
 # 原版功能迁移审计（native-android）
 
+> 本文前半部分记录的是原版迁移需求基线，不是当前未完成事项列表。当前工程已进入原生功能迭代阶段；判断实现状态应以 `native-android` 分支代码和测试为准。
+
+## 当前工程事实
+
+- UI：Kotlin + Jetpack Compose。
+- 数据库：`SQLiteOpenHelper`，当前数据库版本为 19；不是 Room。
+- 播放：AndroidX Media3，使用原生播放服务与媒体会话。
+- 文件访问：SAF / Photo Picker，持久化 content URI 读取授权。
+- 备份：应用内 JSON 导出/导入；Android 系统自动备份通过 `backup_rules.xml` 与 `data_extraction_rules.xml` 排除应用数据。
+- APK 工作流：`.github/workflows/android-native.yml` 仅由 `workflow_dispatch` 手动触发，产物为签名 Release APK，不是 push 自动构建 Debug APK。
+
+
 ## 迁移原则
 
 - `main` 保留原始 HTML 版本，不在迁移过程中覆盖或删除。
@@ -84,7 +96,7 @@
 原版设置：`bgPlay`、`wakeLock`。
 
 原生版本持久化方案：
-- Room 保存视频元数据、分类、播放进度、收藏、评分、感想和设置。
+- SQLiteOpenHelper 保存视频元数据、分类、播放进度、收藏、评分、随记、影评和相关设置；当前数据库版本为 19。
 - 视频使用 SAF 返回的 content URI，并持久化 URI 读取授权；不把视频二进制复制进数据库。
 - 缩略图与自定义封面保存到应用私有持久化存储，数据库只保存文件标识/路径。
 - 删除视频条目、清空播放记录、清空全部数据分别实现，不能混淆数据保留范围。
@@ -103,7 +115,7 @@
 ## 原生技术路线
 
 - Kotlin + Jetpack Compose：页面布局、状态、动画、弹出面板与手势。
-- Room：本地结构化数据。
+- SQLiteOpenHelper：本地结构化数据与数据库迁移。
 - Android Photo Picker / ACTION_OPEN_DOCUMENT：视频选择与持久 URI 权限。
 - AndroidX Media3 ExoPlayer：播放引擎、倍速、进度控制、音量与媒体会话。
 - MediaSessionService：后台播放与系统媒体控制。
@@ -114,10 +126,10 @@
 
 1. **原版审计与工程基座**：完成这份功能清单；建立独立分支；建立可构建的 Kotlin Android 工程。
 2. **原生 UI**：四个主页面、底部导航、卡片/网格、分类栏、底部面板、悬浮菜单，按原版尺寸与样式实现。
-3. **数据与导入**：Room、视频 URI 授权、缩略图/封面持久化、分类/收藏/排序/重命名/删除/记录。
+3. **数据与导入**：SQLiteOpenHelper、视频 URI 授权、缩略图/封面持久化、分类/收藏/排序/重命名/删除/记录。
 4. **播放器**：Media3、续播、进度持久化、倍速、手势、锁屏、横屏、常亮、后台播放。
 5. **逐项回归**：按本清单核对页面、交互、数据保留规则和播放器操作。
-6. **自动构建与交付**：GitHub Actions 构建 APK；确认构建成功后提供安装包。
+6. **构建与交付**：通过 GitHub Actions 手动触发签名 Release APK 构建；确认构建成功后提供安装包。
 
 ## 验收规则
 
