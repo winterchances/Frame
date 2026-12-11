@@ -685,17 +685,14 @@ private fun FrameNativeApp(
     var newCategoryName by remember { mutableStateOf("") }
     val videoById = remember(videos) { videos.associateBy { it.id } }
     val recordVideoById = remember(recordVideos) { recordVideos.associateBy { it.id } }
-    val sortedLibraryVideos = remember(videos, sort, sortDirection) {
-        videos.sortedWith { a, b ->
-            val primary = when (sort) {
-                SortMode.NAME -> compareNaturalVideoNames(a.name, b.name)
-                SortMode.ADDED -> a.addedAt.compareTo(b.addedAt)
-            }
-            val directed = if (sortDirection == SortDirection.ASCENDING) primary else -primary
-            if (directed != 0) directed else {
-                val addedComparison = a.addedAt.compareTo(b.addedAt)
-                if (addedComparison != 0) addedComparison else a.id.compareTo(b.id)
-            }
+    val sortedLibraryVideos by produceState(
+        initialValue = emptyList<VideoItem>(),
+        videos,
+        sort,
+        sortDirection
+    ) {
+        value = withContext(Dispatchers.Default) {
+            sortLibraryVideos(videos, sort, sortDirection)
         }
     }
     var allowBackground by remember { mutableStateOf(true) }
