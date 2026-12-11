@@ -1,30 +1,31 @@
-# 影匣（Frame）
+# 一帧（Frame）
 
-本仓库保留原版网页原型，并在 `native-android` 分支推进 Kotlin 原生 Android 版本。
+本仓库保留原版网页原型，并在 `native-android` 分支维护 Kotlin 原生 Android 视频播放器。
 
-## 分支说明
+## 分支
 
-- `main`：原始 HTML/CSS/JavaScript 版本，作为视觉与交互对照基准。
-- `native-android`：Kotlin + Jetpack Compose 原生 Android 迁移分支。
+- `main`：原始 HTML/CSS/JavaScript 网页原型。
+- `native-android`：Kotlin + Jetpack Compose 原生 Android 应用。
 
-## 当前迁移进度
+## 当前技术方案
 
-- [x] 原版功能审计与迁移清单：`docs/MIGRATION_AUDIT.md`
-- [x] 创建独立迁移分支，未修改 `main`
-- [x] 建立 Android Gradle / Kotlin / Compose 工程结构
-- [x] 原生四个主页面的第一轮 UI 框架
-- [x] 接入系统视频文档选择器，并请求持久化 URI 读取权限
-- [x] 建立仅针对 `native-android` 分支的 APK 构建工作流
-- [ ] Room 数据库与跨重启持久化
-- [ ] 视频缩略图生成与自定义封面持久化
-- [ ] 完整分类、收藏、重命名、删除、排序和观影记录编辑
-- [ ] Media3 播放器与续播/进度保存
-- [ ] 倍速、长按倍速、双击快进快退、亮度/音量/进度手势
-- [ ] 锁屏防误触、横屏切换、后台播放与常亮
-- [ ] 与原版逐项视觉和交互回归测试
-
-> 当前提交是原生工程与 UI 的第一阶段基座，不代表完整播放器已经完成。后续功能按迁移清单逐项实现，不会通过 WebView 或静态页面冒充原生功能。
+- Kotlin、Jetpack Compose。
+- SQLiteOpenHelper（数据库版本 19），不是 Room。
+- AndroidX Media3，用于本地视频播放与媒体会话。
+- Storage Access Framework（SAF）管理本地视频 URI 与持久化读取授权。
+- 应用私有存储保存缩略图和自定义封面。
+- JSON 手动备份/恢复；Android 系统自动备份通过 XML 规则排除应用数据。
 
 ## 构建
 
-GitHub Actions 工作流：`.github/workflows/android-native.yml`。推送到 `native-android` 分支后会构建 Debug APK，并上传为 `Frame-native-debug` artifact。
+工作流：`.github/workflows/android-native.yml`。
+
+该工作流仅支持手动触发（`workflow_dispatch`），构建签名 Release APK，并上传 `Frame-native-release` artifact。它不会因向分支推送提交而自动构建 APK。
+
+## 数据安全约定
+
+- 移出片库不删除视频记录及其关联的播放记录、随记、影评和评分。
+- 删除本地视频、移出片库和删除记录是不同操作。
+- 普通元数据更新不得覆盖片库可见状态或文件删除状态；这些状态通过专门的数据更新方法管理。
+- 更换片源保留原视频记录 ID 与关联数据。
+- 手动 JSON 备份/恢复与 Android 系统自动备份相互独立。
