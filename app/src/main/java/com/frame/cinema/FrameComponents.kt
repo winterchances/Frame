@@ -518,6 +518,19 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
             loadThumbnailBitmap(path)?.asImageBitmap()
         }
     }.value
+    // Filename metadata parsing can involve Gson and multiple regex passes. Keep it
+    // off the main thread so a cold list composition never blocks the first scroll.
+    val episodeBadge = produceState<String?>(
+        initialValue = null,
+        key1 = video.filenameMetadataJson,
+        key2 = video.originalFileName,
+        key3 = video.name
+    ) {
+        value = withContext(Dispatchers.Default) {
+            episodeBadgeText(video)
+        }
+    }.value
+
     val thumbnailModifier = if (bitmap == null && !video.thumbPath.isNullOrBlank()) {
         modifier.background(LocalFramePalette.current.secondarySurface)
     } else {
@@ -532,20 +545,22 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
                 contentScale = contentScale
             )
         }
-        Text(
-            text = "EP 01",
-            color = Color.White,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(6.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(Color.Black.copy(alpha = 0.68f))
-                .padding(horizontal = 5.dp, vertical = 3.dp)
-        )
+        if (episodeBadge != null) {
+            Text(
+                text = episodeBadge,
+                color = Color.White,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color.Black.copy(alpha = 0.68f))
+                    .padding(horizontal = 5.dp, vertical = 3.dp)
+            )
+        }
     }
 }
 
