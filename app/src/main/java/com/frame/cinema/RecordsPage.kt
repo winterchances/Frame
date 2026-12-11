@@ -212,6 +212,16 @@ internal fun RecordsPage(
     val standaloneReviews = pageData.standaloneReviews
     val recordItems = pageData.recordItems
     val recordGroupVideos = pageData.recordGroupVideos
+    val recordVideosByListIndex = remember(recordItems) {
+        buildMap<Int, VideoItem> {
+            recordItems.forEachIndexed { itemIndex, item ->
+                item.first?.let { put(itemIndex + 5, it) }
+            }
+        }
+    }
+    PrefetchLazyListThumbnails(listState, recordVideosByListIndex) { itemIndex ->
+        recordVideosByListIndex[itemIndex]
+    }
     val targetReviewEntry = targetReviewId?.let { id -> reviews.firstOrNull { it.id == id } }
     val targetStandaloneRootId = targetReviewEntry?.let { entry ->
         when {

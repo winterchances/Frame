@@ -12,6 +12,7 @@ import android.view.TextureView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.app.Activity
@@ -198,6 +199,21 @@ internal fun HomePage(
     var recentExpanded by remember {
         mutableStateOf(homeExpansionPreferences.getBoolean("recent_expanded", true))
     }
+    val heroListState = rememberLazyListState()
+    PrefetchLazyListThumbnails(heroListState, if (continueExpanded) continuing else emptyList()) { index ->
+        if (continueExpanded) continuing.getOrNull(index) else null
+    }
+    LaunchedEffect(listState, recentExpanded, recent) {
+        if (recentExpanded) {
+            snapshotFlow {
+                listState.layoutInfo.visibleItemsInfo.any { it.index >= 4 }
+            }.collectLatest { nearRecentSection ->
+                if (nearRecentSection) {
+                    prefetchThumbnailPaths(recent.take(6).mapNotNull { it.thumbPath })
+                }
+            }
+        }
+    }
     val showTopBar by remember {
         derivedStateOf {
             listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 20
@@ -313,7 +329,6 @@ internal fun HomePage(
                     exit = androidx.compose.animation.shrinkVertically(tween(250, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(250))
                 ) {
                     if (continuing.isEmpty()) EmptyHint("暂无观看记录", horizontalPadding = 0.dp) else {
-                        val heroListState = rememberLazyListState()
                         val snapFling = rememberSnapFlingBehavior(heroListState, SnapPosition.Start)
                         val gentleSnapFling = remember(snapFling) {
                             object : FlingBehavior {

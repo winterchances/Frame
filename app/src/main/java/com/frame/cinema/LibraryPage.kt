@@ -232,6 +232,9 @@ internal fun LibraryPage(
     }
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
+    PrefetchLazyGridThumbnails(listState, filtered) { itemIndex ->
+        filtered.getOrNull(itemIndex - 2)
+    }
     val libraryTitleHeightPx = remember { mutableIntStateOf(0) }
     val libraryOffscreenPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
     val libraryTitleScrollDistancePx = remember {

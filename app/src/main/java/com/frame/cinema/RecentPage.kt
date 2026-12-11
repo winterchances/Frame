@@ -227,6 +227,19 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
             }
         }
     }
+    val recentVideosByListIndex = remember(groups, groupHeaderIndices) {
+        buildMap<Int, VideoItem> {
+            groups.forEachIndexed { groupIndex, group ->
+                val firstVideoIndex = groupHeaderIndices[groupIndex] + 2
+                group.second.forEachIndexed { videoIndex, video ->
+                    put(firstVideoIndex + videoIndex, video)
+                }
+            }
+        }
+    }
+    PrefetchLazyListThumbnails(listState, recentVideosByListIndex) { itemIndex ->
+        recentVideosByListIndex[itemIndex]
+    }
     val activeGroupIndex by remember(groupHeaderIndices) {
         derivedStateOf {
             groupHeaderIndices.indexOfLast { listState.firstVisibleItemIndex >= it }

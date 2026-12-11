@@ -11,11 +11,19 @@ import android.os.Environment
 import android.view.TextureView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.flow.collectLatest
 import android.app.Activity
 import android.content.Intent
 import android.content.ComponentName
@@ -103,6 +111,7 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -187,6 +196,9 @@ import kotlin.math.roundToInt
 
 
 private val thumbnailDecodeSemaphore = Semaphore(permits = 2)
+private val thumbnailDecodeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+private val thumbnailDecodeRequests = mutableMapOf<String, Deferred<Bitmap?>>()
+private val thumbnailDecodeRequestsLock = Any()
 
 private val thumbnailBitmapCache = object : LruCache<String, Bitmap>(
     (Runtime.getRuntime().maxMemory() / 1024L / 4L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
@@ -366,6 +378,105 @@ internal fun PosterCardVisual(video: VideoItem, compact: Boolean, highlighted: B
     }
 }
 
+private suspend fun loadThumbnailBitmap(path: String): Bitmap? {
+    thumbnailBitmapCache.get(path)?.let { return it }
+    val request = synchronized(thumbnailDecodeRequestsLock) {
+        thumbnailDecodeRequests[path] ?: thumbnailDecodeScope.async(start = CoroutineStart.LAZY) {
+            thumbnailDecodeSemaphore.withPermit {
+                thumbnailBitmapCache.get(path) ?: runCatching {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(path, bounds)
+                    val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
+                    val sampleSize = generateSequence(1) { it * 2 }
+                        .takeWhile { maxDimension / it > 600 }
+                        .lastOrNull() ?: 1
+                    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                    BitmapFactory.decodeFile(path, options)?.also { thumbnailBitmapCache.put(path, it) }
+                }.getOrNull()
+            }
+        }.also { deferred ->
+            thumbnailDecodeRequests[path] = deferred
+            deferred.invokeOnCompletion {
+                synchronized(thumbnailDecodeRequestsLock) {
+                    if (thumbnailDecodeRequests[path] === deferred) {
+                        thumbnailDecodeRequests.remove(path)
+                    }
+                }
+            }
+            deferred.start()
+        }
+    }
+    return request.await()
+}
+
+internal suspend fun prefetchThumbnailPaths(paths: List<String>) = coroutineScope {
+    paths.asSequence()
+        .filter { it.isNotBlank() }
+        .distinct()
+        .take(6)
+        .map { path -> async { loadThumbnailBitmap(path) } }
+        .toList()
+        .awaitAll()
+}
+
+@Composable
+internal fun PrefetchLazyListThumbnails(
+    listState: LazyListState,
+    contentVersion: Any?,
+    videoAtIndex: (Int) -> VideoItem?,
+    aheadCount: Int = 5
+) {
+    val latestVideoAtIndex = rememberUpdatedState(videoAtIndex)
+    LaunchedEffect(listState, contentVersion, aheadCount) {
+        var previousFirstVisibleIndex: Int? = null
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.let { visible ->
+                if (visible.isEmpty()) null else visible.minOf { it.index } to visible.maxOf { it.index }
+            }
+        }.collectLatest { range ->
+            if (range != null) {
+                val movingForward = previousFirstVisibleIndex == null || range.first >= previousFirstVisibleIndex!!
+                previousFirstVisibleIndex = range.first
+                val indices = if (movingForward) {
+                    (range.second + 1..range.second + aheadCount).toList()
+                } else {
+                    (range.first - 1 downTo (range.first - aheadCount).coerceAtLeast(0)).toList()
+                }
+                prefetchThumbnailPaths(indices.mapNotNull { latestVideoAtIndex.value(it)?.thumbPath })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun PrefetchLazyGridThumbnails(
+    gridState: LazyGridState,
+    contentVersion: Any?,
+    videoAtIndex: (Int) -> VideoItem?,
+    aheadCount: Int = 6
+) {
+    val latestVideoAtIndex = rememberUpdatedState(videoAtIndex)
+    LaunchedEffect(gridState, contentVersion, aheadCount) {
+        var previousFirstVisibleIndex: Int? = null
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo.let { visible ->
+                if (visible.isEmpty()) null else visible.minOf { it.index } to visible.maxOf { it.index }
+            }
+        }.collectLatest { range ->
+            if (range != null) {
+                val movingForward = previousFirstVisibleIndex == null || range.first >= previousFirstVisibleIndex!!
+                previousFirstVisibleIndex = range.first
+                val indices = if (movingForward) {
+                    (range.second + 1..range.second + aheadCount).toList()
+                } else {
+                    (range.first - 1 downTo (range.first - aheadCount).coerceAtLeast(0)).toList()
+                }
+                prefetchThumbnailPaths(indices.mapNotNull { latestVideoAtIndex.value(it)?.thumbPath })
+            }
+        }
+    }
+}
+
 @Composable
 internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
     val episodeBadge = remember(video.filenameMetadataJson, video.originalFileName, video.name) {
@@ -379,21 +490,7 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
         value = if (path.isNullOrBlank()) {
             null
         } else {
-            val decoded = withContext(Dispatchers.IO) {
-                thumbnailDecodeSemaphore.withPermit {
-                    thumbnailBitmapCache.get(path) ?: runCatching {
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeFile(path, bounds)
-                        val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
-                        val sampleSize = generateSequence(1) { it * 2 }
-                            .takeWhile { maxDimension / it > 600 }
-                            .lastOrNull() ?: 1
-                        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                        BitmapFactory.decodeFile(path, options)?.also { thumbnailBitmapCache.put(path, it) }
-                    }.getOrNull()
-                }
-            }
-            decoded?.asImageBitmap()
+            loadThumbnailBitmap(path)?.asImageBitmap()
         }
     }.value
     val thumbnailModifier = if (bitmap == null && !video.thumbPath.isNullOrBlank()) {
