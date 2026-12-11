@@ -40,7 +40,9 @@ internal fun displayVideoName(name: String): String {
 }
 
 private val ChineseEnglishTitleRegex = Regex(
-    "^(.+?)\\s+([\\p{IsLatin}\\p{M}\\p{N}\\[（(「『“‘][\\p{IsLatin}\\p{M}\\p{N}\\s&＆'’.,:：;!?()\\[\\]{}+_\\-/]*)$"
+    // Accept all Unicode punctuation and symbols in either title, including
+    // full-width CJK punctuation such as ？！？、。：「」『』（）【】《》.
+    "^(.+?)\\s+([\\p{IsLatin}\\p{M}\\p{N}\\p{P}\\p{S}\\s&＆'’]+)$"
 )
 
 internal fun splitChineseEnglishTitle(title: String): Pair<String, String?> {
