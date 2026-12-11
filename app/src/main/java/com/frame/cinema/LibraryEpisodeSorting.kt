@@ -8,8 +8,7 @@ private val libraryEpisodeMetadataGson = Gson()
 private val episodeTitleWhitespace = Regex("\\s+")
 
 private data class EpisodeGroupKey(
-    val normalizedTitle: String,
-
+    val normalizedTitle: String
 )
 
 private data class EpisodeEntry(
