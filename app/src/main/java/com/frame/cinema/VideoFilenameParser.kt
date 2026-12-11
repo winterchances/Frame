@@ -1,6 +1,5 @@
 package com.frame.cinema
 
-import android.util.LruCache
 import com.google.gson.Gson
 import java.util.Locale
 
@@ -21,14 +20,25 @@ data class ParsedFilenameMetadata(
 data class ParsedVideoFilename(val displayTitle: String, val metadata: ParsedFilenameMetadata)
 
 private val filenameMetadataGson = Gson()
-private val episodeBadgeCache = LruCache<String, String>(512)
+private val episodeBadgeCache = object : LinkedHashMap<String, String>(512, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+        size > 512
+}
+
+private fun cachedEpisodeBadge(key: String): String? = synchronized(episodeBadgeCache) {
+    episodeBadgeCache[key]
+}
+
+private fun cacheEpisodeBadge(key: String, value: String) = synchronized(episodeBadgeCache) {
+    episodeBadgeCache[key] = value
+}
 
 /** A compact label for poster overlays; absent or invalid metadata stays hidden. */
 internal fun episodeBadgeText(video: VideoItem): String? {
     val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }.orEmpty()
     val originalName = video.originalFileName.orEmpty()
     val cacheKey = "$json\u0000$originalName\u0000${video.name}"
-    episodeBadgeCache.get(cacheKey)?.let { return it.ifEmpty { null } }
+    cachedEpisodeBadge(cacheKey)?.let { return it.ifEmpty { null } }
 
     val storedMetadata = json.takeIf { it.isNotEmpty() }?.let {
         runCatching {
@@ -41,13 +51,13 @@ internal fun episodeBadgeText(video: VideoItem): String? {
         ?: VideoFilenameParser.parse(originalName.ifBlank { video.name })?.metadata
     val start = metadata?.episodeStart?.takeIf { it > 0 }
     if (start == null) {
-        episodeBadgeCache.put(cacheKey, "")
+        cacheEpisodeBadge(cacheKey, "")
         return null
     }
     val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0 }
     val episode = if (end != null && end != start) "EP$start-$end" else "EP$start"
     val label = metadata?.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
-    episodeBadgeCache.put(cacheKey, label)
+    cacheEpisodeBadge(cacheKey, label)
     return label
 }
 
