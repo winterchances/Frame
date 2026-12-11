@@ -532,6 +532,20 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
                 contentScale = contentScale
             )
         }
+        Text(
+            text = "EP 01",
+            color = Color.White,
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color.Black.copy(alpha = 0.68f))
+                .padding(horizontal = 5.dp, vertical = 3.dp)
+        )
     }
 }
 
