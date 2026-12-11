@@ -20,10 +20,17 @@ data class ParsedVideoFilename(val displayTitle: String, val metadata: ParsedFil
 
 /** A compact label for poster overlays; absent or invalid metadata stays hidden. */
 internal fun episodeBadgeText(video: VideoItem): String? {
-    val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() } ?: return null
-    val metadata = runCatching {
-        com.google.gson.Gson().fromJson(json, ParsedFilenameMetadata::class.java)
-    }.getOrNull() ?: return null
+    val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }
+    val storedMetadata = json?.let {
+        runCatching {
+            com.google.gson.Gson().fromJson(it, ParsedFilenameMetadata::class.java)
+        }.getOrNull()
+    }
+    // Older library entries may predate persisted filename metadata. Re-parse
+    // their original filename so the poster badge also works without a rescan.
+    val metadata = storedMetadata?.takeIf { it.episodeStart != null }
+        ?: VideoFilenameParser.parse(video.originalFileName ?: video.name)?.metadata
+        ?: return null
     val start = metadata.episodeStart?.takeIf { it > 0 } ?: return null
     val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
     val episode = if (end != null && end != start) "EP$start-$end" else "EP$start"
