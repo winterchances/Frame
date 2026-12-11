@@ -449,12 +449,16 @@ internal fun PrefetchLazyListThumbnails(
     val latestVideoAtIndex = rememberUpdatedState(videoAtIndex)
     LaunchedEffect(listState, contentVersion, aheadCount) {
         var previousFirstVisibleIndex: Int? = null
+        var hasUserScrolled = false
         snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.let { visible ->
+            val visibleRange = listState.layoutInfo.visibleItemsInfo.let { visible ->
                 if (visible.isEmpty()) null else visible.minOf { it.index } to visible.maxOf { it.index }
             }
-        }.collectLatest { range ->
-            if (range != null) {
+            listState.isScrollInProgress to visibleRange
+        }.collectLatest { (isScrolling, range) ->
+            if (isScrolling) {
+                hasUserScrolled = true
+            } else if (hasUserScrolled && range != null) {
                 val movingForward = previousFirstVisibleIndex == null || range.first >= previousFirstVisibleIndex!!
                 previousFirstVisibleIndex = range.first
                 val indices = if (movingForward) {
@@ -478,12 +482,16 @@ internal fun PrefetchLazyGridThumbnails(
     val latestVideoAtIndex = rememberUpdatedState(videoAtIndex)
     LaunchedEffect(gridState, contentVersion, aheadCount) {
         var previousFirstVisibleIndex: Int? = null
+        var hasUserScrolled = false
         snapshotFlow {
-            gridState.layoutInfo.visibleItemsInfo.let { visible ->
+            val visibleRange = gridState.layoutInfo.visibleItemsInfo.let { visible ->
                 if (visible.isEmpty()) null else visible.minOf { it.index } to visible.maxOf { it.index }
             }
-        }.collectLatest { range ->
-            if (range != null) {
+            gridState.isScrollInProgress to visibleRange
+        }.collectLatest { (isScrolling, range) ->
+            if (isScrolling) {
+                hasUserScrolled = true
+            } else if (hasUserScrolled && range != null) {
                 val movingForward = previousFirstVisibleIndex == null || range.first >= previousFirstVisibleIndex!!
                 previousFirstVisibleIndex = range.first
                 val indices = if (movingForward) {
