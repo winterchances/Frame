@@ -197,7 +197,8 @@ import kotlin.math.roundToInt
 
 private val thumbnailDecodeSemaphore = Semaphore(permits = 2)
 private val thumbnailDecodeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-private val thumbnailDecodeRequests = mutableMapOf<String, Deferred<Bitmap?>>()
+private class ThumbnailDecodeRequest(val deferred: Deferred<Bitmap?>, var waiters: Int)
+private val thumbnailDecodeRequests = mutableMapOf<String, ThumbnailDecodeRequest>()
 private val thumbnailDecodeRequestsLock = Any()
 
 private val thumbnailBitmapCache = object : LruCache<String, Bitmap>(
@@ -381,32 +382,51 @@ internal fun PosterCardVisual(video: VideoItem, compact: Boolean, highlighted: B
 private suspend fun loadThumbnailBitmap(path: String): Bitmap? {
     thumbnailBitmapCache.get(path)?.let { return it }
     val request = synchronized(thumbnailDecodeRequestsLock) {
-        thumbnailDecodeRequests[path] ?: thumbnailDecodeScope.async(start = CoroutineStart.LAZY) {
-            thumbnailDecodeSemaphore.withPermit {
-                thumbnailBitmapCache.get(path) ?: runCatching {
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(path, bounds)
-                    val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
-                    val sampleSize = generateSequence(1) { it * 2 }
-                        .takeWhile { maxDimension / it > 600 }
-                        .lastOrNull() ?: 1
-                    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                    BitmapFactory.decodeFile(path, options)?.also { thumbnailBitmapCache.put(path, it) }
-                }.getOrNull()
+        val existing = thumbnailDecodeRequests[path]
+        if (existing != null) {
+            existing.waiters += 1
+            existing
+        } else {
+            val deferred = thumbnailDecodeScope.async(start = CoroutineStart.LAZY) {
+                thumbnailDecodeSemaphore.withPermit {
+                    thumbnailBitmapCache.get(path) ?: runCatching {
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(path, bounds)
+                        val maxDimension = maxOf(bounds.outWidth, bounds.outHeight)
+                        val sampleSize = generateSequence(1) { it * 2 }
+                            .takeWhile { maxDimension / it > 600 }
+                            .lastOrNull() ?: 1
+                        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                        BitmapFactory.decodeFile(path, options)?.also { thumbnailBitmapCache.put(path, it) }
+                    }.getOrNull()
+                }
             }
-        }.also { deferred ->
-            thumbnailDecodeRequests[path] = deferred
+            val created = ThumbnailDecodeRequest(deferred, waiters = 1)
+            thumbnailDecodeRequests[path] = created
             deferred.invokeOnCompletion {
                 synchronized(thumbnailDecodeRequestsLock) {
-                    if (thumbnailDecodeRequests[path] === deferred) {
+                    if (thumbnailDecodeRequests[path] === created) {
                         thumbnailDecodeRequests.remove(path)
                     }
                 }
             }
             deferred.start()
+            created
         }
     }
-    return request.await()
+    return try {
+        request.deferred.await()
+    } finally {
+        synchronized(thumbnailDecodeRequestsLock) {
+            request.waiters -= 1
+            if (request.waiters == 0 && !request.deferred.isCompleted) {
+                if (thumbnailDecodeRequests[path] === request) {
+                    thumbnailDecodeRequests.remove(path)
+                }
+                request.deferred.cancel()
+            }
+        }
+    }
 }
 
 internal suspend fun prefetchThumbnailPaths(paths: List<String>) = coroutineScope {
