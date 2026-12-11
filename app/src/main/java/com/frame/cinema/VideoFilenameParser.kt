@@ -18,6 +18,18 @@ data class ParsedFilenameMetadata(
 
 data class ParsedVideoFilename(val displayTitle: String, val metadata: ParsedFilenameMetadata)
 
+/** A compact label for poster overlays; absent or invalid metadata stays hidden. */
+internal fun episodeBadgeText(video: VideoItem): String? {
+    val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() } ?: return null
+    val metadata = runCatching {
+        com.google.gson.Gson().fromJson(json, ParsedFilenameMetadata::class.java)
+    }.getOrNull() ?: return null
+    val start = metadata.episodeStart?.takeIf { it > 0 } ?: return null
+    val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
+    val episode = if (end != null && end != start) "EP$start-$end" else "EP$start"
+    return metadata.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
+}
+
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */
 object VideoFilenameParser {
     private val extensionRegex = Regex("""\.[A-Za-z0-9]{1,8}$""")
