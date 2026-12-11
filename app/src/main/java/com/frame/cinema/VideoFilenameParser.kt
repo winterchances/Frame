@@ -1,5 +1,7 @@
 package com.frame.cinema
 
+import android.util.LruCache
+import com.google.gson.Gson
 import java.util.Locale
 
 data class ParsedFilenameMetadata(
@@ -18,23 +20,35 @@ data class ParsedFilenameMetadata(
 
 data class ParsedVideoFilename(val displayTitle: String, val metadata: ParsedFilenameMetadata)
 
+private val filenameMetadataGson = Gson()
+private val episodeBadgeCache = LruCache<String, String>(512)
+
 /** A compact label for poster overlays; absent or invalid metadata stays hidden. */
 internal fun episodeBadgeText(video: VideoItem): String? {
-    val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }
-    val storedMetadata = json?.let {
+    val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }.orEmpty()
+    val originalName = video.originalFileName.orEmpty()
+    val cacheKey = "$json\u0000$originalName\u0000${video.name}"
+    episodeBadgeCache.get(cacheKey)?.let { return it.ifEmpty { null } }
+
+    val storedMetadata = json.takeIf { it.isNotEmpty() }?.let {
         runCatching {
-            com.google.gson.Gson().fromJson(it, ParsedFilenameMetadata::class.java)
+            filenameMetadataGson.fromJson(it, ParsedFilenameMetadata::class.java)
         }.getOrNull()
     }
     // Older library entries may predate persisted filename metadata. Re-parse
-    // their original filename so the poster badge also works without a rescan.
+    // their original filename only once per distinct metadata/name combination.
     val metadata = storedMetadata?.takeIf { it.episodeStart != null }
-        ?: VideoFilenameParser.parse(video.originalFileName ?: video.name)?.metadata
-        ?: return null
-    val start = metadata.episodeStart?.takeIf { it > 0 } ?: return null
+        ?: VideoFilenameParser.parse(originalName.ifBlank { video.name })?.metadata
+    val start = metadata?.episodeStart?.takeIf { it > 0 }
+    if (start == null) {
+        episodeBadgeCache.put(cacheKey, "")
+        return null
+    }
     val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
     val episode = if (end != null && end != start) "EP$start-$end" else "EP$start"
-    return metadata.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
+    val label = metadata.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
+    episodeBadgeCache.put(cacheKey, label)
+    return label
 }
 
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */
