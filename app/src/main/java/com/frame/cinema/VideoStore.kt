@@ -482,7 +482,6 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("filename_metadata_json", video.filenameMetadataJson)
             put("name_manually_edited", if (video.nameManuallyEdited) 1 else 0)
             if (video.detailsJson == null) putNull("details_json") else put("details_json", video.detailsJson)
-            put("file_deleted", if (video.fileDeleted) 1 else 0)
         }
         writableDatabase.update("videos", values, "id = ?", arrayOf(video.id.toString()))
     }
