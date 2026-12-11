@@ -48,15 +48,22 @@
 
 ## 五、自动化验证
 
-当前分支包含 35 项 JVM 测试：
+本节区分审计提交时的历史测试快照与当前原生主线的测试数量，避免把旧报告中的数字误认为现状。
 
-- `VideoStoreIntegrationTest`：19 项，覆盖数据库迁移、播放进度、备份恢复、事务回滚、观看时长、重新导入和清空数据。
-- `ReviewDataIntegrityTest`：11 项，覆盖封面共享引用、原子写入、备份 schema 和记录 owner 校验，包含旧备份缺少 `reviews` 字段的回归测试。
-- `RecordSearchAndSortingTest`：5 项，覆盖详情字段搜索、隐藏卡片备份和记录时间排序。
+截至当前 `native-android` HEAD（`8e4e205`），测试目录包含 4 个测试文件、共 53 项 `@Test`：
 
-GitHub Actions 工作流执行 `gradle --no-daemon :app:testDebugUnitTest`，不构建 APK。此前基线提交的 run #48 已成功；最终兼容性修复对应 run #49，结果以该记录为准：
+- `VideoStoreIntegrationTest`：32 项。
+- `ReviewDataIntegrityTest`：14 项。
+- `RecordSearchAndSortingTest`：5 项。
+- `VideoCardTitleFallbackTest`：2 项。
+
+以上数量按当前分支四个测试文件中的 `@Test` 注解逐项统计。它们覆盖数据库迁移、播放进度、备份恢复与回滚、记录关联和 owner 校验、资源引用、搜索排序、标题回退等路径。
+
+GitHub Actions 的数据完整性测试工作流执行 `gradle --no-daemon :app:testDebugUnitTest`，属于 JVM/Robolectric 单元测试，不构建 APK，也不等同于 Android Lint、静态分析、真机 instrumentation 或真实 SAF 文件提供方测试。报告最初记录的 run #48/#49 是 2026-12-07 审计阶段的历史验证记录，不代表当前 HEAD 的最新 CI 状态：
 
 https://github.com/winterchances/Frame/actions/runs/47845996580
+
+当前工程质量台账另行记录后续验证状态；纯文档提交的成功工作流不能替代代码变更对应的单元测试结果。
 
 ## 六、尚未覆盖的风险
 
@@ -67,7 +74,8 @@ https://github.com/winterchances/Frame/actions/runs/47845996580
 
 ## 七、分支与交付状态
 
-- 本报告和修复保留在 `fix/audit-data-integrity`，尚未合并。
-- 项目文档将 `main` 作为原始 HTML 版本保留；Android 原生开发线为 `native-android`。因此不能把本分支直接合并到默认 `main`。
-- 本轮未创建 PR、未合并、未构建 APK、未签名或发布。
-- 后续应先确认 Android 原生开发线的整合基准与现有开发改动，再单独制定合并方案；合并前不应覆盖原始 HTML 版本或无关工作。
+- 本报告及原始审计修复最初提交于 `fix/audit-data-integrity`；审计报告提交 `5bd8e91` 已成为当前 `native-android` 分支的祖先。GitHub compare 确认该提交相对当前分支为 `behind_by=0`，因此审计成果已进入 Android 原生主线，不再是“尚未合并”的待交付分支。
+- 当前核对基线为 `native-android` HEAD `8e4e205f8d84d7cd7e37a71b5750e7ca6b3e5f8a`。原始审计日期、审计时基线和修复提交仍保留在报告开头，作为历史溯源信息，不应与当前 HEAD 混淆。
+- `main` 仍保留原始 HTML 版本；Android 原生开发线为 `native-android`。不应将原生 Android 改动合并到默认 `main`。
+- 本报告更新只校正文档状态与测试统计，不修改应用代码，不触发 APK 构建、签名或发布。
+- 自动化测试通过仅说明对应测试任务通过；真实设备、不同厂商系统及真实 SAF provider 的行为仍需按第六节所列边界理解。
