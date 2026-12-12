@@ -31,6 +31,7 @@ internal data class NativeLibraryRefreshSnapshot(
  */
 internal class LibraryRefreshCoordinator {
     private val refreshGeneration = AtomicLong(0L)
+    private val recordsGeneration = AtomicLong(0L)
 
     suspend fun loadStartupMetadata(repository: NativeLibraryRepository): NativeLibraryStartupMetadata =
         withContext(Dispatchers.IO) {
@@ -43,8 +44,11 @@ internal class LibraryRefreshCoordinator {
     suspend fun loadLibraryVideos(repository: NativeLibraryRepository): List<VideoItem> =
         withContext(Dispatchers.IO) { repository.videos() }
 
-    suspend fun loadRecords(repository: NativeLibraryRepository): NativeLibraryRecordsSnapshot =
-        withContext(Dispatchers.IO) { repository.loadRecordsPageSnapshot() }
+    suspend fun loadRecords(repository: NativeLibraryRepository): NativeLibraryRecordsSnapshot? {
+        val request = recordsGeneration.incrementAndGet()
+        val snapshot = withContext(Dispatchers.IO) { repository.loadRecordsPageSnapshot() }
+        return snapshot.takeIf { recordsGeneration.get() == request }
+    }
 
     suspend fun refreshLibrary(repository: NativeLibraryRepository): NativeLibraryLibraryRefreshSnapshot =
         withContext(Dispatchers.IO) {
@@ -59,6 +63,7 @@ internal class LibraryRefreshCoordinator {
         includeRecords: Boolean
     ): NativeLibraryRefreshSnapshot? {
         val request = refreshGeneration.incrementAndGet()
+        val recordsRequest = if (includeRecords) recordsGeneration.incrementAndGet() else null
         val snapshot = withContext(Dispatchers.IO) {
             val library = NativeLibraryStartupSnapshot(
                 videos = repository.videos(),
@@ -68,6 +73,9 @@ internal class LibraryRefreshCoordinator {
             val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
             NativeLibraryRefreshSnapshot(library, records)
         }
-        return snapshot.takeIf { refreshGeneration.get() == request }
+        return snapshot.takeIf {
+            refreshGeneration.get() == request &&
+                (recordsRequest == null || recordsGeneration.get() == recordsRequest)
+        }
     }
 }
