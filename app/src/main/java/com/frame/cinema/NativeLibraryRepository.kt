@@ -23,6 +23,7 @@ import java.util.UUID
 import java.io.File
 import android.util.Base64
 import java.util.concurrent.Executors
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.write
 
@@ -152,6 +153,8 @@ class NativeLibraryRepository(context: Context) {
     private companion object {
         // Shared by the Activity and PlaybackService repositories in this process.
         val dataMutationLock = ReentrantReadWriteLock(true)
+        // Protect thumbnails while they are generated outside the database lock.
+        val pendingThumbnailVideoIds = ConcurrentHashMap.newKeySet<Long>()
         const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024
         const val MAX_BACKUP_TOTAL_ASSET_BYTES = 16 * 1024 * 1024
         const val MAX_BACKUP_ASSET_BASE64_CHARS = MAX_BACKUP_ASSET_BYTES * 4 / 3 + 8
@@ -670,29 +673,31 @@ class NativeLibraryRepository(context: Context) {
             knownVideos += item
             folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
             added++
+            pendingThumbnailVideoIds.add(id)
             thumbnailExecutor.execute {
                 var metadataWasStored = false
-                dataMutationLock.write {
-                    if (beginImport()) {
-                        try {
-                            // Keep extraction, identity validation and update indivisible with cache cleanup/restore.
-                            val metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
-                            val current = store.videoById(id)
-                            if (current != null && current.uri == uri.toString()) {
-                                store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
-                                val updated = store.videoById(id)?.takeIf { it.uri == uri.toString() }
-                                if (updated?.thumbPath != metadata.thumbnailPath) {
-                                    ThumbnailStore.delete(app, metadata.thumbnailPath)
-                                } else {
-                                    metadataWasStored = true
+                var metadata: VideoMediaDetails? = null
+                try {
+                    // MediaMetadataRetriever may take seconds. Never hold the process-wide
+                    // database lock while reading the source video or extracting a frame.
+                    metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
+                    dataMutationLock.write {
+                        if (beginImport()) {
+                            try {
+                                val current = store.videoById(id)
+                                if (current != null && current.uri == uri.toString()) {
+                                    store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
+                                    val updated = store.videoById(id)?.takeIf { it.uri == uri.toString() }
+                                    metadataWasStored = updated?.thumbPath == metadata.thumbnailPath
                                 }
-                            } else {
-                                ThumbnailStore.delete(app, metadata.thumbnailPath)
+                            } finally {
+                                finishImport()
                             }
-                        } finally {
-                            finishImport()
                         }
                     }
+                } finally {
+                    pendingThumbnailVideoIds.remove(id)
+                    if (!metadataWasStored) ThumbnailStore.delete(app, metadata?.thumbnailPath)
                 }
                 if (metadataWasStored) {
                     Handler(Looper.getMainLooper()).post {
@@ -1217,10 +1222,14 @@ class NativeLibraryRepository(context: Context) {
     }
 
     private fun clearUnusedCacheLocked(): CacheCleanupResult {
+                val pendingThumbnailPaths = pendingThumbnailVideoIds.map { id ->
+                    File(File(app.filesDir, "video-thumbnails"), "$id.jpg").path
+                }
                 val retainedThumbnails = (
                     store.allVideos().mapNotNull { it.thumbPath } +
                         store.allReviews().mapNotNull { it.coverPath } +
-                        store.allMovieReviews().mapNotNull { it.coverPath }
+                        store.allMovieReviews().mapNotNull { it.coverPath } +
+                        pendingThumbnailPaths
                     ).mapNotNull { path -> runCatching { File(path).canonicalPath }.getOrNull() }
                     .toSet()
                 val retainedReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
