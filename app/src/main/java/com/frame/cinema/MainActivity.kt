@@ -2621,15 +2621,13 @@ private fun FrameNativeApp(
                                         } else {
                                             selected?.let { video ->
                                                 scope.launch {
-                                                    val renamed = runCatching {
+                                                    val updatedVideo = runCatching {
                                                         withContext(Dispatchers.IO) {
                                                             repository.rename(video.id, newName)
                                                         }
-                                                    }.isSuccess
-                                                    if (renamed) {
-                                                        applyCachedVideoUpdates(
-                                                            listOf(video.copy(name = newName, nameManuallyEdited = true))
-                                                        )
+                                                    }.getOrNull()
+                                                    if (updatedVideo != null) {
+                                                        applyCachedVideoUpdates(listOf(updatedVideo))
                                                     } else {
                                                         notify("修改标题失败，请重试")
                                                     }
