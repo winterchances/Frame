@@ -12,11 +12,11 @@ internal class RecordMutationCoordinator(
         reviewId: Long?,
         groupId: Long,
         content: String
-    ): Boolean {
+    ): Long? {
         return if (reviewId == null) {
             repository.addStandaloneChildReview(groupId, content)
         } else {
-            repository.updateStandaloneChildReview(reviewId, groupId, content)
+            reviewId.takeIf { repository.updateStandaloneChildReview(it, groupId, content) }
         }
     }
 
@@ -27,18 +27,20 @@ internal class RecordMutationCoordinator(
         rating: Float,
         coverUri: Uri?,
         coverPath: String?
-    ): Boolean {
+    ): Long? {
         return if (reviewId == null) {
             repository.addStandaloneReview(title, content, rating, coverUri)
         } else {
-            repository.updateStandaloneReview(
-                reviewId,
-                title,
-                content,
-                rating,
-                coverUri,
-                coverPath
-            )
+            reviewId.takeIf {
+                repository.updateStandaloneReview(
+                    it,
+                    title,
+                    content,
+                    rating,
+                    coverUri,
+                    coverPath
+                )
+            }
         }
     }
 
@@ -53,11 +55,10 @@ internal class RecordMutationCoordinator(
         rating: Float
     ): Long? {
         return if (reviewId == null) {
-            val newReviewId = repository.addReview(videoId, content, rating)
-            videoId.takeIf { newReviewId > 0L }
+            repository.addReview(videoId, content, rating).takeIf { it > 0L }
         } else {
             repository.updateReview(reviewId, videoId, content, 0f)
-            videoId
+            reviewId
         }
     }
 
