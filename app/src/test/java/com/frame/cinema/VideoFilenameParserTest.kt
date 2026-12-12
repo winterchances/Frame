@@ -126,6 +126,26 @@ class VideoFilenameParserTest {
         assertEquals("EP1-3", episodeBadgeText(legacyVideo))
     }
 
+    @Test
+    fun episodeMetadataCacheInvalidatesWhenSourceFieldsChange() {
+        val withoutEpisode = videoWithMetadata(null).copy(
+            name = "测试作品",
+            originalFileName = "测试作品.mkv"
+        )
+        assertNull(episodeMetadataForVideo(withoutEpisode))
+
+        val editedTitle = withoutEpisode.copy(
+            name = "测试作品 EP2.5",
+            nameManuallyEdited = true
+        )
+        assertEquals(2.5, episodeMetadataForVideo(editedTitle)?.episodeStart)
+
+        val changedSourceFile = withoutEpisode.copy(
+            originalFileName = "测试作品EP03.mkv"
+        )
+        assertEquals(3.0, episodeMetadataForVideo(changedSourceFile)?.episodeStart)
+    }
+
     private fun videoWithMetadata(json: String?) = VideoItem(
         id = 1L,
         uri = "content://test/video",
