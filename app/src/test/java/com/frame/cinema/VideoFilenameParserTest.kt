@@ -45,6 +45,13 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun decimalEpisodeInManualTitleWithoutFileExtensionIsNotStripped() {
+        val parsed = VideoFilenameParser.parse("测试作品 EP2.5")
+        assertEquals(2.5, parsed?.metadata?.episodeStart)
+        assertEquals("测试作品", parsed?.displayTitle)
+    }
+
+    @Test
     fun manuallyEditedTitleCanSupplyOrOverrideEpisodeBadge() {
         val editedOnly = videoWithMetadata(null).copy(
             name = "测试作品 EP03",
