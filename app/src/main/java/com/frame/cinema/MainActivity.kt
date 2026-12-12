@@ -571,6 +571,7 @@ private fun FrameNativeApp(
     val hiddenStandaloneReviewIds by recordCardVisibilityState.hiddenStandaloneReviewIds
     val recordPendingActionsUiState = rememberRecordPendingActionsUiState()
     var pendingRecordCardHideId by recordPendingActionsUiState.recordCardHideId
+    var pendingRecordCardWorkVideoIds by recordPendingActionsUiState.recordCardWorkVideoIds
     var pendingLocalVideoDeleteId by remember { mutableStateOf<Long?>(null) }
     var pendingReplaceVideoId by remember { mutableStateOf<Long?>(null) }
     var pendingStandaloneRecordId by recordPendingActionsUiState.standaloneRecordId
@@ -2813,9 +2814,10 @@ private fun FrameNativeApp(
                     SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这部作品的记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingRecordCardHideId?.let { videoId ->
-                                recordMutationCoordinator.hideVideoRecordCard(videoId, contextMenuGroupVideos, recordCardVisibilityState)
+                                recordMutationCoordinator.hideVideoRecordCards(pendingRecordCardWorkVideoIds + videoId, recordCardVisibilityState)
                             }
                             pendingRecordCardHideId = null
+                            pendingRecordCardWorkVideoIds = emptyList()
                             sheet = SheetType.NONE
                         }
                     }
@@ -2834,14 +2836,16 @@ private fun FrameNativeApp(
                             confirmOnRight = true,
                             onConfirm = {
                                 pendingRecordCardHideId?.let { videoId ->
-                                    recordMutationCoordinator.deleteVideoRecordCard(videoId, contextMenuGroupVideos, recordCardVisibilityState)
+                                    recordMutationCoordinator.deleteVideoRecordCards(pendingRecordCardWorkVideoIds + videoId, recordCardVisibilityState)
                                 }
                                 pendingRecordCardHideId = null
+                                pendingRecordCardWorkVideoIds = emptyList()
                                 refresh()
                                 sheet = SheetType.NONE
                             },
                             onCancel = {
                                 pendingRecordCardHideId = null
+                                pendingRecordCardWorkVideoIds = emptyList()
                                 sheet = SheetType.NONE
                             }
                         )
@@ -3504,6 +3508,7 @@ private fun FrameNativeApp(
                                     sheet = SheetType.HIDE_STANDALONE_RECORD
                                 } else {
                                     pendingRecordCardHideId = video.id
+                                    pendingRecordCardWorkVideoIds = contextMenuGroupVideos.map { it.id }
                                     contextMenuOpen = false
                                     sheet = SheetType.HIDE_RECORD_CARD
                                 }
@@ -3515,6 +3520,7 @@ private fun FrameNativeApp(
                                     sheet = SheetType.DELETE_STANDALONE_RECORD
                                 } else {
                                     pendingRecordCardHideId = video.id
+                                    pendingRecordCardWorkVideoIds = contextMenuGroupVideos.map { it.id }
                                     contextMenuOpen = false
                                     sheet = SheetType.DELETE_RECORD_DATA
                                 }
