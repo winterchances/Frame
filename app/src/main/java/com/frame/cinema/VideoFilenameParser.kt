@@ -2,13 +2,14 @@ package com.frame.cinema
 
 import com.google.gson.Gson
 import java.util.Locale
+import java.math.BigDecimal
 
 data class ParsedFilenameMetadata(
     val chineseTitle: String? = null,
     val englishTitle: String? = null,
     val season: Int? = null,
-    val episodeStart: Int? = null,
-    val episodeEnd: Int? = null,
+    val episodeStart: Double? = null,
+    val episodeEnd: Double? = null,
     val languageTags: List<String> = emptyList(),
     val subtitleTags: List<String> = emptyList(),
     val technicalInfo: Map<String, List<String>> = emptyMap()
@@ -58,6 +59,9 @@ internal fun episodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? 
     return VideoFilenameParser.parse(sourceName)?.metadata
 }
 
+private fun formatEpisodeNumber(value: Double): String =
+    BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
+
 /** A compact label for poster overlays; absent or invalid metadata stays hidden. */
 internal fun episodeBadgeText(video: VideoItem): String? {
     val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }.orEmpty()
@@ -72,7 +76,9 @@ internal fun episodeBadgeText(video: VideoItem): String? {
         return null
     }
     val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0 }
-    val episode = if (end != null && end != start) "EP$start-$end" else "EP$start"
+    val startText = formatEpisodeNumber(start)
+    val endText = end?.let(::formatEpisodeNumber)
+    val episode = if (end != null && end != start) "EP$startText-$endText" else "EP$startText"
     val label = metadata?.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
     cacheEpisodeBadge(cacheKey, label)
     return label
@@ -136,12 +142,12 @@ object VideoFilenameParser {
     )
 
     private val episodePatterns = listOf(
-        Regex("""(?i)(?<![A-Za-z0-9])S(\d{1,2})\s*E(\d{1,3})(?:\s*[-~至]\s*(?:S\d{1,2}\s*E)?(\d{1,3}))?(?!\d)"""),
-        Regex("""(?i)(?<![A-Za-z0-9])(\d{1,2})x(\d{1,3})(?:\s*[-~至]\s*(\d{1,3}))?(?!\d)"""),
-        Regex("""(?i)(?<![A-Za-z0-9])EP\.?\s*(\d{1,3})(?:\s*[-~至]\s*(\d{1,3}))?(?!\d)"""),
-        Regex("""(?i)(?<![A-Za-z0-9])E(\d{1,3})(?:\s*[-~至]\s*(\d{1,3}))?(?!\d)"""),
-        Regex("""第\s*(\d{1,3})(?:\s*[-~至]\s*(\d{1,3}))?\s*集"""),
-        Regex("""(?<!\d)(\d{1,3})(?:\s*[-~至]\s*(\d{1,3}))?\s*集""")
+        Regex("""(?i)(?<![A-Za-z0-9])S(\d{1,2})\s*E(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(?:S\d{1,2}\s*E)?(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
+        Regex("""(?i)(?<![A-Za-z0-9])(\d{1,2})x(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
+        Regex("""(?i)(?<![A-Za-z0-9])EP\.?\s*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
+        Regex("""(?i)(?<![A-Za-z0-9])E(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
+        Regex("""第\s*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?\s*集"""),
+        Regex("""(?<![\d.])(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?\s*集""")
     )
 
     fun parse(fileName: String): ParsedVideoFilename? {
@@ -157,13 +163,13 @@ object VideoFilenameParser {
             val groups = match.groupValues
             when (index) {
                 0, 1 -> {
-                    season = groups[1].toIntOrNull()
-                    episodeStart = groups[2].toIntOrNull()
-                    episodeEnd = groups.getOrNull(3)?.toIntOrNull() ?: episodeStart
+                    season = groups[1].toDoubleOrNull()
+                    episodeStart = groups[2].toDoubleOrNull()
+                    episodeEnd = groups.getOrNull(3)?.toDoubleOrNull() ?: episodeStart
                 }
                 else -> {
-                    episodeStart = groups[1].toIntOrNull()
-                    episodeEnd = groups.getOrNull(2)?.toIntOrNull() ?: episodeStart
+                    episodeStart = groups[1].toDoubleOrNull()
+                    episodeEnd = groups.getOrNull(2)?.toDoubleOrNull() ?: episodeStart
                 }
             }
             remaining = pattern.replace(remaining, " ")
