@@ -262,11 +262,14 @@ class MainActivity : ComponentActivity() {
                     val previous = player
                     if (previous !== controller) {
                         previous?.currentMediaItem?.let { mediaItem ->
-                            controller.setMediaItem(mediaItem, previous.currentPosition.coerceAtLeast(0L))
+                            val startPosition = previous.currentPosition.coerceAtLeast(0L)
+                            val shouldResume = previous.playWhenReady
+                            previous.pause()
+                            controller.setMediaItem(mediaItem, startPosition)
                             controller.repeatMode = previous.repeatMode
                             controller.playbackParameters = previous.playbackParameters
                             controller.prepare()
-                            controller.playWhenReady = previous.playWhenReady
+                            controller.playWhenReady = shouldResume
                         }
                         player = controller
                         activePlayerState.value = controller
@@ -982,28 +985,6 @@ private fun FrameNativeApp(
     fun refreshWeeklyWatchTime() {
         scope.launch {
             weeklyWatchTimeMs = withContext(Dispatchers.IO) { repository.weeklyWatchTimeMs() }
-        }
-    }
-
-    fun refreshLibraryData() {
-        scope.launch {
-            val snapshot = libraryRefreshCoordinator.refreshLibrary(repository)
-            val libraryVideos = snapshot.videos
-            val storedCategories = snapshot.categories
-            videos = libraryVideos
-            if (recordsDataLoaded) {
-                val latestById = libraryVideos.associateBy { it.id }
-                val existingIds = recordVideos.mapTo(mutableSetOf()) { it.id }
-                recordVideos = recordVideos.map { latestById[it.id] ?: it } +
-                    libraryVideos.filterNot { it.id in existingIds }
-            }
-            val orderedCategories = listOf("我的最爱") +
-                storedCategories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
-                "全部分类"
-            categories = orderedCategories
-            if (orderedCategories != storedCategories) {
-                withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
-            }
         }
     }
 
