@@ -353,7 +353,7 @@ class MainActivity : ComponentActivity() {
         val controller = player ?: return
         // Page state can lag behind SQLite after playback progress is saved.
         // Always resolve the latest persisted video before choosing the start position.
-        val item = repository.backupVideos().firstOrNull { it.id == requestedItem.id } ?: requestedItem
+        val item = repository.videoById(requestedItem.id) ?: requestedItem
         if (item.fileDeleted) return
         val iconBytes = appIconBytes
         val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
@@ -593,10 +593,11 @@ private fun FrameNativeApp(
     var contextMenuNavigationBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuFabBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuOpen by remember { mutableStateOf(false) }
-    var videos by remember { mutableStateOf(repository.videos()) }
-    var recordVideos by remember { mutableStateOf(repository.backupVideos()) }
-    var reviewEntries by remember { mutableStateOf(repository.reviews()) }
-    var movieReviewEntries by remember { mutableStateOf(repository.movieReviews()) }
+    val initialUiSnapshot = remember { repository.loadUiSnapshot() }
+    var videos by remember { mutableStateOf(initialUiSnapshot.videos) }
+    var recordVideos by remember { mutableStateOf(initialUiSnapshot.recordVideos) }
+    var reviewEntries by remember { mutableStateOf(initialUiSnapshot.reviews) }
+    var movieReviewEntries by remember { mutableStateOf(initialUiSnapshot.movieReviews) }
     val recordsPageDataCache = remember { RecordsPageDataCache() }
     val recordsPageData by recordsPageDataCache.data
     val movieReviewUiState = rememberMovieReviewUiState()
@@ -609,8 +610,8 @@ private fun FrameNativeApp(
     var movieReviewEditorReturnToList by movieReviewUiState.editorReturnToList
     var movieReviewDraftTitle by movieReviewUiState.draftTitle
     var movieReviewDraftContent by movieReviewUiState.draftContent
-    var weeklyWatchTimeMs by remember { mutableLongStateOf(repository.weeklyWatchTimeMs()) }
-    val initialLibraryCategories = remember { repository.categories().let { saved ->
+    var weeklyWatchTimeMs by remember { mutableLongStateOf(initialUiSnapshot.weeklyWatchTimeMs) }
+    val initialLibraryCategories = remember { initialUiSnapshot.categories.let { saved ->
         val ordered = listOf("我的最爱") + saved.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() + "全部分类"
         if (ordered != saved) repository.saveCategories(ordered)
         ordered
@@ -899,6 +900,14 @@ private fun FrameNativeApp(
     fun refreshReviews() {
         scope.launch {
             reviewEntries = withContext(Dispatchers.IO) { repository.reviews() }
+        }
+    }
+
+    fun refreshReview(reviewId: Long) {
+        scope.launch {
+            val latestReview = withContext(Dispatchers.IO) { repository.reviewById(reviewId) } ?: return@launch
+            reviewEntries = (reviewEntries.filterNot { it.id == reviewId } + latestReview)
+                .sortedWith(compareByDescending<ReviewEntry> { it.createdAt }.thenByDescending { it.id })
         }
     }
 
@@ -1352,7 +1361,7 @@ private fun FrameNativeApp(
     LaunchedEffect(openPlayerRequestValue) {
         if (openPlayerRequestValue > 0) {
             val mediaId = player.currentMediaItem?.mediaId
-            val currentVideo = mediaId?.let { id -> repository.videos().firstOrNull { it.id.toString() == id } }
+            val currentVideo = mediaId?.toLongOrNull()?.let(repository::videoById)
             if (currentVideo != null) {
                 // Clear main-screen overlays in the same state update that opens the player.
                 // This prevents drawers and menus from being drawn over the player transition.
@@ -1856,9 +1865,10 @@ private fun FrameNativeApp(
                 onFlushWatchTime = { repository.flushWatchTime() },
                 onSaveTimestampRecord = { positionMs, content ->
                     playing?.let { currentVideo ->
-                        if (repository.addTimestampReview(currentVideo.id, content, positionMs)) {
+                        val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
+                        if (reviewId != null) {
                             restoreRecordCard(currentVideo.id)
-                            reviewEntries = repository.reviews()
+                            refreshReview(reviewId)
                         } else {
                             notify("记录内容不能为空")
                         }
@@ -3894,8 +3904,9 @@ private fun FrameNativeApp(
                         onFlushWatchTime = { repository.flushWatchTime() },
                         onSaveTimestampRecord = { positionMs, content ->
                             playing?.let { currentVideo ->
-                                if (repository.addTimestampReview(currentVideo.id, content, positionMs)) {
-                                    reviewEntries = repository.reviews()
+                                val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
+                                if (reviewId != null) {
+                                    refreshReview(reviewId)
                                 } else {
                                     notify("记录内容不能为空")
                                 }
