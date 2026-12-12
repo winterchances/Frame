@@ -40,8 +40,8 @@ class VideoFilenameParserTest {
         val parsed = VideoFilenameParser.parse("越界EP1-3 Out of Line.mkv")!!
         assertEquals("越界", parsed.metadata.chineseTitle)
         assertEquals("Out of Line", parsed.metadata.englishTitle)
-        assertEquals(1, parsed.metadata.episodeStart)
-        assertEquals(3, parsed.metadata.episodeEnd)
+        assertEquals(1.0, parsed.metadata.episodeStart)
+        assertEquals(3.0, parsed.metadata.episodeEnd)
     }
 
     @Test
@@ -72,6 +72,23 @@ class VideoFilenameParserTest {
             originalFileName = "测试作品EP01.mkv"
         )
         assertEquals("EP2", episodeBadgeText(edited))
+    }
+
+    @Test
+    fun decimalEpisodesAndDecimalRangesAreParsedAndDisplayed() {
+        val single = VideoFilenameParser.parse("作品 EP2.5.mkv")!!
+        assertEquals(2.5, single.metadata.episodeStart)
+        assertEquals(2.5, single.metadata.episodeEnd)
+        assertEquals("EP2.5", episodeBadgeText(videoWithMetadata(
+            """{"episodeStart":2.5,"episodeEnd":2.5}"""
+        )))
+
+        val range = VideoFilenameParser.parse("作品 EP2.5-3.5.mkv")!!
+        assertEquals(2.5, range.metadata.episodeStart)
+        assertEquals(3.5, range.metadata.episodeEnd)
+        assertEquals("EP2.5-3.5", episodeBadgeText(videoWithMetadata(
+            """{"episodeStart":2.5,"episodeEnd":3.5}"""
+        )))
     }
 
     @Test
