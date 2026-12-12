@@ -956,7 +956,7 @@ private fun FrameNativeApp(
         val videoId = movieReviewVideoId
         if (movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content) == null) return
         if (isNewVideoReview) videoId?.let(::restoreRecordCard)
-        refresh()
+        refreshMovieReviews()
     }
     fun closeMovieReviewPages() {
         movieReviewUiState.close()
@@ -1170,7 +1170,7 @@ private fun FrameNativeApp(
         if (uri != null && standaloneId != null) {
             reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
                 if (recordMutationCoordinator.updateStandaloneReviewCover(entry, uri)) {
-                    refresh()
+                    refreshReviews()
                     notify("封面已更新")
                 }
             }
@@ -2607,7 +2607,7 @@ private fun FrameNativeApp(
                                 }
                                 if (editReviewId != null) {
                                     Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                        editReviewId?.let(recordMutationCoordinator::deleteReview); refresh(); sheet = SheetType.NONE
+                                        editReviewId?.let(recordMutationCoordinator::deleteReview); refreshReviews(); refreshMovieReviews(); sheet = SheetType.NONE
                                     }, contentAlignment = Alignment.Center) {
                                         Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                     }
@@ -2781,7 +2781,8 @@ private fun FrameNativeApp(
                                     content = editReview,
                                     rating = if (canSetVideoRating) editRating else 0f
                                 )?.let(::restoreRecordCard)
-                                refresh()
+                                refreshReviews()
+                                editReviewVideoId?.let { refreshVideo(it); refreshMovieReviews() }
                                 sheet = SheetType.NONE
                             }
                         }, contentAlignment = Alignment.Center) {
@@ -2795,7 +2796,8 @@ private fun FrameNativeApp(
                                     .background(MaterialTheme.colorScheme.surface)
                                     .noRippleClickable {
                                         editReviewId?.let(recordMutationCoordinator::deleteReview)
-                                        refresh()
+                                        refreshReviews()
+                                        refreshMovieReviews()
                                         sheet = SheetType.NONE
                                     },
                                 contentAlignment = Alignment.Center
@@ -3038,7 +3040,8 @@ private fun FrameNativeApp(
                             onConfirm = {
                                 pendingStandaloneRecordId?.let(recordMutationCoordinator::deleteReview)
                                 pendingStandaloneRecordId = null
-                                refresh()
+                                refreshReviews()
+                                refreshMovieReviews()
                                 sheet = SheetType.NONE
                             },
                             onCancel = {
@@ -3056,7 +3059,7 @@ private fun FrameNativeApp(
                             confirmOnRight = true,
                             onConfirm = {
                                 selectedMovieReviewId?.let { repository.deleteMovieReview(it) }
-                                refresh()
+                                refreshMovieReviews()
                                 sheet = SheetType.NONE
                                 closeMovieReviewPages()
                             },
@@ -3107,7 +3110,7 @@ private fun FrameNativeApp(
                                     else -> {
                                         repository.saveCategories(if (categories.lastOrNull() == "全部分类") categories.dropLast(1) + name + "全部分类" else categories + name)
                                         newCategoryName = ""
-                                        refresh()
+                                        refreshCategories()
                                         sheet = SheetType.NONE
                                     }
                                 }
@@ -3627,7 +3630,7 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             scope.launch {
                                 withContext(Dispatchers.IO) { repository.removeFromLibrary(removedId) }
-                                refresh()
+                                refreshVideos()
                             }
                         }
                         ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
@@ -3740,7 +3743,8 @@ private fun FrameNativeApp(
                             if (category == value) category = renamed
                             editingCategoryName = null
                             editingCategoryDraft = ""
-                            refresh()
+                            refreshVideos()
+                            refreshCategories()
                         }
                     }
                 },
@@ -3781,7 +3785,8 @@ private fun FrameNativeApp(
                                     videos.filter { it.category == target }.forEach { repository.update(it.copy(category = "全部分类")) }
                                     if (category == target) category = "全部"
                                     pendingCategoryDelete = null
-                                    refresh()
+                                    refreshVideos()
+                                    refreshCategories()
                                 }
                                 sheet = SheetType.NONE
                             }
@@ -3815,7 +3820,7 @@ private fun FrameNativeApp(
                                         else -> {
                                             repository.saveCategories(if (categories.lastOrNull() == "全部分类") categories.dropLast(1) + name + "全部分类" else categories + name)
                                             newCategoryName = ""
-                                            refresh()
+                                            refreshCategories()
                                             sheet = SheetType.NONE
                                         }
                                     }
