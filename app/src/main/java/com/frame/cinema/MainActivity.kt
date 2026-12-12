@@ -2602,17 +2602,39 @@ private fun FrameNativeApp(
                                     else {
                                         val standaloneId = pendingStandaloneRenameId
                                         if (standaloneId != null) {
-                                            repository.renameStandaloneReview(standaloneId, newName)
-                                            reviewEntries = reviewEntries.map { entry ->
-                                                if (entry.id == standaloneId) entry.copy(title = newName) else entry
-                                            }
-                                            movieReviewEntries = movieReviewEntries.map { entry ->
-                                                if (entry.standaloneReviewId == standaloneId) entry.copy(title = newName) else entry
+                                            scope.launch {
+                                                val renamed = runCatching {
+                                                    withContext(Dispatchers.IO) {
+                                                        repository.renameStandaloneReview(standaloneId, newName)
+                                                    }
+                                                }.getOrDefault(false)
+                                                if (renamed) {
+                                                    reviewEntries = reviewEntries.map { entry ->
+                                                        if (entry.id == standaloneId) entry.copy(title = newName) else entry
+                                                    }
+                                                    movieReviewEntries = movieReviewEntries.map { entry ->
+                                                        if (entry.standaloneReviewId == standaloneId) entry.copy(title = newName) else entry
+                                                    }
+                                                } else {
+                                                    notify("修改标题失败，请重试")
+                                                }
                                             }
                                         } else {
-                                            selected?.let {
-                                                repository.rename(it.id, newName)
-                                                refreshVideo(it.id)
+                                            selected?.let { video ->
+                                                scope.launch {
+                                                    val renamed = runCatching {
+                                                        withContext(Dispatchers.IO) {
+                                                            repository.rename(video.id, newName)
+                                                        }
+                                                    }.isSuccess
+                                                    if (renamed) {
+                                                        applyCachedVideoUpdates(
+                                                            listOf(video.copy(name = newName, nameManuallyEdited = true))
+                                                        )
+                                                    } else {
+                                                        notify("修改标题失败，请重试")
+                                                    }
+                                                }
                                             }
                                         }
                                         pendingStandaloneRenameId = null
@@ -3801,10 +3823,14 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
                             val removedId = video.id
                             videos = videos.filterNot { it.id == removedId }
+                            if (recordsDataLoaded) {
+                                recordVideos = recordVideos.map { item ->
+                                    if (item.id == removedId) item.copy(isInLibrary = false) else item
+                                }
+                            }
                             contextMenuOpen = false
                             scope.launch {
                                 withContext(Dispatchers.IO) { repository.removeFromLibrary(removedId) }
-                                refreshVideo(removedId)
                             }
                         }
                         ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
