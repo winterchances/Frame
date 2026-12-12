@@ -723,49 +723,93 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
     }
 
+    @Synchronized fun reviewById(id: Long): ReviewEntry? =
+        readableDatabase.rawQuery(
+            "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json FROM reviews WHERE id=? LIMIT 1",
+            arrayOf(id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.toReviewEntry() else null }
+
+    @Synchronized fun reviewsByStandaloneGroupId(groupId: Long): List<ReviewEntry> =
+        readableDatabase.rawQuery(
+            "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json FROM reviews WHERE standalone_group_id=? ORDER BY created_at DESC, id DESC",
+            arrayOf(groupId.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toReviewEntry()) } }
+
+    @Synchronized fun reviewCoverPathsForVideo(videoId: Long): List<String> =
+        readableDatabase.rawQuery(
+            "SELECT cover_path FROM reviews WHERE video_id=? AND cover_path IS NOT NULL",
+            arrayOf(videoId.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
     @Synchronized fun allReviews(): List<ReviewEntry> = readableDatabase.rawQuery(
         "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json FROM reviews ORDER BY created_at DESC, id DESC", null
     ).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) {
-                val videoIdIndex = cursor.getColumnIndexOrThrow("video_id")
-                add(
-                    ReviewEntry(
-                        id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
-                        videoId = if (cursor.isNull(videoIdIndex)) null else cursor.getLong(videoIdIndex),
-                        content = cursor.getString(cursor.getColumnIndexOrThrow("content")),
-                        rating = cursor.getFloat(cursor.getColumnIndexOrThrow("rating")),
-                        createdAt = cursor.getLong(cursor.getColumnIndexOrThrow("created_at")),
-                        title = cursor.getString(cursor.getColumnIndexOrThrow("title")),
-                        coverPath = cursor.getString(cursor.getColumnIndexOrThrow("cover_path")),
-                        standaloneGroupId = cursor.getColumnIndexOrThrow("standalone_group_id").let { if (cursor.isNull(it)) null else cursor.getLong(it) },
-                        playbackPositionMs = cursor.getColumnIndexOrThrow("playback_position_ms").let { if (cursor.isNull(it)) null else cursor.getLong(it) },
-                        detailsJson = cursor.getString(cursor.getColumnIndexOrThrow("details_json"))
-                    )
-                )
-            }
-        }
+        buildList { while (cursor.moveToNext()) add(cursor.toReviewEntry()) }
     }
+
+    private fun Cursor.toReviewEntry(): ReviewEntry {
+        val videoIdIndex = getColumnIndexOrThrow("video_id")
+        return ReviewEntry(
+            id = getLong(getColumnIndexOrThrow("id")),
+            videoId = if (isNull(videoIdIndex)) null else getLong(videoIdIndex),
+            content = getString(getColumnIndexOrThrow("content")),
+            rating = getFloat(getColumnIndexOrThrow("rating")),
+            createdAt = getLong(getColumnIndexOrThrow("created_at")),
+            title = getString(getColumnIndexOrThrow("title")),
+            coverPath = getString(getColumnIndexOrThrow("cover_path")),
+            standaloneGroupId = getColumnIndexOrThrow("standalone_group_id").let { if (isNull(it)) null else getLong(it) },
+            playbackPositionMs = getColumnIndexOrThrow("playback_position_ms").let { if (isNull(it)) null else getLong(it) },
+            detailsJson = getString(getColumnIndexOrThrow("details_json"))
+        )
+    }
+
+    @Synchronized fun movieReviewById(id: Long): MovieReviewEntry? =
+        readableDatabase.rawQuery(
+            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews WHERE id=? LIMIT 1",
+            arrayOf(id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.toMovieReviewEntry() else null }
+
+    @Synchronized fun movieReviewByStandaloneReviewId(reviewId: Long): MovieReviewEntry? =
+        readableDatabase.rawQuery(
+            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews WHERE standalone_review_id=? LIMIT 1",
+            arrayOf(reviewId.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.toMovieReviewEntry() else null }
+
+    @Synchronized fun movieReviewCoverPathsForVideo(videoId: Long): List<String> =
+        readableDatabase.rawQuery(
+            "SELECT cover_path FROM movie_reviews WHERE video_id=? AND standalone_review_id IS NULL AND cover_path IS NOT NULL",
+            arrayOf(videoId.toString())
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
     @Synchronized fun allMovieReviews(): List<MovieReviewEntry> = readableDatabase.rawQuery(
         "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews ORDER BY created_at DESC, id DESC", null
     ).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) {
-                add(MovieReviewEntry(
-                    id = cursor.getLong(0),
-                    videoId = cursor.getLong(1),
-                    title = cursor.getString(2),
-                    content = cursor.getString(3),
-                    createdAt = cursor.getLong(4),
-                    updatedAt = cursor.getLong(5),
-                    standaloneReviewId = if (cursor.isNull(6)) null else cursor.getLong(6),
-                    coverPath = if (cursor.isNull(7)) null else cursor.getString(7),
-                    rating = cursor.getFloat(8)
-                ))
-            }
-        }
+        buildList { while (cursor.moveToNext()) add(cursor.toMovieReviewEntry()) }
     }
+
+    private fun Cursor.toMovieReviewEntry(): MovieReviewEntry = MovieReviewEntry(
+        id = getLong(getColumnIndexOrThrow("id")),
+        videoId = getLong(getColumnIndexOrThrow("video_id")),
+        title = getString(getColumnIndexOrThrow("title")),
+        content = getString(getColumnIndexOrThrow("content")),
+        createdAt = getLong(getColumnIndexOrThrow("created_at")),
+        updatedAt = getLong(getColumnIndexOrThrow("updated_at")),
+        standaloneReviewId = getColumnIndexOrThrow("standalone_review_id").let { if (isNull(it)) null else getLong(it) },
+        coverPath = getColumnIndexOrThrow("cover_path").let { if (isNull(it)) null else getString(it) },
+        rating = getFloat(getColumnIndexOrThrow("rating"))
+    )
+
+    @Synchronized fun isAssetPathReferenced(path: String): Boolean =
+        readableDatabase.rawQuery(
+            """
+            SELECT EXISTS(
+                SELECT 1 FROM videos WHERE thumb_path=?
+                UNION ALL SELECT 1 FROM reviews WHERE cover_path=?
+                UNION ALL SELECT 1 FROM movie_reviews WHERE cover_path=?
+            )
+            """.trimIndent(),
+            arrayOf(path, path, path)
+        ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) != 0 }
 
     @Synchronized fun addMovieReview(videoId: Long, title: String, content: String, now: Long, coverPath: String?, rating: Float): Long {
         val values = ContentValues().apply {
