@@ -195,7 +195,11 @@ class NativeLibraryRepository(context: Context) {
         var migrated = 0
         legacyReviews.forEach { review ->
             val source = review.coverPath?.let(::File) ?: return@forEach
-            if (!source.isFile || source.length() !in 1..MAX_BACKUP_ASSET_BYTES.toLong()) return@forEach
+            if (
+                !source.isFile ||
+                source.length() !in 1..MAX_BACKUP_ASSET_BYTES.toLong() ||
+                !isOwnedFile(source, "video-thumbnails")
+            ) return@forEach
             val directory = ensureOwnedDirectory("review_covers") ?: return@forEach
             val destination = runCatching {
                 source.copyTo(
