@@ -147,7 +147,7 @@ internal data class NativeLibraryRecordsSnapshot(
     val movieReviews: List<MovieReviewEntry>
 )
 
-internal data class NativeLibraryImportResult(
+data class NativeLibraryImportResult(
     val addedCount: Int,
     val videos: List<VideoItem>
 )
@@ -871,70 +871,6 @@ class NativeLibraryRepository(context: Context) {
         }
         if (storedThumbnail == null) ThumbnailStore.delete(app, metadata.thumbnailPath)
         true
-    }
-
-    fun importFolder(
-        treeUri: Uri,
-        onMetadataReady: (Long) -> Unit = {}
-    ): NativeLibraryImportResult = dataMutationLock.write {
-        if (!beginImport()) return@write NativeLibraryImportResult(0, emptyList())
-        try {
-            importFolderInternal(treeUri, onMetadataReady)
-        } finally {
-            finishImport()
-        }
-    }
-
-    private fun importFolderInternal(
-        treeUri: Uri,
-        onMetadataReady: (Long) -> Unit
-    ): NativeLibraryImportResult {
-        val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        val readWritePersisted = runCatching {
-            app.contentResolver.takePersistableUriPermission(treeUri, requestedFlags)
-            true
-        }.getOrElse {
-            Log.e("Frame", "Unable to persist read/write access for selected video folder", it)
-            false
-        }
-        if (!readWritePersisted) {
-            runCatching {
-                app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }.onFailure {
-                Log.e("Frame", "Unable to persist read access for selected video folder", it)
-            }
-        }
-        val persistedPermission = app.contentResolver.persistedUriPermissions.firstOrNull { it.uri == treeUri }
-        if (persistedPermission?.isReadPermission != true) {
-            Log.e("Frame", "Skipping folder import because persistent read permission was not granted")
-            return NativeLibraryImportResult(0, emptyList())
-        }
-        Log.i(
-            "Frame",
-            "Selected video folder permission: read=${persistedPermission.isReadPermission}, " +
-                "write=${persistedPermission.isWritePermission}, " +
-                "readWritePersisted=$readWritePersisted"
-        )
-        val root = DocumentFile.fromTreeUri(app, treeUri) ?: return NativeLibraryImportResult(0, emptyList())
-        val files = mutableListOf<Uri>()
-        val folderSources = mutableMapOf<String, VideoFolderSource>()
-        fun collect(directory: DocumentFile, relativePath: String) {
-            val children = runCatching { directory.listFiles().toList() }.getOrNull() ?: return
-            children.forEach { child ->
-                runCatching {
-                    if (child.isDirectory) {
-                        val childPath = if (relativePath.isBlank()) child.name.orEmpty()
-                            else "$relativePath/${child.name.orEmpty()}"
-                        collect(child, childPath)
-                    } else if (child.type?.startsWith("video/") == true) {
-                        files += child.uri
-                        folderSources[child.uri.toString()] = VideoFolderSource(treeUri.toString(), relativePath)
-                    }
-                }
-            }
-        }
-        collect(root, "")
-        return importUrisInternal(files, onMetadataReady, folderSources)
     }
 
     fun subtitlePreference(videoId: Long): SubtitlePreference = store.subtitlePreference(videoId)
