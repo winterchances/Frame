@@ -1976,11 +1976,15 @@ private fun FrameNativeApp(
                             applyCachedVideoUpdates(updated)
                         },
                         onBatchStatus = { ids, target ->
-                            val updated = ids.mapNotNull { id ->
-                                repository.updateStatus(id, target)
-                                repository.videoById(id)
+                            scope.launch {
+                                val updated = withContext(Dispatchers.IO) {
+                                    ids.mapNotNull { id ->
+                                        repository.updateStatus(id, target)
+                                        repository.videoById(id)
+                                    }
+                                }
+                                applyCachedVideoUpdates(updated)
                             }
-                            applyCachedVideoUpdates(updated)
                         },
                         onBatchRemove = { ids ->
                             val removedIds = ids.toSet()
