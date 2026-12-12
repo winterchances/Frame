@@ -593,12 +593,13 @@ private fun FrameNativeApp(
     var contextMenuNavigationBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuFabBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuOpen by remember { mutableStateOf(false) }
-    val initialUiSnapshot by produceState<NativeLibraryUiSnapshot?>(
+    val initialLibraryVideos by produceState<List<VideoItem>?>(
         initialValue = null,
         repository
     ) {
-        value = withContext(Dispatchers.IO) { repository.loadUiSnapshot() }
+        value = withContext(Dispatchers.IO) { repository.videos() }
     }
+    var initialUiSnapshot by remember { mutableStateOf<NativeLibraryUiSnapshot?>(null) }
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var recordVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var reviewEntries by remember { mutableStateOf<List<ReviewEntry>>(emptyList()) }
@@ -629,6 +630,12 @@ private fun FrameNativeApp(
     var compact by libraryUiState.compact
     var sort by libraryUiState.sort
     var sortDirection by libraryUiState.sortDirection
+    LaunchedEffect(initialLibraryVideos) {
+        val libraryVideos = initialLibraryVideos ?: return@LaunchedEffect
+        // Show the library as soon as its own lightweight query completes.
+        videos = libraryVideos
+        initialUiSnapshot = withContext(Dispatchers.IO) { repository.loadUiSnapshot() }
+    }
     LaunchedEffect(initialUiSnapshot) {
         val snapshot = initialUiSnapshot ?: return@LaunchedEffect
         videos = snapshot.videos
