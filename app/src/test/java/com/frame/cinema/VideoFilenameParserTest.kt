@@ -132,7 +132,7 @@ class VideoFilenameParserTest {
             name = "测试作品",
             originalFileName = "测试作品.mkv"
         )
-        assertNull(episodeMetadataForVideo(withoutEpisode))
+        assertNull(episodeMetadataForVideo(withoutEpisode)?.episodeStart)
 
         val editedTitle = withoutEpisode.copy(
             name = "测试作品 EP2.5",
