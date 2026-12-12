@@ -1,10 +1,8 @@
 package com.frame.cinema
 
-import com.google.gson.Gson
 import java.text.Normalizer
 import java.util.Locale
 
-private val libraryEpisodeMetadataGson = Gson()
 private val episodeTitleWhitespace = Regex("\\s+")
 
 private data class EpisodeGroupKey(
