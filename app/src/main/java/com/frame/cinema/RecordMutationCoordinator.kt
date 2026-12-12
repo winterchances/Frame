@@ -44,10 +44,7 @@ internal class RecordMutationCoordinator(
         }
     }
 
-    /**
-     * Returns the video whose record card should be restored after the save.
-     * A newly created record only restores its card when persistence returns a valid ID.
-     */
+    /** Returns the persisted review ID so the caller can update only that record. */
     fun saveVideoReview(
         reviewId: Long?,
         videoId: Long?,
