@@ -146,6 +146,11 @@ internal data class NativeLibraryRecordsSnapshot(
     val movieReviews: List<MovieReviewEntry>
 )
 
+internal data class NativeLibraryImportResult(
+    val addedCount: Int,
+    val videos: List<VideoItem>
+)
+
 class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
@@ -598,8 +603,8 @@ class NativeLibraryRepository(context: Context) {
         uris: List<Uri>,
         onMetadataReady: (Long) -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
-    ): Int = dataMutationLock.write {
-        if (!beginImport()) return@write 0
+    ): NativeLibraryImportResult = dataMutationLock.write {
+        if (!beginImport()) return@write NativeLibraryImportResult(0, emptyList())
         try {
             importUrisInternal(uris, onMetadataReady, folderSources)
         } finally {
@@ -611,8 +616,9 @@ class NativeLibraryRepository(context: Context) {
         uris: List<Uri>,
         onMetadataReady: (Long) -> Unit,
         folderSources: Map<String, VideoFolderSource>
-    ): Int {
+    ): NativeLibraryImportResult {
         var added = 0
+        val changedVideos = mutableListOf<VideoItem>()
         val knownVideos = store.allVideos().toMutableList()
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
@@ -644,8 +650,10 @@ class NativeLibraryRepository(context: Context) {
                 folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
                 if (existing.isInLibrary == false || existing.fileDeleted) {
                     store.updateLibraryState(existing.id, inLibrary = true, fileDeleted = false)
+                    val restored = existing.copy(isInLibrary = true, fileDeleted = false)
                     val index = knownVideos.indexOfFirst { it.id == existing.id }
-                    if (index >= 0) knownVideos[index] = existing.copy(isInLibrary = true, fileDeleted = false)
+                    if (index >= 0) knownVideos[index] = restored
+                    changedVideos += restored
                     added++
                 }
                 return@forEach
@@ -671,6 +679,7 @@ class NativeLibraryRepository(context: Context) {
             )
             store.upsert(item)
             knownVideos += item
+            changedVideos += item
             folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
             added++
             pendingThumbnailVideoIds.add(id)
@@ -707,7 +716,7 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
-        return added
+        return NativeLibraryImportResult(added, changedVideos)
     }
 
     /**
@@ -781,8 +790,11 @@ class NativeLibraryRepository(context: Context) {
         true
     }
 
-    fun importFolder(treeUri: Uri, onMetadataReady: (Long) -> Unit = {}): Int = dataMutationLock.write {
-        if (!beginImport()) return@write 0
+    fun importFolder(
+        treeUri: Uri,
+        onMetadataReady: (Long) -> Unit = {}
+    ): NativeLibraryImportResult = dataMutationLock.write {
+        if (!beginImport()) return@write NativeLibraryImportResult(0, emptyList())
         try {
             importFolderInternal(treeUri, onMetadataReady)
         } finally {
@@ -790,7 +802,10 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    private fun importFolderInternal(treeUri: Uri, onMetadataReady: (Long) -> Unit): Int {
+    private fun importFolderInternal(
+        treeUri: Uri,
+        onMetadataReady: (Long) -> Unit
+    ): NativeLibraryImportResult {
         val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val readWritePersisted = runCatching {
             app.contentResolver.takePersistableUriPermission(treeUri, requestedFlags)
