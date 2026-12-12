@@ -246,6 +246,7 @@ internal fun VideoRecordCard(
             targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
             video = video,
             onEdit = onEdit,
+            onPlayEpisode = onPlayVideo,
             onSeekToTimestamp = onSeekToTimestamp
         )
     }
