@@ -180,7 +180,15 @@ class NativeLibraryRepository(context: Context) {
         }
         review.copy(coverPath = safeCover)
     }
-    fun movieReviews(): List<MovieReviewEntry> = withMutation { store.allMovieReviews().map { review ->
+    fun movieReviewById(id: Long): MovieReviewEntry? = withMutation {
+        store.movieReviewById(id)?.let(::snapshotMovieReview)
+    }
+
+    fun movieReviews(): List<MovieReviewEntry> = withMutation {
+        store.allMovieReviews().map(::snapshotMovieReview)
+    }
+
+    private fun snapshotMovieReview(review: MovieReviewEntry): MovieReviewEntry {
         val snapshotPath = review.coverPath?.let { path ->
             val source = File(path).takeIf {
                 it.isFile && it.length() in 1..MAX_BACKUP_ASSET_BYTES.toLong() &&
@@ -197,7 +205,7 @@ class NativeLibraryRepository(context: Context) {
                 } else {
                     runCatching {
                         source.copyTo(
-                            File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
+                            File(directory, "movie_review_${review.id}_${UUID.randomUUID()}.jpg"),
                             overwrite = true
                         ).absolutePath
                     }.getOrDefault(source.absolutePath)
@@ -205,8 +213,9 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         if (snapshotPath != review.coverPath) store.updateMovieReviewCover(review.id, snapshotPath)
-        review.copy(coverPath = snapshotPath)
-    } }
+        return review.copy(coverPath = snapshotPath)
+    }
+
     fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
     fun categories(): List<String> = store.categories()
 
