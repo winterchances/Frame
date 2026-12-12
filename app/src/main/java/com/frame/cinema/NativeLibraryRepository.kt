@@ -383,8 +383,8 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun updateStandaloneReviewRating(standaloneReviewId: Long, rating: Float): Boolean = withMutation {
-        val parent = store.allReviews().firstOrNull {
-            it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
+        val parent = store.reviewById(standaloneReviewId)?.takeIf {
+            it.videoId == null && it.standaloneGroupId == null
         } ?: return@withMutation false
         store.updateStandaloneReviewRating(parent.id, rating)
         true
@@ -1047,12 +1047,7 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         oldThumbnails.forEach { path ->
-            val stillReferenced = isReviewCoverReferenced(
-                candidatePath = path,
-                reviewCoverPaths = store.allReviews().map { it.coverPath },
-                movieReviewCoverPaths = store.allMovieReviews().map { it.coverPath },
-                videoThumbnailPaths = store.allVideos().map { it.thumbPath }
-            )
+            val stillReferenced = store.isAssetPathReferenced(path)
             if (!stillReferenced) ThumbnailStore.delete(app, path)
         }
         val currentReviewCovers = (store.allReviews().mapNotNull { it.coverPath } +
@@ -1086,12 +1081,7 @@ class NativeLibraryRepository(context: Context) {
         val path = ThumbnailStore.saveCustomCover(app, source, id) ?: return@withMutation false
         store.updateMetadata(item.copy(thumbPath = path))
         if (item.thumbPath != path) {
-            val stillReferenced = isReviewCoverReferenced(
-                candidatePath = item.thumbPath,
-                reviewCoverPaths = store.allReviews().map { it.coverPath },
-                movieReviewCoverPaths = store.allMovieReviews().map { it.coverPath },
-                videoThumbnailPaths = store.allVideos().map { it.thumbPath }
-            )
+            val stillReferenced = item.thumbPath?.let(store::isAssetPathReferenced) ?: false
             if (!stillReferenced) ThumbnailStore.delete(app, item.thumbPath)
         }
         true
