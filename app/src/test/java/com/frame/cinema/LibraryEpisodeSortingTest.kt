@@ -84,6 +84,19 @@ class LibraryEpisodeSortingTest {
 
 
     @Test
+    fun manuallyEditedEpisodeTitlesOverrideImportedEpisodeNumbers() {
+        val videos = listOf(
+            video(1, "剧集 EP03", 30, 1, 1).copy(nameManuallyEdited = true),
+            video(2, "剧集 EP01", 20, 3, 3).copy(nameManuallyEdited = true),
+            video(3, "剧集 EP02", 10, 2, 2).copy(nameManuallyEdited = true)
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(listOf("剧集 EP01", "剧集 EP02", "剧集 EP03"), sorted.map { it.name })
+    }
+
+    @Test
     fun legacyVideosUseOriginalFileNameWhenStoredMetadataIsMissing() {
         val videos = listOf(
             video(1, "剧集 EP3", 30).copy(originalFileName = "剧集EP3.mkv"),
