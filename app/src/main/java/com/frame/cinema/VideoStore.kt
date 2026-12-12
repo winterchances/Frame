@@ -351,7 +351,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         thumbnailPath: String?
     ): Boolean {
         val db = writableDatabase
-        val current = allVideos().firstOrNull { it.id == id } ?: return false
+        val current = videoById(id) ?: return false
         val safeDuration = durationMs.coerceAtLeast(0L)
         val position = current.playbackPositionMs?.let { value ->
             if (safeDuration > 0L) value.coerceAtMost((safeDuration - 1L).coerceAtLeast(0L))
