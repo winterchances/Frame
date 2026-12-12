@@ -55,7 +55,7 @@ class VideoFilenameParserTest {
     fun manuallyEditedBilingualTitleRemovesEpisodeFromBothTitleParts() {
         val update = prepareManualVideoTitleUpdate(
             "边界EP2.5 The Boundary",
-            existingFilenameMetadataJson = null
+            existingFilenameMetadataJson = """{"season":2,"languageTags":["英语"],"subtitleTags":["中文字幕"],"technicalInfo":{"resolution":["1080P"]}}"""
         )
         assertEquals("边界 The Boundary", update.name)
         val metadata = com.google.gson.Gson().fromJson(
@@ -65,6 +65,10 @@ class VideoFilenameParserTest {
         assertEquals("边界", metadata.chineseTitle)
         assertEquals("The Boundary", metadata.englishTitle)
         assertEquals(2.5, metadata.episodeStart)
+        assertEquals(2, metadata.season)
+        assertEquals(listOf("英语"), metadata.languageTags)
+        assertEquals(listOf("中文字幕"), metadata.subtitleTags)
+        assertEquals(listOf("1080P"), metadata.technicalInfo["resolution"])
     }
 
     @Test
