@@ -619,7 +619,7 @@ class VideoStoreIntegrationTest {
             store.upsert(deleted)
             val uri = android.net.Uri.parse(deleted.uri)
 
-            assertEquals(1, repository.importUris(listOf(uri)))
+            assertEquals(1, repository.importUris(listOf(uri)).addedCount)
             assertTrue(context.contentResolver.persistedUriPermissions.any {
                 it.uri == uri && it.isReadPermission
             })
