@@ -920,16 +920,17 @@ private fun FrameNativeApp(
         }
     }
 
-    fun refreshVideos() {
-        scope.launch {
-            val libraryVideos = libraryRefreshCoordinator.loadLibraryVideos(repository)
-            videos = libraryVideos
-            if (recordsDataLoaded) {
-                val latestById = libraryVideos.associateBy { it.id }
-                val existingIds = recordVideos.mapTo(mutableSetOf()) { it.id }
-                recordVideos = recordVideos.map { latestById[it.id] ?: it } +
-                    libraryVideos.filterNot { it.id in existingIds }
-            }
+    fun applyCachedVideoUpdates(updatedVideos: Collection<VideoItem>) {
+        if (updatedVideos.isEmpty()) return
+        val updatesById = updatedVideos.associateBy { it.id }
+        val existingLibraryIds = videos.mapTo(mutableSetOf()) { it.id }
+        videos = videos.mapNotNull { current ->
+            (updatesById[current.id] ?: current).takeIf { it.isInLibrary != false }
+        } + updatedVideos.filter {
+            it.isInLibrary != false && it.id !in existingLibraryIds
+        }
+        if (recordsDataLoaded) {
+            recordVideos = recordVideos.map { updatesById[it.id] ?: it }
         }
     }
 
@@ -957,12 +958,6 @@ private fun FrameNativeApp(
             } else {
                 entry
             }
-        }
-    }
-
-    fun refreshCategories() {
-        scope.launch {
-            categories = withContext(Dispatchers.IO) { repository.categories() }
         }
     }
 
@@ -1966,9 +1961,27 @@ private fun FrameNativeApp(
                         selectedVideoIdsState = librarySelectedVideoIds,
                         multiSelectMode = libraryMultiSelectMode,
                         onMultiSelectModeChange = { libraryMultiSelectMode = it },
-                        onBatchMove = { ids, target -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(category = target)) } }; refreshVideos() },
-                        onBatchFavorite = { ids, value -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(isFav = value)) } }; refreshVideos() },
-                        onBatchStatus = { ids, target -> ids.forEach { id -> repository.updateStatus(id, target) }; refreshVideos() },
+                        onBatchMove = { ids, target ->
+                            val updated = ids.mapNotNull { id ->
+                                videos.firstOrNull { it.id == id }?.copy(category = target)
+                            }
+                            updated.forEach(repository::update)
+                            applyCachedVideoUpdates(updated)
+                        },
+                        onBatchFavorite = { ids, value ->
+                            val updated = ids.mapNotNull { id ->
+                                videos.firstOrNull { it.id == id }?.copy(isFav = value)
+                            }
+                            updated.forEach(repository::update)
+                            applyCachedVideoUpdates(updated)
+                        },
+                        onBatchStatus = { ids, target ->
+                            val updated = ids.mapNotNull { id ->
+                                repository.updateStatus(id, target)
+                                repository.videoById(id)
+                            }
+                            applyCachedVideoUpdates(updated)
+                        },
                         onBatchRemove = { ids ->
                             val removedIds = ids.toSet()
                             videos = videos.filterNot { it.id in removedIds }
@@ -1981,7 +1994,6 @@ private fun FrameNativeApp(
                                         if (video.id in removedIds) video.copy(isInLibrary = false) else video
                                     }
                                 }
-                                refreshVideos()
                             }
                         }
                         )
@@ -3015,7 +3027,15 @@ private fun FrameNativeApp(
                     }
                     SheetType.CLEAR_RECENT -> SheetContent("清空播放记录？") {
                         Text("只清除观看进度，不会删除片库中的视频。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(bottom = 12.dp))
-                        SheetAction("确认清空", danger = true, bottomPadding = 0.dp) { repository.clearRecent(); refreshVideos(); refreshWeeklyWatchTime(); sheet = SheetType.NONE }
+                        SheetAction("确认清空", danger = true, bottomPadding = 0.dp) {
+                            repository.clearRecent()
+                            videos = videos.map { it.copy(lastPlayedAt = 0L) }
+                            if (recordsDataLoaded) {
+                                recordVideos = recordVideos.map { it.copy(lastPlayedAt = 0L) }
+                            }
+                            refreshWeeklyWatchTime()
+                            sheet = SheetType.NONE
+                        }
                     }
                     SheetType.CLEAR_DATA -> Unit
                     SheetType.DELETE_RECENT -> SheetContent("删除这条播放记录？") {
@@ -3206,11 +3226,12 @@ private fun FrameNativeApp(
                             val target = pendingCategoryDelete
                             if (target != null) {
                                 repository.saveCategories(categories - target)
-                                videos.filter { it.category == target }.forEach { repository.update(it.copy(category = "全部分类")) }
+                                val updated = videos.filter { it.category == target }
+                                    .map { it.copy(category = "全部分类") }
+                                updated.forEach(repository::update)
+                                applyCachedVideoUpdates(updated)
                                 if (category == target) category = "全部"
                                 pendingCategoryDelete = null
-                                refreshVideos()
-                                refreshCategories()
                             }
                             sheet = SheetType.NONE
                         }
@@ -3878,12 +3899,13 @@ private fun FrameNativeApp(
                         else -> {
                             val renamedCategories = categories.map { if (it == value) renamed else it }
                             repository.saveCategories(renamedCategories)
-                            videos.filter { it.category == value }.forEach { repository.update(it.copy(category = renamed)) }
+                            val updated = videos.filter { it.category == value }
+                                .map { it.copy(category = renamed) }
+                            updated.forEach(repository::update)
+                            applyCachedVideoUpdates(updated)
                             if (category == value) category = renamed
                             editingCategoryName = null
                             editingCategoryDraft = ""
-                            refreshVideos()
-                            refreshCategories()
                         }
                     }
                 },
@@ -3921,11 +3943,12 @@ private fun FrameNativeApp(
                                 val target = pendingCategoryDelete
                                 if (target != null) {
                                     repository.saveCategories(categories - target)
-                                    videos.filter { it.category == target }.forEach { repository.update(it.copy(category = "全部分类")) }
+                                    val updated = videos.filter { it.category == target }
+                                        .map { it.copy(category = "全部分类") }
+                                    updated.forEach(repository::update)
+                                    applyCachedVideoUpdates(updated)
                                     if (category == target) category = "全部"
                                     pendingCategoryDelete = null
-                                    refreshVideos()
-                                    refreshCategories()
                                 }
                                 sheet = SheetType.NONE
                             }
