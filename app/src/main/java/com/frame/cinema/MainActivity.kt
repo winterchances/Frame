@@ -1085,7 +1085,7 @@ private fun FrameNativeApp(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    repository.importUris(uris, onMetadataReady = { refresh() })
+                    repository.importUris(uris, onMetadataReady = { videoId -> refreshVideo(videoId) })
                 }
             }
             result.onSuccess { count ->
@@ -1103,7 +1103,7 @@ private fun FrameNativeApp(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    repository.importUris(uris, onMetadataReady = { refresh() })
+                    repository.importUris(uris, onMetadataReady = { videoId -> refreshVideo(videoId) })
                 }
             }
             result.onSuccess { count ->
@@ -1122,7 +1122,7 @@ private fun FrameNativeApp(
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
-                        repository.importFolder(uri) { refresh() }
+                        repository.importFolder(uri) { videoId -> refreshVideo(videoId) }
                     }
                 }
                 result.onSuccess { count ->
