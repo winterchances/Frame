@@ -597,6 +597,27 @@ private fun FrameNativeApp(
     var recordVideos by remember { mutableStateOf(repository.backupVideos()) }
     var reviewEntries by remember { mutableStateOf(repository.reviews()) }
     var movieReviewEntries by remember { mutableStateOf(repository.movieReviews()) }
+    val recordsPageDataCache = remember { RecordsPageDataCache() }
+    val recordsPageData by recordsPageDataCache.data
+    LaunchedEffect(
+        System.identityHashCode(recordVideos),
+        hiddenRecordCardVideoIds,
+        hiddenStandaloneReviewIds,
+        System.identityHashCode(reviewEntries),
+        System.identityHashCode(movieReviewEntries),
+        recordSortMode,
+        recordSortDirection
+    ) {
+        recordsPageDataCache.update(
+            videos = recordVideos,
+            hiddenVideoIds = hiddenRecordCardVideoIds,
+            hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
+            reviews = reviewEntries,
+            movieReviews = movieReviewEntries,
+            sortMode = recordSortMode,
+            sortDirection = recordSortDirection
+        )
+    }
     val movieReviewUiState = rememberMovieReviewUiState()
     var movieReviewScreen by movieReviewUiState.screen
     var movieReviewVideoId by movieReviewUiState.videoId
@@ -1540,6 +1561,7 @@ private fun FrameNativeApp(
                                     null -> RecordsPage(
                                         hazeState = hazeState,
                                         listState = recordsListState,
+                                        pageData = recordsPageData,
                                         videos = recordVideos,
                                         hiddenVideoIds = hiddenRecordCardVideoIds,
                                         hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
