@@ -171,6 +171,7 @@ class NativeLibraryRepository(context: Context) {
     fun videoById(id: Long): VideoItem? = store.videoById(id)
     fun backupVideos(): List<VideoItem> = store.allVideos()
     fun reviews(): List<ReviewEntry> = store.allReviews()
+    fun reviewById(id: Long): ReviewEntry? = store.reviewById(id)
     fun backupReviews(): List<ReviewEntry> = store.allReviews().map { review ->
         val safeCover = review.coverPath?.takeIf { path ->
             val file = File(path)
@@ -412,17 +413,16 @@ class NativeLibraryRepository(context: Context) {
         reviewId
     }
 
-    fun addTimestampReview(videoId: Long, content: String, playbackPositionMs: Long): Boolean = withMutation {
+    fun addTimestampReview(videoId: Long, content: String, playbackPositionMs: Long): Long? = withMutation {
         val text = content.trim()
-        if (text.isEmpty() || !store.containsVideo(videoId)) return@withMutation false
+        if (text.isEmpty() || !store.containsVideo(videoId)) return@withMutation null
         store.addReview(
             videoId = videoId,
             content = text,
             rating = 0f,
             createdAt = System.currentTimeMillis(),
             playbackPositionMs = playbackPositionMs.coerceAtLeast(0L)
-        )
-        true
+        ).takeIf { it > 0L }
     }
 
     fun updateReview(id: Long, videoId: Long?, content: String, rating: Float) = withMutation {
