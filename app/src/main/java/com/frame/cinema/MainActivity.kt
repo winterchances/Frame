@@ -1137,7 +1137,7 @@ private fun FrameNativeApp(
         val videoId = pendingLocalVideoDeleteId
         if (result.resultCode == Activity.RESULT_OK && videoId != null) {
             if (repository.markLocalVideoDeleted(videoId)) {
-                refresh()
+                refreshVideo(videoId)
                 notify("本地视频已删除，观影记录已保留")
             }
         } else if (videoId != null) {
@@ -1177,7 +1177,7 @@ private fun FrameNativeApp(
         } else {
             val item = selected
             if (uri != null && item != null && repository.updateCover(item.id, uri)) {
-                refresh(); notify("封面已更新")
+                refreshVideo(item.id); notify("封面已更新")
             }
         }
         pendingStandaloneCoverId = null
@@ -1641,7 +1641,7 @@ private fun FrameNativeApp(
                                         },
                                         onCreateStandalone = { groupId -> startStandaloneChildReview(groupId) },
                                         onEdit = { openReviewEditor(it) },
-                                        onRateVideo = { video, rating -> repository.updateVideoRating(video.id, rating); refresh() },
+                                        onRateVideo = { video, rating -> repository.updateVideoRating(video.id, rating); refreshVideo(video.id); refreshMovieReviews() },
                                         onOpenMovieReviews = { video -> openMovieReviewList(video) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
@@ -1872,9 +1872,9 @@ private fun FrameNativeApp(
                         selectedVideoIdsState = librarySelectedVideoIds,
                         multiSelectMode = libraryMultiSelectMode,
                         onMultiSelectModeChange = { libraryMultiSelectMode = it },
-                        onBatchMove = { ids, target -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(category = target)) } }; refresh() },
-                        onBatchFavorite = { ids, value -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(isFav = value)) } }; refresh() },
-                        onBatchStatus = { ids, target -> ids.forEach { id -> repository.updateStatus(id, target) }; refresh() },
+                        onBatchMove = { ids, target -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(category = target)) } }; refreshVideos() },
+                        onBatchFavorite = { ids, value -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(isFav = value)) } }; refreshVideos() },
+                        onBatchStatus = { ids, target -> ids.forEach { id -> repository.updateStatus(id, target) }; refreshVideos() },
                         onBatchRemove = { ids ->
                             val removedIds = ids.toSet()
                             videos = videos.filterNot { it.id in removedIds }
@@ -2879,11 +2879,11 @@ private fun FrameNativeApp(
                     }
                     SheetType.CLEAR_RECENT -> SheetContent("清空播放记录？") {
                         Text("只清除观看进度，不会删除片库中的视频。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(bottom = 12.dp))
-                        SheetAction("确认清空", danger = true, bottomPadding = 0.dp) { repository.clearRecent(); refresh(); sheet = SheetType.NONE }
+                        SheetAction("确认清空", danger = true, bottomPadding = 0.dp) { repository.clearRecent(); refreshVideos(); sheet = SheetType.NONE }
                     }
                     SheetType.CLEAR_DATA -> Unit
                     SheetType.DELETE_RECENT -> SheetContent("删除这条播放记录？") {
-                        SheetAction("删除播放记录", danger = true, bottomPadding = 0.dp) { selected?.let { repository.deleteRecent(it.id) }; refresh(); sheet = SheetType.NONE }
+                        SheetAction("删除播放记录", danger = true, bottomPadding = 0.dp) { selected?.let { repository.deleteRecent(it.id); refreshVideo(it.id) }; sheet = SheetType.NONE }
                     }
                     SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这部作品的记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
@@ -3601,7 +3601,7 @@ private fun FrameNativeApp(
                             }
                         )
                     } else {
-                        ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refresh(); contextMenuOpen = false }
+                        ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refreshVideo(video.id); contextMenuOpen = false }
                         ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; sheetKeyboardUp = false; searchKeyboardController?.hide(); contextMenuOpen = false; sheet = SheetType.MOVE }
                         ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
