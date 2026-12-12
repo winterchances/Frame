@@ -1800,7 +1800,16 @@ private fun FrameNativeApp(
                         onBatchMove = { ids, target -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(category = target)) } }; refresh() },
                         onBatchFavorite = { ids, value -> ids.forEach { id -> videos.firstOrNull { it.id == id }?.let { repository.update(it.copy(isFav = value)) } }; refresh() },
                         onBatchStatus = { ids, target -> ids.forEach { id -> repository.updateStatus(id, target) }; refresh() },
-                        onBatchRemove = { ids -> ids.forEach(repository::removeFromLibrary); refresh() }
+                        onBatchRemove = { ids ->
+                            val removedIds = ids.toSet()
+                            videos = videos.filterNot { it.id in removedIds }
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    removedIds.forEach(repository::removeFromLibrary)
+                                }
+                                refresh()
+                            }
+                        }
                         )
                     }
                 }
@@ -3526,7 +3535,15 @@ private fun FrameNativeApp(
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) { repository.removeFromLibrary(video.id); refresh(); contextMenuOpen = false }
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
+                            val removedId = video.id
+                            videos = videos.filterNot { it.id == removedId }
+                            contextMenuOpen = false
+                            scope.launch {
+                                withContext(Dispatchers.IO) { repository.removeFromLibrary(removedId) }
+                                refresh()
+                            }
+                        }
                         ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
                             pendingLocalVideoDeleteId = video.id
                             contextMenuOpen = false
