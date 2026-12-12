@@ -1209,7 +1209,8 @@ class VideoStoreIntegrationTest {
                 detailsJson = """{"tags":["测试"]}""",
                 fileDeleted = true
             )
-            store.upsert(expected)
+            store.upsert(expected.copy(isInLibrary = true, fileDeleted = false))
+            store.updateLibraryState(131L, inLibrary = false, fileDeleted = true)
             store.upsert(video(132L))
 
             val actual = store.videoById(131L)
