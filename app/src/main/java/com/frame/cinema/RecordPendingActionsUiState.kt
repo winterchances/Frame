@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
  */
 internal class RecordPendingActionsUiState(
     val recordCardHideId: MutableState<Long?>,
+    val recordCardWorkVideoIds: MutableState<List<Long>>,
     val standaloneRecordId: MutableState<Long?>,
     val standaloneRenameId: MutableState<Long?>,
     val standaloneCoverId: MutableState<Long?>
@@ -20,6 +21,7 @@ internal class RecordPendingActionsUiState(
 internal fun rememberRecordPendingActionsUiState(): RecordPendingActionsUiState = remember {
     RecordPendingActionsUiState(
         recordCardHideId = mutableStateOf(null),
+        recordCardWorkVideoIds = mutableStateOf(emptyList()),
         standaloneRecordId = mutableStateOf(null),
         standaloneRenameId = mutableStateOf(null),
         standaloneCoverId = mutableStateOf(null)
