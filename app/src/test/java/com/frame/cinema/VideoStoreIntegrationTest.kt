@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -1219,6 +1220,47 @@ class VideoStoreIntegrationTest {
             assertNull(store.videoById(999L))
         } finally {
             store.close()
+        }
+    }
+
+    @Test
+    fun ordinaryMovieReviewReadsDoNotMigrateCoversButBackgroundMigrationDoes() {
+        val store = VideoStore(context)
+        val repository = NativeLibraryRepository(context)
+        val thumbnailDirectory = File(context.filesDir, "video-thumbnails")
+        val reviewCoverDirectory = File(context.filesDir, "review_covers")
+        val source = File(thumbnailDirectory, "legacy-cover.jpg")
+        try {
+            assertTrue(thumbnailDirectory.mkdirs() || thumbnailDirectory.isDirectory)
+            source.writeBytes(byteArrayOf(1, 2, 3, 4))
+            store.upsert(video(142L))
+            val reviewId = store.addMovieReview(
+                videoId = 142L,
+                title = "影片",
+                content = "影评",
+                now = 500L,
+                coverPath = source.absolutePath,
+                rating = 4f
+            )
+
+            assertEquals(source.absolutePath, repository.movieReviews().single().coverPath)
+            assertEquals(source.absolutePath, store.movieReviewById(reviewId)?.coverPath)
+            assertFalse(reviewCoverDirectory.exists())
+
+            assertEquals(1, repository.migrateLegacyMovieReviewCoverSnapshots())
+            val migratedPath = store.movieReviewById(reviewId)?.coverPath
+            assertTrue(migratedPath != null && migratedPath != source.absolutePath)
+            assertTrue(migratedPath!!.startsWith(reviewCoverDirectory.absolutePath + File.separator))
+            assertTrue(File(migratedPath).isFile)
+            assertTrue(source.isFile)
+            assertEquals(0, repository.migrateLegacyMovieReviewCoverSnapshots())
+        } finally {
+            repository.close()
+            store.close()
+            source.delete()
+            reviewCoverDirectory.listFiles()?.forEach(File::delete)
+            reviewCoverDirectory.delete()
+            thumbnailDirectory.delete()
         }
     }
 
