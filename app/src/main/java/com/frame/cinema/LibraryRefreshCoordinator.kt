@@ -2,9 +2,15 @@ package com.frame.cinema
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicLong
 
 internal data class NativeLibraryStartupSnapshot(
     val videos: List<VideoItem>,
+    val categories: List<String>,
+    val weeklyWatchTimeMs: Long
+)
+
+internal data class NativeLibraryStartupMetadata(
     val categories: List<String>,
     val weeklyWatchTimeMs: Long
 )
@@ -24,10 +30,11 @@ internal data class NativeLibraryRefreshSnapshot(
  * The library is loaded at startup; complete record data is fetched only on demand.
  */
 internal class LibraryRefreshCoordinator {
-    suspend fun loadStartup(repository: NativeLibraryRepository): NativeLibraryStartupSnapshot =
+    private val refreshGeneration = AtomicLong(0L)
+
+    suspend fun loadStartupMetadata(repository: NativeLibraryRepository): NativeLibraryStartupMetadata =
         withContext(Dispatchers.IO) {
-            NativeLibraryStartupSnapshot(
-                videos = repository.videos(),
+            NativeLibraryStartupMetadata(
                 categories = repository.categories(),
                 weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
             )
@@ -50,13 +57,17 @@ internal class LibraryRefreshCoordinator {
     suspend fun refresh(
         repository: NativeLibraryRepository,
         includeRecords: Boolean
-    ): NativeLibraryRefreshSnapshot = withContext(Dispatchers.IO) {
-        val library = NativeLibraryStartupSnapshot(
-            videos = repository.videos(),
-            categories = repository.categories(),
-            weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
-        )
-        val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
-        NativeLibraryRefreshSnapshot(library, records)
+    ): NativeLibraryRefreshSnapshot? {
+        val request = refreshGeneration.incrementAndGet()
+        val snapshot = withContext(Dispatchers.IO) {
+            val library = NativeLibraryStartupSnapshot(
+                videos = repository.videos(),
+                categories = repository.categories(),
+                weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
+            )
+            val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
+            NativeLibraryRefreshSnapshot(library, records)
+        }
+        return snapshot.takeIf { refreshGeneration.get() == request }
     }
 }
