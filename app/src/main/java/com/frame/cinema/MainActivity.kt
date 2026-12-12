@@ -641,7 +641,7 @@ private fun FrameNativeApp(
     }
     LaunchedEffect(page) {
         if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
-        val snapshot = libraryRefreshCoordinator.loadRecords(repository)
+        val snapshot = libraryRefreshCoordinator.loadRecords(repository) ?: return@LaunchedEffect
         recordVideos = snapshot.videos
         reviewEntries = snapshot.reviews
         movieReviewEntries = snapshot.movieReviews
@@ -991,8 +991,10 @@ private fun FrameNativeApp(
 
     fun refresh() {
         scope.launch {
-            val snapshot = libraryRefreshCoordinator.refresh(repository, includeRecords = recordsDataLoaded)
-                ?: return@launch
+            val snapshot = libraryRefreshCoordinator.refresh(
+                repository,
+                includeRecords = recordsDataLoaded || page == MainPage.RECORDS
+            ) ?: return@launch
             val storedCategories = snapshot.library.categories
             videos = snapshot.library.videos
             weeklyWatchTimeMs = snapshot.library.weeklyWatchTimeMs
@@ -1007,6 +1009,7 @@ private fun FrameNativeApp(
                 recordVideos = records.videos
                 reviewEntries = records.reviews
                 movieReviewEntries = records.movieReviews
+                recordsDataLoaded = true
             }
         }
     }
