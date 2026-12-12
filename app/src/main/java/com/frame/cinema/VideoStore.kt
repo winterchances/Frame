@@ -6,6 +6,8 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.content.ContentValues
 import android.net.Uri
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 
 /**
  * Persistent native counterpart of the original myCinemaDB / myCinemaCats stores.
@@ -99,7 +101,10 @@ data class SubtitlePreference(val selectedUri: String? = null, val enabled: Bool
 data class SubtitleTrackEntry(val uri: String, val name: String, val manual: Boolean = true)
 data class VideoFolderSource(val treeUri: String, val relativePath: String)
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 19) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 20) {
+    private val librarySnapshotGson = Gson()
+    private val libraryVideoListType = object : TypeToken<List<VideoItem>>() {}.type
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             """CREATE TABLE videos (
@@ -161,6 +166,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             val values = ContentValues().apply { put("name", name); put("position", index) }
             db.insert("categories", null, values)
         }
+        createLibrarySnapshotCacheSchema(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -271,6 +277,31 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         if (oldVersion < 19) {
             db.execSQL("ALTER TABLE videos ADD COLUMN file_deleted INTEGER NOT NULL DEFAULT 0")
         }
+        if (oldVersion < 20) {
+            createLibrarySnapshotCacheSchema(db)
+        }
+    }
+
+    private fun createLibrarySnapshotCacheSchema(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS library_cache_state (
+            id INTEGER PRIMARY KEY CHECK(id = 1),
+            revision INTEGER NOT NULL DEFAULT 1,
+            snapshot_revision INTEGER NOT NULL DEFAULT -1,
+            snapshot_json TEXT
+        )""".trimIndent())
+        db.execSQL("INSERT OR IGNORE INTO library_cache_state(id, revision, snapshot_revision, snapshot_json) VALUES(1, 1, -1, NULL)")
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS videos_library_cache_insert
+            AFTER INSERT ON videos BEGIN
+                UPDATE library_cache_state SET revision = revision + 1 WHERE id = 1;
+            END""".trimIndent())
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS videos_library_cache_update
+            AFTER UPDATE ON videos BEGIN
+                UPDATE library_cache_state SET revision = revision + 1 WHERE id = 1;
+            END""".trimIndent())
+        db.execSQL("""CREATE TRIGGER IF NOT EXISTS videos_library_cache_delete
+            AFTER DELETE ON videos BEGIN
+                UPDATE library_cache_state SET revision = revision + 1 WHERE id = 1;
+            END""".trimIndent())
     }
 
     @Synchronized fun containsVideo(id: Long): Boolean =
@@ -318,12 +349,54 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         fileDeleted = getInt(getColumnIndexOrThrow("file_deleted")) != 0
     )
 
-    @Synchronized fun libraryVideos(): List<VideoItem> = readableDatabase.rawQuery(
-        "SELECT * FROM videos WHERE is_in_library != 0 ORDER BY added_at DESC",
-        null
-    ).use { cursor ->
-        buildList {
-            while (cursor.moveToNext()) add(cursor.toVideoItem())
+    /**
+     * Restores the library list from a database-backed snapshot when its revision
+     * still matches the videos table. Triggers invalidate the snapshot for every
+     * insert, update, or delete, including writes from playback and background work.
+     * The snapshot and its revision live in the same database, so a crash cannot
+     * leave a newer cache paired with older library data.
+     */
+    @Synchronized fun libraryVideos(): List<VideoItem> {
+        val db = writableDatabase
+        db.beginTransactionNonExclusive()
+        try {
+            val cached = db.rawQuery(
+                "SELECT revision, snapshot_revision, snapshot_json FROM library_cache_state WHERE id = 1",
+                null
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) null
+                else {
+                    val revision = cursor.getLong(0)
+                    val snapshotRevision = cursor.getLong(1)
+                    val json = if (cursor.isNull(2)) null else cursor.getString(2)
+                    if (revision != snapshotRevision || json.isNullOrBlank()) null
+                    else runCatching {
+                        librarySnapshotGson.fromJson<List<VideoItem>>(json, libraryVideoListType)
+                    }.getOrNull()
+                }
+            }
+            if (cached != null) {
+                db.setTransactionSuccessful()
+                return cached
+            }
+
+            val videos = db.rawQuery(
+                "SELECT * FROM videos WHERE is_in_library != 0 ORDER BY added_at DESC",
+                null
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.toVideoItem())
+                }
+            }
+            val json = librarySnapshotGson.toJson(videos, libraryVideoListType)
+            db.execSQL(
+                "UPDATE library_cache_state SET snapshot_revision = revision, snapshot_json = ? WHERE id = 1",
+                arrayOf(json)
+            )
+            db.setTransactionSuccessful()
+            return videos
+        } finally {
+            db.endTransaction()
         }
     }
 
