@@ -1234,6 +1234,7 @@ class VideoStoreIntegrationTest {
             assertTrue(thumbnailDirectory.mkdirs() || thumbnailDirectory.isDirectory)
             source.writeBytes(byteArrayOf(1, 2, 3, 4))
             store.upsert(video(142L))
+            store.upsert(video(143L).copy(isInLibrary = false))
             val reviewId = store.addMovieReview(
                 videoId = 142L,
                 title = "影片",
@@ -1243,6 +1244,10 @@ class VideoStoreIntegrationTest {
                 rating = 4f
             )
 
+            val snapshot = repository.loadUiSnapshot()
+            assertEquals(listOf(142L), snapshot.videos.map { it.id })
+            assertEquals(setOf(142L, 143L), snapshot.recordVideos.map { it.id }.toSet())
+            assertEquals(source.absolutePath, snapshot.movieReviews.single().coverPath)
             assertEquals(source.absolutePath, repository.movieReviews().single().coverPath)
             assertEquals(source.absolutePath, store.movieReviewById(reviewId)?.coverPath)
             assertFalse(reviewCoverDirectory.exists())
