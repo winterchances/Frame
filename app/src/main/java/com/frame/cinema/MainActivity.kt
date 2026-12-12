@@ -2810,7 +2810,7 @@ private fun FrameNativeApp(
                     SheetType.DELETE_RECENT -> SheetContent("删除这条播放记录？") {
                         SheetAction("删除播放记录", danger = true, bottomPadding = 0.dp) { selected?.let { repository.deleteRecent(it.id) }; refresh(); sheet = SheetType.NONE }
                     }
-                    SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这张记录卡片？") {
+                    SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这部作品的记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingRecordCardHideId?.let { videoId ->
                                 recordMutationCoordinator.hideVideoRecordCard(videoId, contextMenuGroupVideos, recordCardVisibilityState)
@@ -2819,9 +2819,9 @@ private fun FrameNativeApp(
                             sheet = SheetType.NONE
                         }
                     }
-                    SheetType.DELETE_RECORD_DATA -> SheetContent("彻底删除这张记录卡片？") {
+                    SheetType.DELETE_RECORD_DATA -> SheetContent("彻底删除这部作品的记录？") {
                         Text(
-                            "将永久删除该影片的评分、随记和影评，且无法恢复。影片详情、原视频文件和观看进度会保留。",
+                            "将永久删除这部作品各集的评分、随记和影评，且无法恢复。影片详情、原视频文件和观看进度会保留。",
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
                             color = MutedText,
