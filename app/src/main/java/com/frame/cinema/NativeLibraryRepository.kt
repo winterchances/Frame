@@ -680,15 +680,16 @@ class NativeLibraryRepository(context: Context) {
                 try {
                     // MediaMetadataRetriever may take seconds. Never hold the process-wide
                     // database lock while reading the source video or extracting a frame.
-                    metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
+                    val extractedMetadata = ThumbnailStore.createVideoMetadata(app, uri, id)
+                    metadata = extractedMetadata
                     dataMutationLock.write {
                         if (beginImport()) {
                             try {
                                 val current = store.videoById(id)
                                 if (current != null && current.uri == uri.toString()) {
-                                    store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
+                                    store.updateImportedMediaMetadata(id, extractedMetadata.thumbnailPath, extractedMetadata.durationMs)
                                     val updated = store.videoById(id)?.takeIf { it.uri == uri.toString() }
-                                    metadataWasStored = updated?.thumbPath == metadata.thumbnailPath
+                                    metadataWasStored = updated?.thumbPath == extractedMetadata.thumbnailPath
                                 }
                             } finally {
                                 finishImport()
