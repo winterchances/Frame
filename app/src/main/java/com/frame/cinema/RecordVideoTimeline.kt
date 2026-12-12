@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -27,6 +29,8 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,8 +46,19 @@ internal fun RecordVideoTimeline(
     targetEntryBringIntoViewRequester: BringIntoViewRequester?,
     video: VideoItem,
     onEdit: (ReviewEntry) -> Unit,
+    onPlayEpisode: (VideoItem) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit
 ) {
+    val episodeLabel by produceState<String?>(
+        initialValue = null,
+        video.id,
+        video.name,
+        video.nameManuallyEdited,
+        video.filenameMetadataJson,
+        video.originalFileName
+    ) {
+        value = withContext(Dispatchers.Default) { episodeBadgeText(video) }
+    }
                             AnimatedVisibility(
                                 visible = expanded,
                                 enter = expandVertically(
@@ -109,11 +124,28 @@ internal fun RecordVideoTimeline(
                                                         lineHeight = 14.sp,
                                                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                                     )
+                                                    episodeLabel?.let { label ->
+                                                        Text(
+                                                            "|",
+                                                            color = MutedText.copy(alpha = 0.28f),
+                                                            fontSize = 10.sp,
+                                                            lineHeight = 14.sp,
+                                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                                        )
+                                                        Text(
+                                                            label,
+                                                            modifier = if (video.fileDeleted) Modifier else Modifier.noRippleClickable { onPlayEpisode(video) },
+                                                            color = if (video.fileDeleted) MutedText else ActiveAccent,
+                                                            fontSize = 10.sp,
+                                                            lineHeight = 14.sp,
+                                                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                                        )
+                                                    }
                                                     entry.playbackPositionMs?.let { positionMs ->
                                                         Text(
                                                             "|",
                                                             color = MutedText.copy(alpha = 0.28f),
-                                                             fontSize = 10.sp,
+                                                            fontSize = 10.sp,
                                                             lineHeight = 14.sp,
                                                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                                                         )
