@@ -21,6 +21,24 @@ data class ParsedFilenameMetadata(
 data class ParsedVideoFilename(val displayTitle: String, val metadata: ParsedFilenameMetadata)
 
 private val filenameMetadataGson = Gson()
+
+private data class EpisodeMetadataCacheKey(
+    val filenameMetadataJson: String?,
+    val originalFileName: String?,
+    val name: String,
+    val nameManuallyEdited: Boolean
+)
+
+private data class EpisodeMetadataCacheEntry(
+    val metadata: ParsedFilenameMetadata?
+)
+
+private val episodeMetadataCache = object : LinkedHashMap<EpisodeMetadataCacheKey, EpisodeMetadataCacheEntry>(1024, 0.75f, true) {
+    override fun removeEldestEntry(
+        eldest: MutableMap.MutableEntry<EpisodeMetadataCacheKey, EpisodeMetadataCacheEntry>?
+    ): Boolean = size > 1024
+}
+
 private val episodeBadgeCache = object : LinkedHashMap<String, String>(512, 0.75f, true) {
     override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
         size > 512
@@ -39,8 +57,31 @@ private fun cacheEpisodeBadge(key: String, value: String) = synchronized(episode
  * library sorting. An explicitly edited title may override the imported
  * episode number when it contains one; otherwise imported metadata remains the
  * fallback so editing only the display title does not lose a known episode.
+ *
+ * The bounded cache is shared by sorting and poster badges so the same video
+ * does not repeatedly deserialize its metadata or run the filename parser.
  */
 internal fun episodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? {
+    val key = EpisodeMetadataCacheKey(
+        filenameMetadataJson = video.filenameMetadataJson,
+        originalFileName = video.originalFileName,
+        name = video.name,
+        nameManuallyEdited = video.nameManuallyEdited
+    )
+    synchronized(episodeMetadataCache) {
+        if (episodeMetadataCache.containsKey(key)) {
+            return episodeMetadataCache.getValue(key).metadata
+        }
+    }
+
+    val metadata = parseEpisodeMetadataForVideo(video)
+    synchronized(episodeMetadataCache) {
+        episodeMetadataCache[key] = EpisodeMetadataCacheEntry(metadata)
+    }
+    return metadata
+}
+
+private fun parseEpisodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? {
     if (video.nameManuallyEdited) {
         val editedTitleMetadata = VideoFilenameParser.parse(video.name)?.metadata
         if (editedTitleMetadata?.episodeStart != null) return editedTitleMetadata
