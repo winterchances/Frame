@@ -1188,6 +1188,39 @@ class VideoStoreIntegrationTest {
         }
     }
 
+    @Test
+    fun videoByIdReturnsOnlyTheRequestedVideoWithAllPersistedFields() {
+        val store = VideoStore(context)
+        try {
+            val expected = video(131L).copy(
+                progress = 63.5f,
+                status = "playing",
+                isFav = true,
+                category = "待看",
+                rating = 4.5f,
+                durationMs = 240_000L,
+                playbackPositionMs = 152_000L,
+                playbackCompleted = false,
+                lastPlayedAt = 9_876L,
+                isInLibrary = false,
+                originalFileName = "Original EP02.mkv",
+                filenameMetadataJson = """{"episode":2}""",
+                nameManuallyEdited = true,
+                detailsJson = """{"tags":["测试"]}""",
+                fileDeleted = true
+            )
+            store.upsert(expected)
+            store.upsert(video(132L))
+
+            val actual = store.videoById(131L)
+
+            assertEquals(expected, actual)
+            assertNull(store.videoById(999L))
+        } finally {
+            store.close()
+        }
+    }
+
     private fun video(id: Long) = VideoItem(
         id = id,
         uri = "content://video/$id",
