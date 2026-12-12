@@ -3225,7 +3225,9 @@ private fun FrameNativeApp(
                         SheetAction("删除该分类", danger = true, bottomPadding = 0.dp) {
                             val target = pendingCategoryDelete
                             if (target != null) {
-                                repository.saveCategories(categories - target)
+                                val remainingCategories = categories - target
+                                categories = remainingCategories
+                                repository.saveCategories(remainingCategories)
                                 val updated = videos.filter { it.category == target }
                                     .map { it.copy(category = "全部分类") }
                                 updated.forEach(repository::update)
@@ -3265,9 +3267,10 @@ private fun FrameNativeApp(
                                     name.isEmpty() -> notify("分类名称不能为空")
                                     name in categories -> notify("分类名称已存在")
                                     else -> {
-                                        repository.saveCategories(if (categories.lastOrNull() == "全部分类") categories.dropLast(1) + name + "全部分类" else categories + name)
+                                        val updatedCategories = if (categories.lastOrNull() == "全部分类") categories.dropLast(1) + name + "全部分类" else categories + name
+                                        categories = updatedCategories
+                                        repository.saveCategories(updatedCategories)
                                         newCategoryName = ""
-                                        refreshCategories()
                                         sheet = SheetType.NONE
                                     }
                                 }
@@ -3898,6 +3901,7 @@ private fun FrameNativeApp(
                         renamed != value && renamed in categories -> notify("分类名称已存在")
                         else -> {
                             val renamedCategories = categories.map { if (it == value) renamed else it }
+                            categories = renamedCategories
                             repository.saveCategories(renamedCategories)
                             val updated = videos.filter { it.category == value }
                                 .map { it.copy(category = renamed) }
@@ -3942,7 +3946,9 @@ private fun FrameNativeApp(
                             SheetAction("删除该分类", danger = true, bottomPadding = 0.dp) {
                                 val target = pendingCategoryDelete
                                 if (target != null) {
-                                    repository.saveCategories(categories - target)
+                                    val remainingCategories = categories - target
+                                    categories = remainingCategories
+                                    repository.saveCategories(remainingCategories)
                                     val updated = videos.filter { it.category == target }
                                         .map { it.copy(category = "全部分类") }
                                     updated.forEach(repository::update)
@@ -3980,9 +3986,10 @@ private fun FrameNativeApp(
                                         name.isEmpty() -> notify("分类名称不能为空")
                                         name in categories -> notify("分类名称已存在")
                                         else -> {
-                                            repository.saveCategories(if (categories.lastOrNull() == "全部分类") categories.dropLast(1) + name + "全部分类" else categories + name)
+                                            val updatedCategories = if (categories.lastOrNull() == "全部分类") categories.dropLast(1) + name + "全部分类" else categories + name
+                                            categories = updatedCategories
+                                            repository.saveCategories(updatedCategories)
                                             newCategoryName = ""
-                                            refreshCategories()
                                             sheet = SheetType.NONE
                                         }
                                     }
