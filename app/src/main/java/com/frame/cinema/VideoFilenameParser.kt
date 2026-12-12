@@ -33,6 +33,31 @@ private fun cacheEpisodeBadge(key: String, value: String) = synchronized(episode
     episodeBadgeCache[key] = value
 }
 
+/**
+ * Resolves episode metadata consistently for poster badges, player titles and
+ * library sorting. An explicitly edited title may override the imported
+ * episode number when it contains one; otherwise imported metadata remains the
+ * fallback so editing only the display title does not lose a known episode.
+ */
+internal fun episodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? {
+    if (video.nameManuallyEdited) {
+        val editedTitleMetadata = VideoFilenameParser.parse(video.name)?.metadata
+        if (editedTitleMetadata?.episodeStart != null) return editedTitleMetadata
+    }
+
+    val storedMetadata = video.filenameMetadataJson
+        ?.takeIf { it.isNotBlank() }
+        ?.let { json ->
+            runCatching {
+                filenameMetadataGson.fromJson(json, ParsedFilenameMetadata::class.java)
+            }.getOrNull()
+        }
+    if (storedMetadata?.episodeStart != null) return storedMetadata
+
+    val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+    return VideoFilenameParser.parse(sourceName)?.metadata
+}
+
 /** A compact label for poster overlays; absent or invalid metadata stays hidden. */
 internal fun episodeBadgeText(video: VideoItem): String? {
     val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }.orEmpty()
@@ -40,15 +65,7 @@ internal fun episodeBadgeText(video: VideoItem): String? {
     val cacheKey = "$json\u0000$originalName\u0000${video.name}"
     cachedEpisodeBadge(cacheKey)?.let { return it.ifEmpty { null } }
 
-    val storedMetadata = json.takeIf { it.isNotEmpty() }?.let {
-        runCatching {
-            filenameMetadataGson.fromJson(it, ParsedFilenameMetadata::class.java)
-        }.getOrNull()
-    }
-    // Older library entries may predate persisted filename metadata. Re-parse
-    // their original filename only once per distinct metadata/name combination.
-    val metadata = storedMetadata?.takeIf { it.episodeStart != null }
-        ?: VideoFilenameParser.parse(originalName.ifBlank { video.name })?.metadata
+    val metadata = episodeMetadataForVideo(video)
     val start = metadata?.episodeStart?.takeIf { it > 0 }
     if (start == null) {
         cacheEpisodeBadge(cacheKey, "")
