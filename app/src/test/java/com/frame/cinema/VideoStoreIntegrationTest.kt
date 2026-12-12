@@ -1222,6 +1222,50 @@ class VideoStoreIntegrationTest {
         }
     }
 
+    @Test
+    fun targetedReviewQueriesReturnOnlyMatchingRecordsAndDetectAssetReferences() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(video(141L))
+            val rootId = store.addReview(
+                videoId = null,
+                content = "独立记录",
+                rating = 0f,
+                createdAt = 100L,
+                title = "记录标题",
+                coverPath = "/covers/root.jpg"
+            )
+            val childId = store.addReview(
+                videoId = null,
+                content = "子记录",
+                rating = 0f,
+                createdAt = 200L,
+                standaloneGroupId = rootId
+            )
+            val videoReviewId = store.addReview(
+                videoId = 141L,
+                content = "视频随记",
+                rating = 0f,
+                createdAt = 300L
+            )
+            val movieReviewId = store.addStandaloneMovieReview(rootId, "记录标题", "独立影评", 400L)
+            store.addMovieReview(141L, "影片", "视频影评", 500L, "/covers/movie.jpg", 4f)
+
+            assertEquals(rootId, store.reviewById(rootId)?.id)
+            assertEquals(listOf(childId), store.reviewsByStandaloneGroupId(rootId).map { it.id })
+            assertEquals(listOf("/covers/root.jpg"), store.reviewCoverPathsForVideo(-1L))
+            assertEquals(movieReviewId, store.movieReviewByStandaloneReviewId(rootId)?.id)
+            assertEquals(movieReviewId, store.movieReviewById(movieReviewId)?.id)
+            assertEquals(listOf("/covers/movie.jpg"), store.movieReviewCoverPathsForVideo(141L))
+            assertTrue(store.isAssetPathReferenced("/covers/root.jpg"))
+            assertTrue(store.isAssetPathReferenced("/covers/movie.jpg"))
+            assertFalse(store.isAssetPathReferenced("/covers/unused.jpg"))
+            assertEquals("视频随记", store.reviewById(videoReviewId)?.content)
+        } finally {
+            store.close()
+        }
+    }
+
     private fun video(id: Long) = VideoItem(
         id = id,
         uri = "content://video/$id",
