@@ -1153,7 +1153,7 @@ private fun FrameNativeApp(
                     withContext(Dispatchers.IO) { repository.replaceVideoSource(videoId, uri) }
                 }
                 result.onSuccess { replaced ->
-                    refresh()
+                    refreshVideo(videoId)
                     notify(if (replaced) "片源已替换，原有随记和影评已保留；原视频文件仍保留在设备中" else "替换未完成")
                 }.onFailure { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -1882,7 +1882,7 @@ private fun FrameNativeApp(
                                 withContext(Dispatchers.IO) {
                                     removedIds.forEach(repository::removeFromLibrary)
                                 }
-                                refresh()
+                                refreshVideos()
                             }
                         }
                         )
@@ -2481,11 +2481,15 @@ private fun FrameNativeApp(
                                         val standaloneId = pendingStandaloneRenameId
                                         if (standaloneId != null) {
                                             repository.renameStandaloneReview(standaloneId, newName)
+                                            refreshReviews()
+                                            refreshMovieReviews()
                                         } else {
-                                            selected?.let { repository.rename(it.id, newName) }
+                                            selected?.let {
+                                                repository.rename(it.id, newName)
+                                                refreshVideo(it.id)
+                                            }
                                         }
                                         pendingStandaloneRenameId = null
-                                        refresh()
                                         sheet = SheetType.NONE
                                     }
                                 },
@@ -2506,8 +2510,10 @@ private fun FrameNativeApp(
                             ) {
                                 moveCategories.forEachIndexed { index, cat ->
                                     SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) {
-                                        selected?.let { repository.moveCategory(it.id, cat) }
-                                        refresh()
+                                        selected?.let {
+                                            repository.moveCategory(it.id, cat)
+                                            refreshVideo(it.id)
+                                        }
                                         sheet = SheetType.NONE
                                     }
                                 }
@@ -2974,7 +2980,7 @@ private fun FrameNativeApp(
                                                 if (deleted) {
                                                     if (repository.markLocalVideoDeleted(videoId)) {
                                                         pendingLocalVideoDeleteId = null
-                                                        refresh()
+                                                        refreshVideo(videoId)
                                                         notify("本地视频已删除，观影记录已保留")
                                                     } else {
                                                         pendingLocalVideoDeleteId = null
