@@ -26,6 +26,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.locks.ReentrantReadWriteLock
 import kotlin.concurrent.write
+import kotlin.concurrent.withLock
 
 /**
  * Android storage adapter for the original browser data model.
@@ -158,6 +159,7 @@ class NativeLibraryRepository(context: Context) {
     private companion object {
         // Shared by the Activity and PlaybackService repositories in this process.
         val dataMutationLock = ReentrantReadWriteLock(true)
+        val importLock = java.util.concurrent.locks.ReentrantLock(true)
         // Protect thumbnails while they are generated outside the database lock.
         val pendingThumbnailVideoIds = ConcurrentHashMap.newKeySet<Long>()
         const val MAX_BACKUP_ASSET_BYTES = 8 * 1024 * 1024
@@ -603,23 +605,26 @@ class NativeLibraryRepository(context: Context) {
         uris: List<Uri>,
         onMetadataReady: (Long) -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
-    ): NativeLibraryImportResult = dataMutationLock.write {
-        if (!beginImport()) return@write NativeLibraryImportResult(0, emptyList())
-        try {
-            importUrisInternal(uris, onMetadataReady, folderSources)
-        } finally {
-            finishImport()
+    ): NativeLibraryImportResult = importLock.withLock {
+        val knownVideos = dataMutationLock.write {
+            if (!beginImport()) return@withLock NativeLibraryImportResult(0, emptyList())
+            try {
+                store.allVideos().toMutableList()
+            } finally {
+                finishImport()
+            }
         }
+        importUrisInternal(uris, onMetadataReady, folderSources, knownVideos)
     }
 
     private fun importUrisInternal(
         uris: List<Uri>,
         onMetadataReady: (Long) -> Unit,
-        folderSources: Map<String, VideoFolderSource>
+        folderSources: Map<String, VideoFolderSource>,
+        knownVideos: MutableList<VideoItem>
     ): NativeLibraryImportResult {
         var added = 0
         val changedVideos = mutableListOf<VideoItem>()
-        val knownVideos = store.allVideos().toMutableList()
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
             val existing = findExistingVideoForImport(knownVideos, uri, app.contentResolver)
@@ -646,24 +651,39 @@ class NativeLibraryRepository(context: Context) {
                 Log.e("Frame", "Skipping video without persistent read permission")
                 return@forEach
             }
+
             if (existing != null) {
-                folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
-                if (existing.isInLibrary == false || existing.fileDeleted) {
-                    store.updateLibraryState(existing.id, inLibrary = true, fileDeleted = false)
-                    val restored = existing.copy(isInLibrary = true, fileDeleted = false)
-                    val index = knownVideos.indexOfFirst { it.id == existing.id }
+                val restored = dataMutationLock.write {
+                    if (!beginImport()) return@write null
+                    try {
+                        val current = store.videoById(existing.id) ?: return@write null
+                        folderSources[uri.toString()]?.let {
+                            store.saveVideoFolderSource(current.id, it)
+                        }
+                        if (current.isInLibrary == false || current.fileDeleted) {
+                            store.updateLibraryState(current.id, inLibrary = true, fileDeleted = false)
+                            current.copy(isInLibrary = true, fileDeleted = false)
+                        } else null
+                    } finally {
+                        finishImport()
+                    }
+                }
+                if (restored != null) {
+                    val index = knownVideos.indexOfFirst { it.id == restored.id }
                     if (index >= 0) knownVideos[index] = restored
                     changedVideos += restored
                     added++
                 }
                 return@forEach
             }
+
+            // Provider metadata calls can be slow; keep them outside the shared DB lock.
             val originalFileName = queryName(uri)
             val parsedFilename = VideoFilenameParser.parse(originalFileName)
-            var id: Long
-            do {
-                id = UUID.randomUUID().leastSignificantBits and Long.MAX_VALUE
-            } while (id == 0L || !usedIds.add(id))
+            val id = generateSequence {
+                UUID.randomUUID().leastSignificantBits and Long.MAX_VALUE
+            }.first { it != 0L && it !in usedIds }
+            usedIds += id
             val now = System.currentTimeMillis()
             val item = VideoItem(
                 id = id,
@@ -677,10 +697,20 @@ class NativeLibraryRepository(context: Context) {
                 filenameMetadataJson = parsedFilename?.let { com.google.gson.Gson().toJson(it.metadata) },
                 nameManuallyEdited = false
             )
-            store.upsert(item)
+            val inserted = dataMutationLock.write {
+                if (!beginImport()) return@write false
+                try {
+                    store.upsert(item)
+                    folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
+                    true
+                } finally {
+                    finishImport()
+                }
+            }
+            if (!inserted) return@forEach
+
             knownVideos += item
             changedVideos += item
-            folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
             added++
             pendingThumbnailVideoIds.add(id)
             thumbnailExecutor.execute {
@@ -717,6 +747,59 @@ class NativeLibraryRepository(context: Context) {
             }
         }
         return NativeLibraryImportResult(added, changedVideos)
+    }
+
+    fun importFolder(
+        treeUri: Uri,
+        onMetadataReady: (Long) -> Unit = {}
+    ): NativeLibraryImportResult {
+        val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        val readWritePersisted = runCatching {
+            app.contentResolver.takePersistableUriPermission(treeUri, requestedFlags)
+            true
+        }.getOrElse {
+            Log.e("Frame", "Unable to persist read/write access for selected video folder", it)
+            false
+        }
+        if (!readWritePersisted) {
+            runCatching {
+                app.contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }.onFailure {
+                Log.e("Frame", "Unable to persist read access for selected video folder", it)
+            }
+        }
+        val persistedPermission = app.contentResolver.persistedUriPermissions.firstOrNull { it.uri == treeUri }
+        if (persistedPermission?.isReadPermission != true) {
+            Log.e("Frame", "Skipping folder import because persistent read permission was not granted")
+            return NativeLibraryImportResult(0, emptyList())
+        }
+        Log.i(
+            "Frame",
+            "Selected video folder permission: read=${persistedPermission.isReadPermission}, " +
+                "write=${persistedPermission.isWritePermission}, " +
+                "readWritePersisted=$readWritePersisted"
+        )
+        val root = DocumentFile.fromTreeUri(app, treeUri)
+            ?: return NativeLibraryImportResult(0, emptyList())
+        val files = mutableListOf<Uri>()
+        val folderSources = mutableMapOf<String, VideoFolderSource>()
+        fun collect(directory: DocumentFile, relativePath: String) {
+            val children = runCatching { directory.listFiles().toList() }.getOrNull() ?: return
+            children.forEach { child ->
+                runCatching {
+                    if (child.isDirectory) {
+                        val childPath = if (relativePath.isBlank()) child.name.orEmpty()
+                            else "$relativePath/${child.name.orEmpty()}"
+                        collect(child, childPath)
+                    } else if (child.type?.startsWith("video/") == true) {
+                        files += child.uri
+                        folderSources[child.uri.toString()] = VideoFolderSource(treeUri.toString(), relativePath)
+                    }
+                }
+            }
+        }
+        collect(root, "")
+        return importUris(files, onMetadataReady, folderSources)
     }
 
     /**
