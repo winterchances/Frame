@@ -862,10 +862,10 @@ private fun FrameNativeApp(
         }
     }
 
-    fun refreshVideo(videoId: Long) {
+    fun refreshVideo(videoId: Long, refreshWatchTime: Boolean = false) {
         scope.launch {
             val (latestVideo, latestWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
-                repository.videoById(videoId) to repository.weeklyWatchTimeMs()
+                repository.videoById(videoId) to if (refreshWatchTime) repository.weeklyWatchTimeMs() else null
             }
             if (latestVideo == null) {
                 videos = videos.filterNot { it.id == videoId }
@@ -884,7 +884,33 @@ private fun FrameNativeApp(
                     recordVideos + latestVideo
                 }
             }
-            weeklyWatchTimeMs = latestWeeklyWatchTimeMs
+            latestWeeklyWatchTimeMs?.let { weeklyWatchTimeMs = it }
+        }
+    }
+
+    fun refreshVideos() {
+        scope.launch {
+            val allVideos = withContext(Dispatchers.IO) { repository.backupVideos() }
+            videos = allVideos.filter { it.isInLibrary != false }
+            recordVideos = allVideos
+        }
+    }
+
+    fun refreshReviews() {
+        scope.launch {
+            reviewEntries = withContext(Dispatchers.IO) { repository.reviews() }
+        }
+    }
+
+    fun refreshMovieReviews() {
+        scope.launch {
+            movieReviewEntries = withContext(Dispatchers.IO) { repository.movieReviews() }
+        }
+    }
+
+    fun refreshCategories() {
+        scope.launch {
+            categories = withContext(Dispatchers.IO) { repository.categories() }
         }
     }
 
@@ -905,7 +931,7 @@ private fun FrameNativeApp(
     }
     LaunchedEffect(playerVisibility.currentState, playerVisibility.targetState) {
         if (!playerVisibility.currentState && !playerVisibility.targetState && playing != null) {
-            playing?.id?.let(::refreshVideo)
+            playing?.id?.let { refreshVideo(it, refreshWatchTime = true) }
             playing = null
             playerClosing = false
         }
