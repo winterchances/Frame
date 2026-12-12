@@ -77,18 +77,8 @@ internal fun sortLibraryVideos(
     }
 }
 
-private fun libraryEpisodeMetadata(video: VideoItem): ParsedFilenameMetadata? {
-    val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }
-    if (json != null) {
-        val stored = runCatching {
-            libraryEpisodeMetadataGson.fromJson(json, ParsedFilenameMetadata::class.java)
-        }.getOrNull()
-        if (stored != null) return stored
-    }
-
-    val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-    return VideoFilenameParser.parse(sourceName)?.metadata
-}
+private fun libraryEpisodeMetadata(video: VideoItem): ParsedFilenameMetadata? =
+    episodeMetadataForVideo(video)
 
 private fun normalizeEpisodeWorkTitle(title: String): String =
     Normalizer.normalize(title, Normalizer.Form.NFKC)
