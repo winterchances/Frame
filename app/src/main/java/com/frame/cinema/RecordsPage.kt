@@ -234,10 +234,14 @@ internal fun RecordsPage(
             else -> null
         }
     }
-    val targetRecordItemIndex = remember(recordItems, targetVideoId, targetReviewEntry, targetStandaloneRootId) {
+    val targetRecordItemIndex = remember(recordItems, recordVideosByCardId, targetVideoId, targetReviewEntry, targetStandaloneRootId) {
+        fun containsVideo(item: Pair<VideoItem?, ReviewEntry?>, videoId: Long): Boolean {
+            val cardVideo = item.first ?: return false
+            return recordVideosByCardId[cardVideo.id].orEmpty().any { it.id == videoId }
+        }
         when {
-            targetVideoId != null -> recordItems.indexOfFirst { it.first?.id == targetVideoId }
-            targetReviewEntry?.videoId != null -> recordItems.indexOfFirst { it.first?.id == targetReviewEntry.videoId }
+            targetVideoId != null -> recordItems.indexOfFirst { containsVideo(it, targetVideoId) }
+            targetReviewEntry?.videoId != null -> recordItems.indexOfFirst { containsVideo(it, targetReviewEntry.videoId) }
             targetStandaloneRootId != null -> recordItems.indexOfFirst { it.second?.id == targetStandaloneRootId }
             else -> -1
         }
