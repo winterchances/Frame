@@ -63,7 +63,7 @@ internal class LibraryRefreshCoordinator {
         includeRecords: Boolean
     ): NativeLibraryRefreshSnapshot? {
         val request = refreshGeneration.incrementAndGet()
-        val recordsRequest = if (includeRecords) recordsGeneration.incrementAndGet() else null
+        val recordsRequest = recordsGeneration.incrementAndGet()
         val snapshot = withContext(Dispatchers.IO) {
             val library = NativeLibraryStartupSnapshot(
                 videos = repository.videos(),
@@ -73,9 +73,11 @@ internal class LibraryRefreshCoordinator {
             val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
             NativeLibraryRefreshSnapshot(library, records)
         }
-        return snapshot.takeIf {
-            refreshGeneration.get() == request &&
-                (recordsRequest == null || recordsGeneration.get() == recordsRequest)
+        if (refreshGeneration.get() != request) return null
+        return if (includeRecords && recordsGeneration.get() != recordsRequest) {
+            snapshot.copy(records = null)
+        } else {
+            snapshot
         }
     }
 }
