@@ -244,3 +244,59 @@ internal fun buildRecordsPageData(
         movieReviewCount = movieReviews.size
     )
 }
+
+
+/**
+ * Keeps the expensive records projection alive at the app composition level,
+ * so leaving and re-entering the Records page does not rebuild it.
+ */
+internal class RecordsPageDataCache {
+    private val _data = androidx.compose.runtime.mutableStateOf(emptyRecordsPageData())
+    val data: androidx.compose.runtime.State<RecordsPageData> get() = _data
+    private var generation = 0L
+
+    suspend fun update(
+        videos: List<VideoItem>,
+        hiddenVideoIds: Set<Long>,
+        hiddenStandaloneReviewIds: Set<Long>,
+        reviews: List<ReviewEntry>,
+        movieReviews: List<MovieReviewEntry>,
+        sortMode: RecordSortMode,
+        sortDirection: SortDirection
+    ) {
+        val request = ++generation
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            buildRecordsPageData(
+                videos = videos,
+                hiddenVideoIds = hiddenVideoIds,
+                hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
+                reviews = reviews,
+                movieReviews = movieReviews,
+                targetReviewId = null,
+                sortMode = sortMode,
+                sortDirection = sortDirection
+            )
+        }
+        if (request == generation) _data.value = result
+    }
+}
+
+private fun emptyRecordsPageData() = RecordsPageData(
+    reviewsByVideo = emptyMap(),
+    movieReviewsByVideo = emptyMap(),
+    movieReviewsByStandalone = emptyMap(),
+    movieReviewCounts = emptyMap(),
+    sortedReviewsByVideo = emptyMap(),
+    sortedReviewsByRecordCard = emptyMap(),
+    recordVideosByCardId = emptyMap(),
+    recordTitlesByCardId = emptyMap(),
+    movieReviewCountsByRecordCard = emptyMap(),
+    sortedReviewsByStandaloneGroup = emptyMap(),
+    targetReviewStandaloneGroupId = null,
+    standaloneReviews = emptyList(),
+    recordItems = emptyList(),
+    recordGroupVideos = emptyList(),
+    recordedWorksCount = 0,
+    noteCount = 0,
+    movieReviewCount = 0
+)
