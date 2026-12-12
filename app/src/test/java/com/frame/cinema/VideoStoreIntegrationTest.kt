@@ -87,6 +87,7 @@ class VideoStoreIntegrationTest {
             assertEquals(0f, migratedReview.rating, 0.001f)
             assertNull(migratedReview.detailsJson)
 
+            assertEquals(listOf(7L), upgradedStore.libraryVideos().map { it.id })
             upgradedStore.addWatchTime(7L, "2023-01-01", 3000L)
             assertEquals(
                 listOf(BackupWatchTime(7L, "2023-01-01", 3000L)),
@@ -197,6 +198,7 @@ class VideoStoreIntegrationTest {
             assertEquals("旧分类", restored.category)
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
+            assertEquals(listOf(73L), upgradedStore.libraryVideos().map { it.id })
             assertEquals(20, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
@@ -208,7 +210,7 @@ class VideoStoreIntegrationTest {
         val newerDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         newerDb.execSQL("CREATE TABLE preserved_data (value TEXT NOT NULL)")
         newerDb.execSQL("INSERT INTO preserved_data(value) VALUES ('keep-me')")
-        newerDb.version = 20
+        newerDb.version = 21
         newerDb.close()
 
         var downgradeRejected = false
