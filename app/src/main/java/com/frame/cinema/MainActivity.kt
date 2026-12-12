@@ -593,11 +593,16 @@ private fun FrameNativeApp(
     var contextMenuNavigationBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuFabBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuOpen by remember { mutableStateOf(false) }
-    val initialUiSnapshot = remember { repository.loadUiSnapshot() }
-    var videos by remember { mutableStateOf(initialUiSnapshot.videos) }
-    var recordVideos by remember { mutableStateOf(initialUiSnapshot.recordVideos) }
-    var reviewEntries by remember { mutableStateOf(initialUiSnapshot.reviews) }
-    var movieReviewEntries by remember { mutableStateOf(initialUiSnapshot.movieReviews) }
+    val initialUiSnapshot by produceState<NativeLibraryUiSnapshot?>(
+        initialValue = null,
+        repository
+    ) {
+        value = withContext(Dispatchers.IO) { repository.loadUiSnapshot() }
+    }
+    var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var recordVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var reviewEntries by remember { mutableStateOf<List<ReviewEntry>>(emptyList()) }
+    var movieReviewEntries by remember { mutableStateOf<List<MovieReviewEntry>>(emptyList()) }
     val recordsPageDataCache = remember { RecordsPageDataCache() }
     val recordsPageData by recordsPageDataCache.data
     val movieReviewUiState = rememberMovieReviewUiState()
@@ -610,13 +615,8 @@ private fun FrameNativeApp(
     var movieReviewEditorReturnToList by movieReviewUiState.editorReturnToList
     var movieReviewDraftTitle by movieReviewUiState.draftTitle
     var movieReviewDraftContent by movieReviewUiState.draftContent
-    var weeklyWatchTimeMs by remember { mutableLongStateOf(initialUiSnapshot.weeklyWatchTimeMs) }
-    val initialLibraryCategories = remember { initialUiSnapshot.categories.let { saved ->
-        val ordered = listOf("我的最爱") + saved.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() + "全部分类"
-        if (ordered != saved) repository.saveCategories(ordered)
-        ordered
-    } }
-    val libraryUiState = rememberLibraryUiState(initialLibraryCategories)
+    var weeklyWatchTimeMs by remember { mutableLongStateOf(0L) }
+    val libraryUiState = rememberLibraryUiState(listOf("我的最爱", "全部分类"))
     var libraryMultiSelectMode by libraryUiState.multiSelectMode
     val librarySelectedVideoIds = libraryUiState.selectedVideoIds
     var categoryEditMode by libraryUiState.categoryEditMode
@@ -629,6 +629,22 @@ private fun FrameNativeApp(
     var compact by libraryUiState.compact
     var sort by libraryUiState.sort
     var sortDirection by libraryUiState.sortDirection
+    LaunchedEffect(initialUiSnapshot) {
+        val snapshot = initialUiSnapshot ?: return@LaunchedEffect
+        videos = snapshot.videos
+        recordVideos = snapshot.recordVideos
+        reviewEntries = snapshot.reviews
+        movieReviewEntries = snapshot.movieReviews
+        weeklyWatchTimeMs = snapshot.weeklyWatchTimeMs
+        val orderedCategories = listOf("我的最爱") +
+            snapshot.categories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
+            "全部分类"
+        categories = orderedCategories
+        if (orderedCategories != snapshot.categories) {
+            withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
+        }
+        withContext(Dispatchers.IO) { repository.migrateLegacyMovieReviewCoverSnapshots() }
+    }
     LaunchedEffect(page) {
         if (page != MainPage.LIBRARY) librarySelectedVideoIds.value = emptySet()
     }
