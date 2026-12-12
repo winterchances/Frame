@@ -643,7 +643,13 @@ private fun FrameNativeApp(
         if (orderedCategories != snapshot.categories) {
             withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
         }
-        withContext(Dispatchers.IO) { repository.migrateLegacyMovieReviewCoverSnapshots() }
+        val migratedReviews = withContext(Dispatchers.IO) {
+            repository.migrateLegacyMovieReviewCoverSnapshots()
+        }
+        if (migratedReviews.isNotEmpty()) {
+            val migratedById = migratedReviews.associateBy { it.id }
+            movieReviewEntries = movieReviewEntries.map { migratedById[it.id] ?: it }
+        }
     }
     LaunchedEffect(page) {
         if (page != MainPage.LIBRARY) librarySelectedVideoIds.value = emptySet()
