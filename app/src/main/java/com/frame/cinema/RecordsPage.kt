@@ -207,6 +207,10 @@ internal fun RecordsPage(
     val movieReviewsByStandalone = pageData.movieReviewsByStandalone
     val movieReviewCounts = pageData.movieReviewCounts
     val sortedReviewsByVideo = pageData.sortedReviewsByVideo
+    val sortedReviewsByRecordCard = pageData.sortedReviewsByRecordCard
+    val recordVideosByCardId = pageData.recordVideosByCardId
+    val recordTitlesByCardId = pageData.recordTitlesByCardId
+    val movieReviewCountsByRecordCard = pageData.movieReviewCountsByRecordCard
     val sortedReviewsByStandaloneGroup = pageData.sortedReviewsByStandaloneGroup
     val targetReviewStandaloneGroupId = pageData.targetReviewStandaloneGroupId
     val standaloneReviews = pageData.standaloneReviews
@@ -326,7 +330,8 @@ internal fun RecordsPage(
                     if (recordVideo != null) {
                         item(key = "video_${recordVideo.id}") {
                             val video = recordVideo
-                            val entries = sortedReviewsByVideo[video.id].orEmpty()
+                            val entries = sortedReviewsByRecordCard[video.id].orEmpty()
+                            val workVideos = recordVideosByCardId[video.id].orEmpty().ifEmpty { listOf(video) }
                             val completed = video.status == "watched" || video.progress >= 100f
                             val highlightedEntryId = entries.firstOrNull {
                                 it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
@@ -343,14 +348,16 @@ internal fun RecordsPage(
                             )
                             VideoRecordCard(
                                 video = video,
+                                recordTitle = recordTitlesByCardId[video.id] ?: video.name,
+                                recordVideos = workVideos,
                                 entries = entries,
                                 completed = completed,
                                 expanded = expanded,
                                 highlightedEntryId = highlightedEntryId,
                                 highlightedTextColor = highlightedTextColor,
                                 targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
-                                recordGroupVideos = recordGroupVideos,
-                                movieReviewCount = movieReviewCounts[video.id] ?: 0,
+                                recordGroupVideos = workVideos,
+                                movieReviewCount = movieReviewCountsByRecordCard[video.id] ?: movieReviewCounts[video.id] ?: 0,
                                 isExporting = exportingReviewVideoId != null,
                                 onRateVideo = onRateVideo,
                                 onOpenMovieReviews = onOpenMovieReviews,
