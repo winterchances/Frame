@@ -639,7 +639,7 @@ private fun FrameNativeApp(
             withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
         }
     }
-    LaunchedEffect(page, recordsDataLoaded) {
+    LaunchedEffect(page) {
         if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
         val snapshot = withContext(Dispatchers.IO) {
             repository.loadRecordsPageSnapshot()
@@ -1981,6 +1981,11 @@ private fun FrameNativeApp(
                             scope.launch {
                                 withContext(Dispatchers.IO) {
                                     removedIds.forEach(repository::removeFromLibrary)
+                                }
+                                if (recordsDataLoaded) {
+                                    recordVideos = recordVideos.map { video ->
+                                        if (video.id in removedIds) video.copy(isInLibrary = false) else video
+                                    }
                                 }
                                 refreshVideos()
                             }
