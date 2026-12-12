@@ -99,6 +99,62 @@ class RecordSearchAndSortingTest {
     }
 
     @Test
+    fun episodeRecordsForSameWorkAreCombinedIntoOneCardWithoutLosingEntryOwnership() {
+        fun episode(id: Long, episode: Int) = video(id).copy(
+            name = "测试剧集 EP" + episode,
+            originalFileName = "测试剧集 EP" + episode + ".mkv",
+            filenameMetadataJson = com.google.gson.Gson().toJson(
+                ParsedFilenameMetadata(
+                    chineseTitle = "测试剧集",
+                    episodeStart = episode.toDouble(),
+                    episodeEnd = episode.toDouble()
+                )
+            )
+        )
+
+        val first = episode(1L, 1)
+        val second = episode(2L, 2)
+        val third = episode(3L, 3)
+        val otherWork = episode(4L, 1).copy(
+            name = "另一部剧 EP1",
+            originalFileName = "另一部剧 EP1.mkv",
+            filenameMetadataJson = com.google.gson.Gson().toJson(
+                ParsedFilenameMetadata(chineseTitle = "另一部剧", episodeStart = 1.0, episodeEnd = 1.0)
+            )
+        )
+        val reviews = listOf(
+            ReviewEntry(id = 11L, videoId = first.id, content = "第一集随记", createdAt = 100L),
+            ReviewEntry(id = 22L, videoId = second.id, content = "第二集随记", createdAt = 200L),
+            ReviewEntry(id = 44L, videoId = otherWork.id, content = "另一部剧随记", createdAt = 150L)
+        )
+
+        val result = buildRecordsPageData(
+            videos = listOf(first, second, third, otherWork),
+            hiddenVideoIds = emptySet(),
+            hiddenStandaloneReviewIds = emptySet(),
+            reviews = reviews,
+            movieReviews = emptyList(),
+            targetReviewId = null,
+            sortMode = RecordSortMode.RECORD_TIME,
+            sortDirection = SortDirection.DESCENDING
+        )
+
+        assertEquals(2, result.recordItems.size)
+        val firstWorkCard = result.recordItems.first().first!!
+        assertEquals("测试剧集", result.recordTitlesByCardId[firstWorkCard.id])
+        assertEquals(setOf(1L, 2L, 3L), result.recordVideosByCardId[firstWorkCard.id].orEmpty().map { it.id }.toSet())
+        assertEquals(
+            listOf(22L, 11L),
+            result.sortedReviewsByRecordCard[firstWorkCard.id].orEmpty().map { it.id }
+        )
+        assertEquals(
+            listOf(2L, 1L),
+            result.sortedReviewsByRecordCard[firstWorkCard.id].orEmpty().mapNotNull { it.videoId }
+        )
+        assertEquals(2, result.recordedWorksCount)
+    }
+
+    @Test
     fun recordTimeSortingKeepsRecordedItemsAheadOfUnrecordedInBothDirections() {
         val firstVideo = video(id = 1L, addedAt = 10L)
         val secondVideo = video(id = 2L, addedAt = 5L)
