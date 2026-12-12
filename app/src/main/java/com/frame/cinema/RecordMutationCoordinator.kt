@@ -89,6 +89,12 @@ internal class RecordMutationCoordinator(
         visibilityState: RecordCardVisibilityState
     ) = hideVideoRecordCards(listOf(videoId), visibilityState)
 
+    fun hideVideoRecordCard(
+        videoId: Long,
+        workVideos: List<VideoItem>,
+        visibilityState: RecordCardVisibilityState
+    ) = hideVideoRecordCards(workVideos.map { it.id } + videoId, visibilityState)
+
     fun hideVideoRecordCards(
         videoIds: Collection<Long>,
         visibilityState: RecordCardVisibilityState
@@ -100,6 +106,12 @@ internal class RecordMutationCoordinator(
         videoId: Long,
         visibilityState: RecordCardVisibilityState
     ) = deleteVideoRecordCards(listOf(videoId), visibilityState)
+
+    fun deleteVideoRecordCard(
+        videoId: Long,
+        workVideos: List<VideoItem>,
+        visibilityState: RecordCardVisibilityState
+    ) = deleteVideoRecordCards(workVideos.map { it.id } + videoId, visibilityState)
 
     fun deleteVideoRecordCards(
         videoIds: Collection<Long>,
