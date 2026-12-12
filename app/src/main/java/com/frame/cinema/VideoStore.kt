@@ -1,6 +1,7 @@
 package com.frame.cinema
 
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.content.ContentValues
@@ -276,40 +277,46 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         readableDatabase.rawQuery("SELECT 1 FROM videos WHERE id = ? LIMIT 1", arrayOf(id.toString()))
             .use { it.moveToFirst() }
 
+    @Synchronized fun videoById(id: Long): VideoItem? =
+        readableDatabase.rawQuery(
+            "SELECT * FROM videos WHERE id = ? LIMIT 1",
+            arrayOf(id.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.toVideoItem() else null }
+
     @Synchronized fun allVideos(): List<VideoItem> = readableDatabase.rawQuery(
         "SELECT * FROM videos ORDER BY added_at DESC", null
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(
-                VideoItem(
-                    id = cursor.getLong(cursor.getColumnIndexOrThrow("id")),
-                    uri = cursor.getString(cursor.getColumnIndexOrThrow("uri")),
-                    name = cursor.getString(cursor.getColumnIndexOrThrow("name")),
-                    size = cursor.getString(cursor.getColumnIndexOrThrow("size")),
-                    date = cursor.getString(cursor.getColumnIndexOrThrow("date")),
-                    addedAt = cursor.getLong(cursor.getColumnIndexOrThrow("added_at")),
-                    progress = cursor.getFloat(cursor.getColumnIndexOrThrow("progress")),
-                    status = cursor.getString(cursor.getColumnIndexOrThrow("status")),
-                    isFav = cursor.getInt(cursor.getColumnIndexOrThrow("is_fav")) != 0,
-                    category = cursor.getString(cursor.getColumnIndexOrThrow("category")),
-                    bgIndex = cursor.getInt(cursor.getColumnIndexOrThrow("bg_index")),
-                    review = cursor.getString(cursor.getColumnIndexOrThrow("review")),
-                    rating = cursor.getFloat(cursor.getColumnIndexOrThrow("rating")),
-                    durationMs = cursor.getLong(cursor.getColumnIndexOrThrow("duration_ms")),
-                    playbackPositionMs = cursor.getColumnIndexOrThrow("playback_position_ms").let { if (cursor.isNull(it)) null else cursor.getLong(it) },
-                    playbackCompleted = cursor.getInt(cursor.getColumnIndexOrThrow("playback_completed")) != 0,
-                    lastPlayedAt = cursor.getLong(cursor.getColumnIndexOrThrow("last_played_at")),
-                    thumbPath = cursor.getString(cursor.getColumnIndexOrThrow("thumb_path")),
-                    isInLibrary = cursor.getInt(cursor.getColumnIndexOrThrow("is_in_library")) != 0,
-                    originalFileName = cursor.getString(cursor.getColumnIndexOrThrow("original_file_name")),
-                    filenameMetadataJson = cursor.getString(cursor.getColumnIndexOrThrow("filename_metadata_json")),
-                    nameManuallyEdited = cursor.getInt(cursor.getColumnIndexOrThrow("name_manually_edited")) != 0,
-                    detailsJson = cursor.getString(cursor.getColumnIndexOrThrow("details_json")),
-                    fileDeleted = cursor.getInt(cursor.getColumnIndexOrThrow("file_deleted")) != 0
-                )
-            )
+            while (cursor.moveToNext()) add(cursor.toVideoItem())
         }
     }
+
+    private fun Cursor.toVideoItem(): VideoItem = VideoItem(
+        id = getLong(getColumnIndexOrThrow("id")),
+        uri = getString(getColumnIndexOrThrow("uri")),
+        name = getString(getColumnIndexOrThrow("name")),
+        size = getString(getColumnIndexOrThrow("size")),
+        date = getString(getColumnIndexOrThrow("date")),
+        addedAt = getLong(getColumnIndexOrThrow("added_at")),
+        progress = getFloat(getColumnIndexOrThrow("progress")),
+        status = getString(getColumnIndexOrThrow("status")),
+        isFav = getInt(getColumnIndexOrThrow("is_fav")) != 0,
+        category = getString(getColumnIndexOrThrow("category")),
+        bgIndex = getInt(getColumnIndexOrThrow("bg_index")),
+        review = getString(getColumnIndexOrThrow("review")),
+        rating = getFloat(getColumnIndexOrThrow("rating")),
+        durationMs = getLong(getColumnIndexOrThrow("duration_ms")),
+        playbackPositionMs = getColumnIndexOrThrow("playback_position_ms").let { if (isNull(it)) null else getLong(it) },
+        playbackCompleted = getInt(getColumnIndexOrThrow("playback_completed")) != 0,
+        lastPlayedAt = getLong(getColumnIndexOrThrow("last_played_at")),
+        thumbPath = getString(getColumnIndexOrThrow("thumb_path")),
+        isInLibrary = getInt(getColumnIndexOrThrow("is_in_library")) != 0,
+        originalFileName = getString(getColumnIndexOrThrow("original_file_name")),
+        filenameMetadataJson = getString(getColumnIndexOrThrow("filename_metadata_json")),
+        nameManuallyEdited = getInt(getColumnIndexOrThrow("name_manually_edited")) != 0,
+        detailsJson = getString(getColumnIndexOrThrow("details_json")),
+        fileDeleted = getInt(getColumnIndexOrThrow("file_deleted")) != 0
+    )
 
     @Synchronized fun libraryVideos(): List<VideoItem> = allVideos().filter { it.isInLibrary != false }
 
