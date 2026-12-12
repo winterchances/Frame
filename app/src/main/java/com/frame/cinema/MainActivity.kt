@@ -1198,7 +1198,7 @@ private fun FrameNativeApp(
         if (uri != null && standaloneId != null) {
             reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
                 if (recordMutationCoordinator.updateStandaloneReviewCover(entry, uri)) {
-                    refreshReviews()
+                    refreshReview(entry.id)
                     notify("封面已更新")
                 }
             }
@@ -1730,7 +1730,9 @@ private fun FrameNativeApp(
                                             onRate = { rating ->
                                                 if (movieReviewStandaloneId != null) {
                                                     recordMutationCoordinator.updateStandaloneReviewRating(movieReviewStandaloneId!!, rating)
-                                                    refreshReviews()
+                                                    reviewEntries = reviewEntries.map { entry ->
+                                                        if (entry.id == movieReviewStandaloneId) entry.copy(rating = rating.coerceIn(0f, 5f)) else entry
+                                                    }
                                                 } else {
                                                     repository.updateVideoRating(reviewVideo.id, rating)
                                                     refreshVideo(reviewVideo.id)
@@ -2512,7 +2514,9 @@ private fun FrameNativeApp(
                                         val standaloneId = pendingStandaloneRenameId
                                         if (standaloneId != null) {
                                             repository.renameStandaloneReview(standaloneId, newName)
-                                            refreshReviews()
+                                            reviewEntries = reviewEntries.map { entry ->
+                                                if (entry.id == standaloneId) entry.copy(title = newName) else entry
+                                            }
                                             movieReviewEntries = movieReviewEntries.map { entry ->
                                                 if (entry.standaloneReviewId == standaloneId) entry.copy(title = newName) else entry
                                             }
@@ -2627,12 +2631,15 @@ private fun FrameNativeApp(
                                         .background(if (canSaveChild) ActiveAccent else LocalFramePalette.current.secondarySurface)
                                         .then(if (canSaveChild) Modifier.noRippleClickable {
                                             val groupId = editStandaloneGroupId!!
-                                            val saved = recordMutationCoordinator.saveStandaloneChild(
+                                            val savedReviewId = recordMutationCoordinator.saveStandaloneChild(
                                                 reviewId = editReviewId,
                                                 groupId = groupId,
                                                 content = editReview
                                             )
-                                            if (saved) { refreshReviews(); sheet = SheetType.NONE }
+                                            if (savedReviewId != null) {
+                                                refreshReview(savedReviewId)
+                                                sheet = SheetType.NONE
+                                            }
                                         } else Modifier),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -2640,7 +2647,11 @@ private fun FrameNativeApp(
                                 }
                                 if (editReviewId != null) {
                                     Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                        editReviewId?.let(recordMutationCoordinator::deleteReview); refreshReviews(); sheet = SheetType.NONE
+                                        editReviewId?.let { id ->
+                                            recordMutationCoordinator.deleteReview(id)
+                                            reviewEntries = reviewEntries.filterNot { it.id == id }
+                                        }
+                                        sheet = SheetType.NONE
                                     }, contentAlignment = Alignment.Center) {
                                         Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                     }
@@ -2705,7 +2716,7 @@ private fun FrameNativeApp(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(if (canSaveStandalone) ActiveAccent else LocalFramePalette.current.secondarySurface)
                                     .then(if (canSaveStandalone) Modifier.noRippleClickable {
-                                        val saved = recordMutationCoordinator.saveStandalone(
+                                        val savedReviewId = recordMutationCoordinator.saveStandalone(
                                             reviewId = editReviewId,
                                             title = editReviewTitle,
                                             content = editReview,
@@ -2713,12 +2724,10 @@ private fun FrameNativeApp(
                                             coverUri = editReviewCoverUri,
                                             coverPath = editReviewCoverPath
                                         )
-                                        if (saved) {
-                                            refreshReviews()
-                                            editReviewId?.let { id ->
-                                                movieReviewEntries = movieReviewEntries.map { entry ->
-                                                    if (entry.standaloneReviewId == id) entry.copy(title = editReviewTitle) else entry
-                                                }
+                                        if (savedReviewId != null) {
+                                            refreshReview(savedReviewId)
+                                            movieReviewEntries = movieReviewEntries.map { entry ->
+                                                if (entry.standaloneReviewId == savedReviewId) entry.copy(title = editReviewTitle) else entry
                                             }
                                             sheet = SheetType.NONE
                                         }
@@ -2731,9 +2740,9 @@ private fun FrameNativeApp(
                                 Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
                                     editReviewId?.let { id ->
                                         recordMutationCoordinator.deleteReview(id)
+                                        reviewEntries = reviewEntries.filterNot { it.id == id || it.standaloneGroupId == id }
                                         movieReviewEntries = movieReviewEntries.filterNot { it.standaloneReviewId == id }
                                     }
-                                    refreshReviews()
                                     sheet = SheetType.NONE
                                 }, contentAlignment = Alignment.Center) {
                                     Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
@@ -2821,16 +2830,19 @@ private fun FrameNativeApp(
                             } else if (canSetVideoRating && editRating == 0f) {
                                 notify("请先为视频评分")
                             } else {
-                                recordMutationCoordinator.saveVideoReview(
+                                val savedReviewId = recordMutationCoordinator.saveVideoReview(
                                     reviewId = editReviewId,
                                     videoId = editReviewVideoId,
                                     content = editReview,
                                     rating = if (canSetVideoRating) editRating else 0f
-                                )?.let(::restoreRecordCard)
-                                refreshReviews()
-                                editReviewVideoId?.let { videoId ->
-                                    refreshVideo(videoId)
-                                    if (canSetVideoRating) updateMovieReviewRatingState(videoId, editRating)
+                                )
+                                if (savedReviewId != null) {
+                                    editReviewVideoId?.let { videoId ->
+                                        restoreRecordCard(videoId)
+                                        refreshVideo(videoId)
+                                        if (canSetVideoRating) updateMovieReviewRatingState(videoId, editRating)
+                                    }
+                                    refreshReview(savedReviewId)
                                 }
                                 sheet = SheetType.NONE
                             }
@@ -2844,8 +2856,10 @@ private fun FrameNativeApp(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(MaterialTheme.colorScheme.surface)
                                     .noRippleClickable {
-                                        editReviewId?.let(recordMutationCoordinator::deleteReview)
-                                        refreshReviews()
+                                        editReviewId?.let { id ->
+                                            recordMutationCoordinator.deleteReview(id)
+                                            reviewEntries = reviewEntries.filterNot { it.id == id }
+                                        }
                                         sheet = SheetType.NONE
                                     },
                                 contentAlignment = Alignment.Center
@@ -2969,7 +2983,7 @@ private fun FrameNativeApp(
                                 recordMutationCoordinator.deleteVideoRecordCards(affectedVideoIds, recordCardVisibilityState)
                                 pendingRecordCardHideId = null
                                 pendingRecordCardWorkVideoIds = emptyList()
-                                refreshReviews()
+                                reviewEntries = reviewEntries.filterNot { it.videoId in affectedVideoIds }
                                 movieReviewEntries = movieReviewEntries.filterNot {
                                     it.standaloneReviewId == null && it.videoId in affectedVideoIds
                                 }
@@ -3091,10 +3105,10 @@ private fun FrameNativeApp(
                             onConfirm = {
                                 pendingStandaloneRecordId?.let { id ->
                                     recordMutationCoordinator.deleteReview(id)
+                                    reviewEntries = reviewEntries.filterNot { it.id == id || it.standaloneGroupId == id }
                                     movieReviewEntries = movieReviewEntries.filterNot { it.standaloneReviewId == id }
                                 }
                                 pendingStandaloneRecordId = null
-                                refreshReviews()
                                 sheet = SheetType.NONE
                             },
                             onCancel = {
@@ -3277,7 +3291,9 @@ private fun FrameNativeApp(
                                             val standaloneId = videoDetailsStandaloneReviewId
                                             if (standaloneId != null) {
                                                 recordMutationCoordinator.updateStandaloneReviewDetails(standaloneId, json)
-                                                refreshReviews()
+                                                reviewEntries = reviewEntries.map { entry ->
+                                                    if (entry.id == standaloneId) entry.copy(detailsJson = json) else entry
+                                                }
                                             } else {
                                                 repository.update(detailVideo.copy(detailsJson = json))
                                                 refreshVideo(detailVideo.id)
