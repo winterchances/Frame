@@ -97,6 +97,27 @@ class LibraryEpisodeSortingTest {
     }
 
     @Test
+    fun decimalEpisodesSortBetweenAdjacentWholeNumbers() {
+        val videos = listOf(
+            video(1, "剧集 EP3", 40, 3, 3),
+            video(2, "剧集 EP2.5", 30, 2, 2).copy(
+                filenameMetadataJson = gson.toJson(
+                    ParsedFilenameMetadata(chineseTitle = "剧集", episodeStart = 2.5, episodeEnd = 2.5)
+                )
+            ),
+            video(3, "剧集 EP10", 20, 10, 10),
+            video(4, "剧集 EP2", 10, 2, 2)
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(
+            listOf("剧集 EP2", "剧集 EP2.5", "剧集 EP3", "剧集 EP10"),
+            sorted.map { it.name }
+        )
+    }
+
+    @Test
     fun legacyVideosUseOriginalFileNameWhenStoredMetadataIsMissing() {
         val videos = listOf(
             video(1, "剧集 EP3", 30).copy(originalFileName = "剧集EP3.mkv"),
@@ -128,8 +149,8 @@ class LibraryEpisodeSortingTest {
                 ParsedFilenameMetadata(
                     chineseTitle = title,
                     season = season,
-                    episodeStart = it,
-                    episodeEnd = episodeEnd
+                    episodeStart = it.toDouble(),
+                    episodeEnd = episodeEnd?.toDouble()
                 )
             )
         }
