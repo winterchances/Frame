@@ -1252,13 +1252,14 @@ class VideoStoreIntegrationTest {
             assertEquals(source.absolutePath, store.movieReviewById(reviewId)?.coverPath)
             assertFalse(reviewCoverDirectory.exists())
 
-            assertEquals(1, repository.migrateLegacyMovieReviewCoverSnapshots())
-            val migratedPath = store.movieReviewById(reviewId)?.coverPath
+            val migratedReviews = repository.migrateLegacyMovieReviewCoverSnapshots()
+            assertEquals(listOf(reviewId), migratedReviews.map { it.id })
+            val migratedPath = migratedReviews.single().coverPath
             assertTrue(migratedPath != null && migratedPath != source.absolutePath)
             assertTrue(migratedPath!!.startsWith(reviewCoverDirectory.absolutePath + File.separator))
             assertTrue(File(migratedPath).isFile)
             assertTrue(source.isFile)
-            assertEquals(0, repository.migrateLegacyMovieReviewCoverSnapshots())
+            assertTrue(repository.migrateLegacyMovieReviewCoverSnapshots().isEmpty())
         } finally {
             repository.close()
             store.close()
