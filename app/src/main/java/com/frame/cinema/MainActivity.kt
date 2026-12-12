@@ -627,8 +627,8 @@ private fun FrameNativeApp(
     LaunchedEffect(repository) {
         // Load only the active library data at startup. Record history and review
         // tables are deferred until the user actually opens the Records page.
-        val startup = libraryRefreshCoordinator.loadStartup(repository)
-        videos = startup.videos
+        videos = libraryRefreshCoordinator.loadLibraryVideos(repository)
+        val startup = libraryRefreshCoordinator.loadStartupMetadata(repository)
         val storedCategories = startup.categories
         weeklyWatchTimeMs = startup.weeklyWatchTimeMs
         val orderedCategories = listOf("我的最爱") +
@@ -997,6 +997,7 @@ private fun FrameNativeApp(
     fun refresh() {
         scope.launch {
             val snapshot = libraryRefreshCoordinator.refresh(repository, includeRecords = recordsDataLoaded)
+                ?: return@launch
             val storedCategories = snapshot.library.categories
             videos = snapshot.library.videos
             weeklyWatchTimeMs = snapshot.library.weeklyWatchTimeMs
