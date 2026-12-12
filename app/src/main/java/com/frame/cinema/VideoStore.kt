@@ -390,25 +390,26 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 }
             }
 
-            val videos = if (
+            if (
                 cachedVideos != null && cacheState != null &&
-                (dirtyIds.isNotEmpty() || cacheState.first == cacheState.second)
+                dirtyIds.isEmpty() && cacheState.first == cacheState.second
             ) {
-                if (dirtyIds.isEmpty()) {
-                    cachedVideos
-                } else {
-                    val latestById = cachedVideos.associateByTo(linkedMapOf()) { it.id }
-                    dirtyIds.forEach { id ->
-                        val latest = db.rawQuery(
-                            "SELECT * FROM videos WHERE id = ? AND is_in_library != 0 LIMIT 1",
-                            arrayOf(id.toString())
-                        ).use { cursor ->
-                            if (cursor.moveToFirst()) cursor.toVideoItem() else null
-                        }
-                        if (latest == null) latestById.remove(id) else latestById[id] = latest
+                db.setTransactionSuccessful()
+                return cachedVideos
+            }
+
+            val videos = if (cachedVideos != null && cacheState != null && dirtyIds.isNotEmpty()) {
+                val latestById = cachedVideos.associateByTo(linkedMapOf()) { it.id }
+                dirtyIds.forEach { id ->
+                    val latest = db.rawQuery(
+                        "SELECT * FROM videos WHERE id = ? AND is_in_library != 0 LIMIT 1",
+                        arrayOf(id.toString())
+                    ).use { cursor ->
+                        if (cursor.moveToFirst()) cursor.toVideoItem() else null
                     }
-                    latestById.values.sortedByDescending { it.addedAt }
+                    if (latest == null) latestById.remove(id) else latestById[id] = latest
                 }
+                latestById.values.sortedByDescending { it.addedAt }
             } else {
                 db.rawQuery(
                     "SELECT * FROM videos WHERE is_in_library != 0 ORDER BY added_at DESC",
