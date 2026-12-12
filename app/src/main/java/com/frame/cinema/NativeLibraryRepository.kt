@@ -329,7 +329,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun addMovieReview(videoId: Long, title: String, content: String): Long? = withMutation {
         val cleanContent = content.trim()
-        val video = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation null
+        val video = store.videoById(videoId) ?: return@withMutation null
         if (cleanContent.isEmpty()) return@withMutation null
         val reviewCoverPath = video.thumbPath?.let { sourcePath ->
             runCatching {
@@ -414,7 +414,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun addTimestampReview(videoId: Long, content: String, playbackPositionMs: Long): Boolean = withMutation {
         val text = content.trim()
-        if (text.isEmpty() || store.allVideos().none { it.id == videoId }) return@withMutation false
+        if (text.isEmpty() || !store.containsVideo(videoId)) return@withMutation false
         store.addReview(
             videoId = videoId,
             content = text,
@@ -474,7 +474,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun updateVideoRating(id: Long, rating: Float) = withMutation {
         val normalizedRating = rating.coerceIn(0f, 5f)
-        store.allVideos().firstOrNull { it.id == id }?.let { video ->
+        store.videoById(id)?.let { video ->
             store.updateMetadata(video.copy(rating = normalizedRating))
         }
         store.updateMovieReviewRating(id, normalizedRating)
@@ -641,10 +641,10 @@ class NativeLibraryRepository(context: Context) {
                         try {
                             // Keep extraction, identity validation and update indivisible with cache cleanup/restore.
                             val metadata = ThumbnailStore.createVideoMetadata(app, uri, id)
-                            val current = store.allVideos().firstOrNull { it.id == id }
+                            val current = store.videoById(id)
                             if (current != null && current.uri == uri.toString()) {
                                 store.updateImportedMediaMetadata(id, metadata.thumbnailPath, metadata.durationMs)
-                                val updated = store.allVideos().firstOrNull { it.id == id && it.uri == uri.toString() }
+                                val updated = store.videoById(id)?.takeIf { it.uri == uri.toString() }
                                 if (updated?.thumbPath != metadata.thumbnailPath) {
                                     ThumbnailStore.delete(app, metadata.thumbnailPath)
                                 } else {
@@ -673,7 +673,7 @@ class NativeLibraryRepository(context: Context) {
      * Notes, reviews, rating, details, watch timeline and cover remain attached to the same ID.
      */
     fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
-        val current = store.allVideos().firstOrNull { it.id == videoId } ?: return@withMutation false
+        val current = store.videoById(videoId) ?: return@withMutation false
         if (sameDocumentIdentity(app.contentResolver, Uri.parse(current.uri), newUri)) return@withMutation false
         if (store.allVideos().any {
                 it.id != videoId && sameDocumentIdentity(app.contentResolver, Uri.parse(it.uri), newUri)
@@ -873,7 +873,7 @@ class NativeLibraryRepository(context: Context) {
                 directory = directory.findFile(segment) ?: return emptyList()
             }
             val siblings = directory.listFiles()
-            val storedVideoUri = store.allVideos().firstOrNull { it.id == videoId }?.uri
+            val storedVideoUri = store.videoById(videoId)?.uri
             val actualVideoName = siblings.firstOrNull { storedVideoUri != null && sameDocument(it.uri, Uri.parse(storedVideoUri)) }?.name ?: videoName
             val baseName = actualVideoName.substringBeforeLast('.', actualVideoName).trim()
             siblings
@@ -1079,25 +1079,25 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun rename(id: Long, name: String) = withMutation {
-        store.allVideos().firstOrNull { it.id == id }?.let {
+        store.videoById(id)?.let {
             store.updateMetadata(it.copy(name = name, nameManuallyEdited = true))
         }
     }
 
     fun favorite(id: Long) = withMutation {
-        store.allVideos().firstOrNull { it.id == id }?.let {
+        store.videoById(id)?.let {
             store.updateMetadata(it.copy(isFav = !it.isFav))
         }
     }
 
     fun moveCategory(id: Long, category: String) = withMutation {
-        store.allVideos().firstOrNull { it.id == id }?.let {
+        store.videoById(id)?.let {
             store.updateMetadata(it.copy(category = category))
         }
     }
 
     fun updateCover(id: Long, source: Uri): Boolean = withMutation {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return@withMutation false
+        val item = store.videoById(id) ?: return@withMutation false
         val path = ThumbnailStore.saveCustomCover(app, source, id) ?: return@withMutation false
         store.updateMetadata(item.copy(thumbPath = path))
         if (item.thumbPath != path) {
@@ -1117,7 +1117,7 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun mediaStoreUriForVideo(id: Long): Uri? {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return null
+        val item = store.videoById(id) ?: return null
         val uri = Uri.parse(item.uri)
         if (uri.authority == MediaStore.AUTHORITY && uri.pathSegments.any { it == "video" }) {
             return uri
@@ -1135,7 +1135,7 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun deleteFolderVideo(id: Long): Boolean = withMutation {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return@withMutation false
+        val item = store.videoById(id) ?: return@withMutation false
         val source = store.videoFolderSource(id) ?: return@withMutation false
         val treeUri = Uri.parse(source.treeUri)
         val hasWritePermission = app.contentResolver.persistedUriPermissions.any {
