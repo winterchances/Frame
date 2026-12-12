@@ -1246,19 +1246,21 @@ class VideoStoreIntegrationTest {
                 videoId = 141L,
                 content = "视频随记",
                 rating = 0f,
-                createdAt = 300L
+                createdAt = 300L,
+                coverPath = "/covers/video-note.jpg"
             )
             val movieReviewId = store.addStandaloneMovieReview(rootId, "记录标题", "独立影评", 400L)
             store.addMovieReview(141L, "影片", "视频影评", 500L, "/covers/movie.jpg", 4f)
 
             assertEquals(rootId, store.reviewById(rootId)?.id)
             assertEquals(listOf(childId), store.reviewsByStandaloneGroupId(rootId).map { it.id })
-            assertEquals(listOf("/covers/root.jpg"), store.reviewCoverPathsForVideo(-1L))
+            assertEquals(listOf("/covers/video-note.jpg"), store.reviewCoverPathsForVideo(141L))
             assertEquals(movieReviewId, store.movieReviewByStandaloneReviewId(rootId)?.id)
             assertEquals(movieReviewId, store.movieReviewById(movieReviewId)?.id)
             assertEquals(listOf("/covers/movie.jpg"), store.movieReviewCoverPathsForVideo(141L))
             assertTrue(store.isAssetPathReferenced("/covers/root.jpg"))
             assertTrue(store.isAssetPathReferenced("/covers/movie.jpg"))
+            assertTrue(store.isAssetPathReferenced("/covers/video-note.jpg"))
             assertFalse(store.isAssetPathReferenced("/covers/unused.jpg"))
             assertEquals("视频随记", store.reviewById(videoReviewId)?.content)
         } finally {
