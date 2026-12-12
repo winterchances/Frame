@@ -44,6 +44,7 @@ import java.util.Locale
 internal fun VideoRecordCard(
     video: VideoItem,
     recordTitle: String,
+    ratingVideo: VideoItem,
     entries: List<ReviewEntry>,
     completed: Boolean,
     expanded: Boolean,
@@ -127,9 +128,9 @@ internal fun VideoRecordCard(
                     )
                     Spacer(Modifier.weight(1f))
                     RatingStars(
-                        video.rating,
+                        ratingVideo.rating,
                         14.dp,
-                        onRate = { onRateVideo(video, it) },
+                        onRate = { onRateVideo(ratingVideo, it) },
                         spacing = 1.dp,
                         modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
                     )
