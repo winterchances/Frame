@@ -163,7 +163,7 @@ object VideoFilenameParser {
             val groups = match.groupValues
             when (index) {
                 0, 1 -> {
-                    season = groups[1].toDoubleOrNull()
+                    season = groups[1].toIntOrNull()
                     episodeStart = groups[2].toDoubleOrNull()
                     episodeEnd = groups.getOrNull(3)?.toDoubleOrNull() ?: episodeStart
                 }
