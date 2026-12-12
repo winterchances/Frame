@@ -391,7 +391,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             }
 
             val videos = if (
-                cachedVideos != null &&
+                cachedVideos != null && cacheState != null &&
                 (dirtyIds.isNotEmpty() || cacheState.first == cacheState.second)
             ) {
                 if (dirtyIds.isEmpty()) {
