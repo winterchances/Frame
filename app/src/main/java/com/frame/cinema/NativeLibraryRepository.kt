@@ -546,7 +546,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun importUris(
         uris: List<Uri>,
-        onMetadataReady: () -> Unit = {},
+        onMetadataReady: (Long) -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
     ): Int = dataMutationLock.write {
         if (!beginImport()) return@write 0
@@ -559,7 +559,7 @@ class NativeLibraryRepository(context: Context) {
 
     private fun importUrisInternal(
         uris: List<Uri>,
-        onMetadataReady: () -> Unit,
+        onMetadataReady: (Long) -> Unit,
         folderSources: Map<String, VideoFolderSource>
     ): Int {
         var added = 0
@@ -649,7 +649,7 @@ class NativeLibraryRepository(context: Context) {
                 }
                 if (metadataWasStored) {
                     Handler(Looper.getMainLooper()).post {
-                        if (!closed) onMetadataReady()
+                        if (!closed) onMetadataReady(id)
                     }
                 }
             }
@@ -728,7 +728,7 @@ class NativeLibraryRepository(context: Context) {
         true
     }
 
-    fun importFolder(treeUri: Uri, onMetadataReady: () -> Unit = {}): Int = dataMutationLock.write {
+    fun importFolder(treeUri: Uri, onMetadataReady: (Long) -> Unit = {}): Int = dataMutationLock.write {
         if (!beginImport()) return@write 0
         try {
             importFolderInternal(treeUri, onMetadataReady)
@@ -737,7 +737,7 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    private fun importFolderInternal(treeUri: Uri, onMetadataReady: () -> Unit): Int {
+    private fun importFolderInternal(treeUri: Uri, onMetadataReady: (Long) -> Unit): Int {
         val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val readWritePersisted = runCatching {
             app.contentResolver.takePersistableUriPermission(treeUri, requestedFlags)
