@@ -216,11 +216,12 @@ class NativeLibraryRepository(context: Context) {
     fun backupMovieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
     fun categories(): List<String> = store.categories()
 
-    internal fun loadUiSnapshot(): NativeLibraryUiSnapshot {
+    internal fun loadUiSnapshot(): NativeLibraryUiSnapshot = withConsistentRead {
         // The UI snapshot needs both the filtered library and the complete
         // record-video collection. Read the videos table once and derive both.
+        // Keep the related tables consistent while the snapshot is assembled.
         val allVideos = store.allVideos()
-        return NativeLibraryUiSnapshot(
+        NativeLibraryUiSnapshot(
             videos = allVideos.filter { it.isInLibrary != false },
             recordVideos = allVideos,
             reviews = reviews(),
