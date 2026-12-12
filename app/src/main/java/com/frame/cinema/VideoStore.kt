@@ -290,17 +290,21 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             snapshot_json TEXT
         )""".trimIndent())
         db.execSQL("INSERT OR IGNORE INTO library_cache_state(id, revision, snapshot_revision, snapshot_json) VALUES(1, 1, -1, NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS library_cache_dirty (video_id INTEGER PRIMARY KEY NOT NULL)")
         db.execSQL("""CREATE TRIGGER IF NOT EXISTS videos_library_cache_insert
             AFTER INSERT ON videos BEGIN
                 UPDATE library_cache_state SET revision = revision + 1 WHERE id = 1;
+                INSERT OR REPLACE INTO library_cache_dirty(video_id) VALUES(NEW.id);
             END""".trimIndent())
         db.execSQL("""CREATE TRIGGER IF NOT EXISTS videos_library_cache_update
             AFTER UPDATE ON videos BEGIN
                 UPDATE library_cache_state SET revision = revision + 1 WHERE id = 1;
+                INSERT OR REPLACE INTO library_cache_dirty(video_id) VALUES(NEW.id);
             END""".trimIndent())
         db.execSQL("""CREATE TRIGGER IF NOT EXISTS videos_library_cache_delete
             AFTER DELETE ON videos BEGIN
                 UPDATE library_cache_state SET revision = revision + 1 WHERE id = 1;
+                INSERT OR REPLACE INTO library_cache_dirty(video_id) VALUES(OLD.id);
             END""".trimIndent())
     }
 
@@ -351,48 +355,77 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
 
     /**
      * Restores the library list from a database-backed snapshot when its revision
-     * still matches the videos table. Triggers invalidate the snapshot for every
-     * insert, update, or delete, including writes from playback and background work.
-     * The snapshot and its revision live in the same database, so a crash cannot
-     * leave a newer cache paired with older library data.
+     * still matches the videos table. Triggers record changed IDs for every insert,
+     * update, or delete, including playback and background writes. Startup applies
+     * only those row-level deltas instead of rereading the entire videos table.
+     * Snapshot, dirty IDs, and revision share one database transaction.
      */
     @Synchronized fun libraryVideos(): List<VideoItem> {
         val db = writableDatabase
         db.beginTransactionNonExclusive()
         try {
-            val cached = db.rawQuery(
+            val cacheState = db.rawQuery(
                 "SELECT revision, snapshot_revision, snapshot_json FROM library_cache_state WHERE id = 1",
                 null
             ).use { cursor ->
                 if (!cursor.moveToFirst()) null
-                else {
-                    val revision = cursor.getLong(0)
-                    val snapshotRevision = cursor.getLong(1)
-                    val json = if (cursor.isNull(2)) null else cursor.getString(2)
-                    if (revision != snapshotRevision || json.isNullOrBlank()) null
-                    else runCatching {
-                        librarySnapshotGson.fromJson<List<VideoItem>>(json, libraryVideoListType)
-                    }.getOrNull()
-                }
-            }
-            if (cached != null) {
-                db.setTransactionSuccessful()
-                return cached
+                else Triple(
+                    cursor.getLong(0),
+                    cursor.getLong(1),
+                    if (cursor.isNull(2)) null else cursor.getString(2)
+                )
             }
 
-            val videos = db.rawQuery(
-                "SELECT * FROM videos WHERE is_in_library != 0 ORDER BY added_at DESC",
+            val cachedVideos = cacheState?.third?.takeIf { it.isNotBlank() }?.let { json ->
+                runCatching {
+                    librarySnapshotGson.fromJson<List<VideoItem>>(json, libraryVideoListType)
+                }.getOrNull()
+            }
+            val dirtyIds = db.rawQuery(
+                "SELECT video_id FROM library_cache_dirty ORDER BY video_id",
                 null
             ).use { cursor ->
                 buildList {
-                    while (cursor.moveToNext()) add(cursor.toVideoItem())
+                    while (cursor.moveToNext()) add(cursor.getLong(0))
                 }
             }
+
+            val videos = if (
+                cachedVideos != null &&
+                (dirtyIds.isNotEmpty() || cacheState.first == cacheState.second)
+            ) {
+                if (dirtyIds.isEmpty()) {
+                    cachedVideos
+                } else {
+                    val latestById = cachedVideos.associateByTo(linkedMapOf()) { it.id }
+                    dirtyIds.forEach { id ->
+                        val latest = db.rawQuery(
+                            "SELECT * FROM videos WHERE id = ? AND is_in_library != 0 LIMIT 1",
+                            arrayOf(id.toString())
+                        ).use { cursor ->
+                            if (cursor.moveToFirst()) cursor.toVideoItem() else null
+                        }
+                        if (latest == null) latestById.remove(id) else latestById[id] = latest
+                    }
+                    latestById.values.sortedByDescending { it.addedAt }
+                }
+            } else {
+                db.rawQuery(
+                    "SELECT * FROM videos WHERE is_in_library != 0 ORDER BY added_at DESC",
+                    null
+                ).use { cursor ->
+                    buildList {
+                        while (cursor.moveToNext()) add(cursor.toVideoItem())
+                    }
+                }
+            }
+
             val json = librarySnapshotGson.toJson(videos, libraryVideoListType)
             db.execSQL(
                 "UPDATE library_cache_state SET snapshot_revision = revision, snapshot_json = ? WHERE id = 1",
                 arrayOf(json)
             )
+            db.delete("library_cache_dirty", null, null)
             db.setTransactionSuccessful()
             return videos
         } finally {
