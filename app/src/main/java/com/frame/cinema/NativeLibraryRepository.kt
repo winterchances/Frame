@@ -563,9 +563,10 @@ class NativeLibraryRepository(context: Context) {
         folderSources: Map<String, VideoFolderSource>
     ): Int {
         var added = 0
-        val usedIds = store.allVideos().mapTo(mutableSetOf()) { it.id }
+        val knownVideos = store.allVideos().toMutableList()
+        val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            val existing = findExistingVideoForImport(store.allVideos(), uri, app.contentResolver)
+            val existing = findExistingVideoForImport(knownVideos, uri, app.contentResolver)
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
@@ -593,6 +594,8 @@ class NativeLibraryRepository(context: Context) {
                 folderSources[uri.toString()]?.let { store.saveVideoFolderSource(existing.id, it) }
                 if (existing.isInLibrary == false || existing.fileDeleted) {
                     store.updateLibraryState(existing.id, inLibrary = true, fileDeleted = false)
+                    val index = knownVideos.indexOfFirst { it.id == existing.id }
+                    if (index >= 0) knownVideos[index] = existing.copy(isInLibrary = true, fileDeleted = false)
                     added++
                 }
                 return@forEach
@@ -617,6 +620,7 @@ class NativeLibraryRepository(context: Context) {
                 nameManuallyEdited = false
             )
             store.upsert(item)
+            knownVideos += item
             folderSources[uri.toString()]?.let { store.saveVideoFolderSource(id, it) }
             added++
             thumbnailExecutor.execute {
