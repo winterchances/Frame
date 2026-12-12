@@ -95,10 +95,13 @@ internal fun buildRecordsPageData(
     // Group only videos with a confidently parsed episode and work title. Films
     // and ambiguous filenames remain independent cards. The first item in the
     // selected record sort remains the representative card for its work.
+    val identityCache = mutableMapOf<Long, RecordWorkIdentity>()
+    fun identityFor(video: VideoItem): RecordWorkIdentity =
+        identityCache.getOrPut(video.id) { recordWorkIdentity(video) }
     val videosByWork = linkedMapOf<String, MutableList<VideoItem>>()
     val workIdentityByKey = linkedMapOf<String, RecordWorkIdentity>()
     displayVideos.forEach { video ->
-        val identity = recordWorkIdentity(video)
+        val identity = identityFor(video)
         videosByWork.getOrPut(identity.key) { mutableListOf() }.add(video)
         workIdentityByKey.putIfAbsent(identity.key, identity)
     }
@@ -213,12 +216,12 @@ internal fun buildRecordsPageData(
     val recordGroupVideos = recordItems.mapNotNull { it.first }
     val videoById = videos.associateBy { it.id }
     val recordedWorkKeys = buildSet {
-        videos.filter { it.rating > 0f }.forEach { add(recordWorkIdentity(it).key) }
+        videos.filter { it.rating > 0f }.forEach { add(identityFor(it).key) }
         reviews.mapNotNull { it.videoId }.forEach { id ->
-            videoById[id]?.let { add(recordWorkIdentity(it).key) } ?: add("video:" + id)
+            videoById[id]?.let { add(identityFor(it).key) } ?: add("video:" + id)
         }
         movieReviews.filter { it.standaloneReviewId == null }.forEach { review ->
-            videoById[review.videoId]?.let { add(recordWorkIdentity(it).key) } ?: add("video:" + review.videoId)
+            videoById[review.videoId]?.let { add(identityFor(it).key) } ?: add("video:" + review.videoId)
         }
     }
     val recordedWorksCount = recordedWorkKeys.size +
