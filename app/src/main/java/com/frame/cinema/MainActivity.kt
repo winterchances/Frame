@@ -1702,10 +1702,12 @@ private fun FrameNativeApp(
                                             onRate = { rating ->
                                                 if (movieReviewStandaloneId != null) {
                                                     recordMutationCoordinator.updateStandaloneReviewRating(movieReviewStandaloneId!!, rating)
+                                                    refreshReviews()
                                                 } else {
                                                     repository.updateVideoRating(reviewVideo.id, rating)
+                                                    refreshVideo(reviewVideo.id)
+                                                    refreshMovieReviews()
                                                 }
-                                                refresh()
                                             },
                                             onExport = {
                                                 scope.launch {
@@ -2599,7 +2601,7 @@ private fun FrameNativeApp(
                                                 groupId = groupId,
                                                 content = editReview
                                             )
-                                            if (saved) { refresh(); sheet = SheetType.NONE }
+                                            if (saved) { refreshReviews(); sheet = SheetType.NONE }
                                         } else Modifier),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -2680,7 +2682,7 @@ private fun FrameNativeApp(
                                             coverUri = editReviewCoverUri,
                                             coverPath = editReviewCoverPath
                                         )
-                                        if (saved) { refresh(); sheet = SheetType.NONE }
+                                        if (saved) { refreshReviews(); refreshMovieReviews(); sheet = SheetType.NONE }
                                     } else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -2688,7 +2690,7 @@ private fun FrameNativeApp(
                             }
                             if (editReviewId != null) {
                                 Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                    editReviewId?.let(recordMutationCoordinator::deleteReview); refresh(); sheet = SheetType.NONE
+                                    editReviewId?.let(recordMutationCoordinator::deleteReview); refreshReviews(); refreshMovieReviews(); sheet = SheetType.NONE
                                 }, contentAlignment = Alignment.Center) {
                                     Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 }
@@ -2920,9 +2922,13 @@ private fun FrameNativeApp(
                                 pendingRecordCardHideId?.let { videoId ->
                                     recordMutationCoordinator.deleteVideoRecordCards(pendingRecordCardWorkVideoIds + videoId, recordCardVisibilityState)
                                 }
+                                val affectedVideoIds = pendingRecordCardWorkVideoIds + listOfNotNull(pendingRecordCardHideId)
+                                affectedVideoIds.forEach { recordMutationCoordinator.deleteVideoRecordCard(it, recordCardVisibilityState) }
                                 pendingRecordCardHideId = null
                                 pendingRecordCardWorkVideoIds = emptyList()
-                                refresh()
+                                refreshReviews()
+                                refreshMovieReviews()
+                                affectedVideoIds.forEach(::refreshVideo)
                                 sheet = SheetType.NONE
                             },
                             onCancel = {
@@ -2955,7 +2961,7 @@ private fun FrameNativeApp(
                                         } else if (repository.deleteFolderVideo(videoId)) {
                                             if (repository.markLocalVideoDeleted(videoId)) {
                                                 pendingLocalVideoDeleteId = null
-                                                refresh()
+                                                refreshVideo(videoId)
                                                 notify("本地视频已删除，观影记录已保留")
                                             } else {
                                                 pendingLocalVideoDeleteId = null
@@ -3074,7 +3080,8 @@ private fun FrameNativeApp(
                                 videos.filter { it.category == target }.forEach { repository.update(it.copy(category = "全部分类")) }
                                 if (category == target) category = "全部"
                                 pendingCategoryDelete = null
-                                refresh()
+                                refreshVideos()
+                                refreshCategories()
                             }
                             sheet = SheetType.NONE
                         }
@@ -3221,11 +3228,12 @@ private fun FrameNativeApp(
                                             val standaloneId = videoDetailsStandaloneReviewId
                                             if (standaloneId != null) {
                                                 recordMutationCoordinator.updateStandaloneReviewDetails(standaloneId, json)
+                                                refreshReviews()
                                             } else {
                                                 repository.update(detailVideo.copy(detailsJson = json))
+                                                refreshVideo(detailVideo.id)
                                             }
                                             videoDetailsTarget = detailVideo.copy(detailsJson = json)
-                                            refresh()
                                             videoDetailsTagInput = ""
                                             videoDetailsEditing = false
                                             sheetKeyboardUp = false
