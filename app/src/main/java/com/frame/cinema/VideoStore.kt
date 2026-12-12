@@ -318,7 +318,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         fileDeleted = getInt(getColumnIndexOrThrow("file_deleted")) != 0
     )
 
-    @Synchronized fun libraryVideos(): List<VideoItem> = allVideos().filter { it.isInLibrary != false }
+    @Synchronized fun libraryVideos(): List<VideoItem> = readableDatabase.rawQuery(
+        "SELECT * FROM videos WHERE is_in_library != 0 ORDER BY added_at DESC",
+        null
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) add(cursor.toVideoItem())
+        }
+    }
 
     @Synchronized fun clearRecentTimestamp(id: Long) {
         writableDatabase.update(
