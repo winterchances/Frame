@@ -1187,9 +1187,9 @@ private fun FrameNativeApp(
                     repository.importUris(uris, onMetadataReady = { videoId -> refreshVideo(videoId) })
                 }
             }
-            result.onSuccess { count ->
-                refreshLibraryData()
-                notify("已导入 $count 个视频")
+            result.onSuccess { imported ->
+                applyCachedVideoUpdates(imported.videos)
+                notify("已导入 ${imported.addedCount} 个视频")
             }.onFailure { error ->
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 Log.e("Frame", "Unable to import selected videos", error)
@@ -1205,9 +1205,9 @@ private fun FrameNativeApp(
                     repository.importUris(uris, onMetadataReady = { videoId -> refreshVideo(videoId) })
                 }
             }
-            result.onSuccess { count ->
-                refreshLibraryData()
-                notify("已从相册导入 $count 个视频")
+            result.onSuccess { imported ->
+                applyCachedVideoUpdates(imported.videos)
+                notify("已从相册导入 ${imported.addedCount} 个视频")
             }.onFailure { error ->
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 Log.e("Frame", "Unable to import gallery videos", error)
@@ -1224,9 +1224,9 @@ private fun FrameNativeApp(
                         repository.importFolder(uri) { videoId -> refreshVideo(videoId) }
                     }
                 }
-                result.onSuccess { count ->
-                    refreshLibraryData()
-                    notify("已扫描并导入 $count 个视频")
+                result.onSuccess { imported ->
+                    applyCachedVideoUpdates(imported.videos)
+                    notify("已扫描并导入 ${imported.addedCount} 个视频")
                 }.onFailure { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
                     Log.e("Frame", "Unable to scan selected video folder", error)
