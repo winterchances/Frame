@@ -36,6 +36,15 @@ import kotlin.concurrent.write
  */
 data class CacheCleanupResult(val deletedFiles: Int, val freedBytes: Long)
 
+internal data class NativeLibraryUiSnapshot(
+    val videos: List<VideoItem>,
+    val recordVideos: List<VideoItem>,
+    val reviews: List<ReviewEntry>,
+    val movieReviews: List<MovieReviewEntry>,
+    val categories: List<String>,
+    val weeklyWatchTimeMs: Long
+)
+
 /**
  * Removes temporary cache contents without traversing symbolic links.
  * A linked cache root is left untouched; nested links are removed as links only.
@@ -198,6 +207,15 @@ class NativeLibraryRepository(context: Context) {
     } }
     fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
     fun categories(): List<String> = store.categories()
+
+    fun loadUiSnapshot(): NativeLibraryUiSnapshot = NativeLibraryUiSnapshot(
+        videos = videos(),
+        recordVideos = backupVideos(),
+        reviews = reviews(),
+        movieReviews = movieReviews(),
+        categories = categories(),
+        weeklyWatchTimeMs = weeklyWatchTimeMs()
+    )
     fun backupWatchTimes(): List<BackupWatchTime> {
         flushWatchTime()
         return store.allWatchTimes()
