@@ -86,7 +86,7 @@ internal fun episodeBadgeText(video: VideoItem): String? {
 
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */
 object VideoFilenameParser {
-    private val extensionRegex = Regex("""\.[A-Za-z0-9]{1,8}$""")
+    private val extensionRegex = Regex("""\.(?=[A-Za-z0-9]{1,8}$)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,8}$""")
     private val separatorRegex = Regex("""[\s._\-–—()\[\]{}]+""")
     private val cleanupRegex = Regex("""^[\s._\-–—()\[\]{}]+|[\s._\-–—()\[\]{}]+$""")
 
