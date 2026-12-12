@@ -81,6 +81,30 @@ internal fun episodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? 
     return metadata
 }
 
+internal data class ManualVideoTitleUpdate(
+    val name: String,
+    val filenameMetadataJson: String?
+)
+
+/**
+ * Removes a recognized episode token from a manually edited display title.
+ * If the edit contains no episode, preserve the imported episode metadata so
+ * renaming only the display title does not discard a known episode number.
+ */
+internal fun prepareManualVideoTitleUpdate(
+    enteredName: String,
+    existingFilenameMetadataJson: String?
+): ManualVideoTitleUpdate {
+    val parsed = VideoFilenameParser.parse(enteredName)
+    if (parsed?.metadata?.episodeStart?.let { it > 0.0 } != true) {
+        return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
+    }
+    return ManualVideoTitleUpdate(
+        name = parsed.displayTitle,
+        filenameMetadataJson = filenameMetadataGson.toJson(parsed.metadata)
+    )
+}
+
 private fun parseEpisodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? {
     if (video.nameManuallyEdited) {
         val editedTitleMetadata = VideoFilenameParser.parse(video.name)?.metadata
@@ -94,7 +118,12 @@ private fun parseEpisodeMetadataForVideo(video: VideoItem): ParsedFilenameMetada
                 filenameMetadataGson.fromJson(json, ParsedFilenameMetadata::class.java)
             }.getOrNull()
         }
-    if (storedMetadata?.episodeStart != null) return storedMetadata
+    if (storedMetadata != null) {
+        if (storedMetadata.episodeStart != null) return storedMetadata
+        val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+        if (!VideoFilenameParser.containsEpisodeMarker(sourceName)) return storedMetadata
+        return VideoFilenameParser.parse(sourceName)?.metadata ?: storedMetadata
+    }
 
     val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
     return VideoFilenameParser.parse(sourceName)?.metadata
@@ -190,6 +219,9 @@ object VideoFilenameParser {
         Regex("""第\s*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?\s*集"""),
         Regex("""(?<![\d.])(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?\s*集""")
     )
+
+    internal fun containsEpisodeMarker(fileName: String): Boolean =
+        episodePatterns.any { it.containsMatchIn(fileName) }
 
     fun parse(fileName: String): ParsedVideoFilename? {
         val baseName = extensionRegex.replace(fileName.trim(), "")
