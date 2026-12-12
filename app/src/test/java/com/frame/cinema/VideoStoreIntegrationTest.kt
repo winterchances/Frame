@@ -482,6 +482,20 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun libraryVideosOnlyMaterializesRowsCurrentlyInTheLibrary() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(video(150L).copy(isInLibrary = true))
+            store.upsert(video(151L).copy(isInLibrary = false))
+
+            assertEquals(listOf(150L), store.libraryVideos().map { it.id })
+            assertEquals(setOf(150L, 151L), store.allVideos().map { it.id }.toSet())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun clearingRecentAlsoResetsVideosCurrentlyOutsideTheLibrary() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
