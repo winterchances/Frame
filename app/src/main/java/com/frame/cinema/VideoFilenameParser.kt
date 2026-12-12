@@ -96,7 +96,8 @@ internal fun prepareManualVideoTitleUpdate(
     existingFilenameMetadataJson: String?
 ): ManualVideoTitleUpdate {
     val parsed = VideoFilenameParser.parse(enteredName)
-    if (parsed?.metadata?.episodeStart?.let { it > 0.0 } != true) {
+        ?: return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
+    if (parsed.metadata.episodeStart?.let { it > 0.0 } != true) {
         return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
     }
     return ManualVideoTitleUpdate(
