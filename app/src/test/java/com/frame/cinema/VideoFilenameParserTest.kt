@@ -75,6 +75,21 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun episodeBadgeCacheInvalidatesWhenManualTitleFlagChanges() {
+        val imported = videoWithMetadata(
+            """{"chineseTitle":"测试作品","episodeStart":2,"episodeEnd":2}"""
+        ).copy(
+            name = "测试作品 EP2.5",
+            originalFileName = "测试作品EP02.mkv",
+            nameManuallyEdited = false
+        )
+        assertEquals("EP2", episodeBadgeText(imported))
+
+        val manuallyEdited = imported.copy(nameManuallyEdited = true)
+        assertEquals("EP2.5", episodeBadgeText(manuallyEdited))
+    }
+
+    @Test
     fun decimalEpisodesAndDecimalRangesAreParsedAndDisplayed() {
         val single = VideoFilenameParser.parse("作品 EP2.5.mkv")!!
         assertEquals(2.5, single.metadata.episodeStart)
