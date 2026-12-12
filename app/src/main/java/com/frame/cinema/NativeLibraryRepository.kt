@@ -824,7 +824,7 @@ class NativeLibraryRepository(context: Context) {
         val persistedPermission = app.contentResolver.persistedUriPermissions.firstOrNull { it.uri == treeUri }
         if (persistedPermission?.isReadPermission != true) {
             Log.e("Frame", "Skipping folder import because persistent read permission was not granted")
-            return 0
+            return NativeLibraryImportResult(0, emptyList())
         }
         Log.i(
             "Frame",
@@ -832,7 +832,7 @@ class NativeLibraryRepository(context: Context) {
                 "write=${persistedPermission.isWritePermission}, " +
                 "readWritePersisted=$readWritePersisted"
         )
-        val root = DocumentFile.fromTreeUri(app, treeUri) ?: return 0
+        val root = DocumentFile.fromTreeUri(app, treeUri) ?: return NativeLibraryImportResult(0, emptyList())
         val files = mutableListOf<Uri>()
         val folderSources = mutableMapOf<String, VideoFolderSource>()
         fun collect(directory: DocumentFile, relativePath: String) {
