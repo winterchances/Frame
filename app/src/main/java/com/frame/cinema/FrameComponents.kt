@@ -524,8 +524,7 @@ internal fun Thumbnail(video: VideoItem, modifier: Modifier = Modifier, contentS
         initialValue = null,
         key1 = video.filenameMetadataJson,
         key2 = video.originalFileName,
-        key3 = video.name,
-        key4 = video.nameManuallyEdited
+        key3 = video.name to video.nameManuallyEdited
     ) {
         value = withContext(Dispatchers.Default) {
             episodeBadgeText(video)
