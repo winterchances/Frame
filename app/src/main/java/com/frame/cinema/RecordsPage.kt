@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 internal fun RecordsPage(
     hazeState: HazeState,
     listState: LazyListState,
+    pageData: RecordsPageData,
     videos: List<VideoItem>,
     hiddenVideoIds: Set<Long>,
     hiddenStandaloneReviewIds: Set<Long>,
@@ -190,18 +191,6 @@ internal fun RecordsPage(
             }
         }
     }
-    val pageData = remember(videos, hiddenVideoIds, hiddenStandaloneReviewIds, reviews, movieReviews, targetReviewId, sortMode, sortDirection) {
-        buildRecordsPageData(
-            videos = videos,
-            hiddenVideoIds = hiddenVideoIds,
-            hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
-            reviews = reviews,
-            movieReviews = movieReviews,
-            targetReviewId = targetReviewId,
-            sortMode = sortMode,
-            sortDirection = sortDirection
-        )
-    }
     val reviewsByVideo = pageData.reviewsByVideo
     val movieReviewsByVideo = pageData.movieReviewsByVideo
     val movieReviewsByStandalone = pageData.movieReviewsByStandalone
@@ -212,7 +201,9 @@ internal fun RecordsPage(
     val recordTitlesByCardId = pageData.recordTitlesByCardId
     val movieReviewCountsByRecordCard = pageData.movieReviewCountsByRecordCard
     val sortedReviewsByStandaloneGroup = pageData.sortedReviewsByStandaloneGroup
-    val targetReviewStandaloneGroupId = pageData.targetReviewStandaloneGroupId
+    val targetReviewStandaloneGroupId = targetReviewId?.let { id ->
+        reviews.firstOrNull { it.id == id }?.standaloneGroupId
+    }
     val standaloneReviews = pageData.standaloneReviews
     val recordItems = pageData.recordItems
     val recordGroupVideos = pageData.recordGroupVideos
