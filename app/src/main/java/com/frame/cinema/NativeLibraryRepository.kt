@@ -180,43 +180,36 @@ class NativeLibraryRepository(context: Context) {
         }
         review.copy(coverPath = safeCover)
     }
-    fun movieReviewById(id: Long): MovieReviewEntry? = withMutation {
-        store.movieReviewById(id)?.let(::snapshotMovieReview)
-    }
+    fun movieReviewById(id: Long): MovieReviewEntry? = store.movieReviewById(id)
 
-    fun movieReviews(): List<MovieReviewEntry> = withMutation {
-        store.allMovieReviews().map(::snapshotMovieReview)
-    }
+    fun movieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
 
-    private fun snapshotMovieReview(review: MovieReviewEntry): MovieReviewEntry {
-        val snapshotPath = review.coverPath?.let { path ->
-            val source = File(path).takeIf {
-                it.isFile && it.length() in 1..MAX_BACKUP_ASSET_BYTES.toLong() &&
-                    (isOwnedFile(it, "review_covers") || isOwnedFile(it, "video-thumbnails"))
-            } ?: return@let null
-            val alreadyInReviewCovers = isOwnedFile(source, "review_covers")
-            if (alreadyInReviewCovers) {
-                source.absolutePath
-            } else {
-                // Keep the original usable cover if snapshot migration fails.
-                val directory = ensureOwnedDirectory("review_covers")
-                if (directory == null) {
-                    source.absolutePath
-                } else {
-                    runCatching {
-                        source.copyTo(
-                            File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
-                            overwrite = true
-                        ).absolutePath
-                    }.getOrDefault(source.absolutePath)
-                }
-            }
+    /**
+     * Moves legacy movie-review covers out of the video thumbnail directory.
+     * This is intentionally separate from ordinary reads and is run off the UI thread.
+     */
+    fun migrateLegacyMovieReviewCoverSnapshots(): Int = withMutation {
+        val thumbnailDirectory = ownedDirectory("video-thumbnails") ?: return@withMutation 0
+        val prefix = thumbnailDirectory.canonicalPath + File.separator
+        val legacyReviews = store.movieReviewsWithCoverPathPrefix(prefix)
+        var migrated = 0
+        legacyReviews.forEach { review ->
+            val source = review.coverPath?.let(::File) ?: return@forEach
+            if (!source.isFile || source.length() !in 1..MAX_BACKUP_ASSET_BYTES.toLong()) return@forEach
+            val directory = ensureOwnedDirectory("review_covers") ?: return@forEach
+            val destination = runCatching {
+                source.copyTo(
+                    File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
+                    overwrite = false
+                )
+            }.getOrNull() ?: return@forEach
+            store.updateMovieReviewCover(review.id, destination.absolutePath)
+            migrated++
         }
-        if (snapshotPath != review.coverPath) store.updateMovieReviewCover(review.id, snapshotPath)
-        return review.copy(coverPath = snapshotPath)
+        migrated
     }
 
-    fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
+    fun backupMovieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
     fun categories(): List<String> = store.categories()
 
     internal fun loadUiSnapshot(): NativeLibraryUiSnapshot {
