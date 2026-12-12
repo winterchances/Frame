@@ -168,6 +168,7 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun videos(): List<VideoItem> = store.libraryVideos()
+    fun videoById(id: Long): VideoItem? = store.videoById(id)
     fun backupVideos(): List<VideoItem> = store.allVideos()
     fun reviews(): List<ReviewEntry> = store.allReviews()
     fun backupReviews(): List<ReviewEntry> = store.allReviews().map { review ->
@@ -208,14 +209,19 @@ class NativeLibraryRepository(context: Context) {
     fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
     fun categories(): List<String> = store.categories()
 
-    internal fun loadUiSnapshot(): NativeLibraryUiSnapshot = NativeLibraryUiSnapshot(
-        videos = videos(),
-        recordVideos = backupVideos(),
-        reviews = reviews(),
-        movieReviews = movieReviews(),
-        categories = categories(),
-        weeklyWatchTimeMs = weeklyWatchTimeMs()
-    )
+    internal fun loadUiSnapshot(): NativeLibraryUiSnapshot {
+        // The UI snapshot needs both the filtered library and the complete
+        // record-video collection. Read the videos table once and derive both.
+        val allVideos = store.allVideos()
+        return NativeLibraryUiSnapshot(
+            videos = allVideos.filter { it.isInLibrary != false },
+            recordVideos = allVideos,
+            reviews = reviews(),
+            movieReviews = movieReviews(),
+            categories = categories(),
+            weeklyWatchTimeMs = weeklyWatchTimeMs()
+        )
+    }
     fun backupWatchTimes(): List<BackupWatchTime> {
         flushWatchTime()
         return store.allWatchTimes()
