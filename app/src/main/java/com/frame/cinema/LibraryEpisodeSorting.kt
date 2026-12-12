@@ -12,8 +12,8 @@ private data class EpisodeGroupKey(
 private data class EpisodeEntry(
     val video: VideoItem,
     val season: Int,
-    val episodeStart: Int,
-    val episodeEnd: Int,
+    val episodeStart: Double,
+    val episodeEnd: Double,
     val originalIndex: Int
 )
 
