@@ -100,9 +100,26 @@ internal fun prepareManualVideoTitleUpdate(
     if (parsed.metadata.episodeStart?.let { it > 0.0 } != true) {
         return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
     }
+    val existingMetadata = existingFilenameMetadataJson
+        ?.takeIf { it.isNotBlank() }
+        ?.let { json ->
+            runCatching {
+                filenameMetadataGson.fromJson(json, ParsedFilenameMetadata::class.java)
+            }.getOrNull()
+        }
+    val mergedMetadata = parsed.metadata.copy(
+        season = parsed.metadata.season ?: existingMetadata?.season,
+        languageTags = (existingMetadata?.languageTags.orEmpty() + parsed.metadata.languageTags).distinct(),
+        subtitleTags = (existingMetadata?.subtitleTags.orEmpty() + parsed.metadata.subtitleTags).distinct(),
+        technicalInfo = (existingMetadata?.technicalInfo.orEmpty().keys + parsed.metadata.technicalInfo.keys)
+            .associateWith { key ->
+                (existingMetadata?.technicalInfo?.get(key).orEmpty() +
+                    parsed.metadata.technicalInfo[key].orEmpty()).distinct()
+            }
+    )
     return ManualVideoTitleUpdate(
         name = parsed.displayTitle,
-        filenameMetadataJson = filenameMetadataGson.toJson(parsed.metadata)
+        filenameMetadataJson = filenameMetadataGson.toJson(mergedMetadata)
     )
 }
 
