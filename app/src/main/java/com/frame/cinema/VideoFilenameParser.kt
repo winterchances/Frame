@@ -156,8 +156,8 @@ object VideoFilenameParser {
         var remaining = baseName
 
         var season: Int? = null
-        var episodeStart: Int? = null
-        var episodeEnd: Int? = null
+        var episodeStart: Double? = null
+        var episodeEnd: Double? = null
         for ((index, pattern) in episodePatterns.withIndex()) {
             val match = pattern.find(remaining) ?: continue
             val groups = match.groupValues
