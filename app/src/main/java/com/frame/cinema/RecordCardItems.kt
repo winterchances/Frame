@@ -114,11 +114,11 @@ internal fun VideoRecordCard(
                     Modifier.weight(1f).height(106.dp)
                 ) {
                     VideoCardTitle(
-                        video.name,
+                        recordTitle,
                         modifier = Modifier.fillMaxWidth(),
                         fontWeight = FontWeight.Medium,
                         fontSize = 16.sp,
-                        color = if (displayVideoName(video.name) == "未命名") MutedText else MainText,
+                        color = if (displayVideoName(recordTitle) == "未命名") MutedText else MainText,
                         englishFontSize = 14.sp,
                         englishColor = MutedText,
                         lineHeight = 22.sp,
