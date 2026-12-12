@@ -336,6 +336,10 @@ internal fun RecordsPage(
                             val video = recordVideo
                             val entries = sortedReviewsByRecordCard[video.id].orEmpty()
                             val workVideos = recordVideosByCardId[video.id].orEmpty().ifEmpty { listOf(video) }
+                            val ratingVideo = workVideos.firstOrNull { it.rating > 0f } ?: video
+                            val movieReviewVideo = workVideos.maxByOrNull { item ->
+                                movieReviewsByVideo[item.id].orEmpty().maxOfOrNull { it.updatedAt } ?: 0L
+                            } ?: video
                             val completed = video.status == "watched" || video.progress >= 100f
                             val highlightedEntryId = entries.firstOrNull {
                                 it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
@@ -353,6 +357,7 @@ internal fun RecordsPage(
                             VideoRecordCard(
                                 video = video,
                                 recordTitle = recordTitlesByCardId[video.id] ?: video.name,
+                                ratingVideo = ratingVideo,
                                 entries = entries,
                                 completed = completed,
                                 expanded = expanded,
@@ -363,7 +368,7 @@ internal fun RecordsPage(
                                 movieReviewCount = movieReviewCountsByRecordCard[video.id] ?: movieReviewCounts[video.id] ?: 0,
                                 isExporting = exportingReviewVideoId != null,
                                 onRateVideo = onRateVideo,
-                                onOpenMovieReviews = onOpenMovieReviews,
+                                onOpenMovieReviews = { onOpenMovieReviews(movieReviewVideo) },
                                 onPlayVideo = onPlayVideo,
                                 onCreate = onCreate,
                                 onLongRecordCard = onLongRecordCard,
