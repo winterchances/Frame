@@ -87,16 +87,28 @@ internal class RecordMutationCoordinator(
     fun hideVideoRecordCard(
         videoId: Long,
         visibilityState: RecordCardVisibilityState
+    ) = hideVideoRecordCards(listOf(videoId), visibilityState)
+
+    fun hideVideoRecordCards(
+        videoIds: Collection<Long>,
+        visibilityState: RecordCardVisibilityState
     ) {
-        visibilityState.hideVideoCard(videoId)
+        videoIds.filter { it > 0L }.distinct().forEach(visibilityState::hideVideoCard)
     }
 
     fun deleteVideoRecordCard(
         videoId: Long,
         visibilityState: RecordCardVisibilityState
+    ) = deleteVideoRecordCards(listOf(videoId), visibilityState)
+
+    fun deleteVideoRecordCards(
+        videoIds: Collection<Long>,
+        visibilityState: RecordCardVisibilityState
     ) {
-        repository.deleteVideoRecords(videoId)
-        visibilityState.hideVideoCard(videoId)
+        videoIds.filter { it > 0L }.distinct().forEach { videoId ->
+            repository.deleteVideoRecords(videoId)
+            visibilityState.hideVideoCard(videoId)
+        }
     }
 
     fun hideStandaloneRecordCard(
