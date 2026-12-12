@@ -345,12 +345,12 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun addStandaloneMovieReview(standaloneReviewId: Long, content: String): Long? = withMutation {
-        val parent = store.allReviews().firstOrNull {
-            it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
+        val parent = store.reviewById(standaloneReviewId)?.takeIf {
+            it.videoId == null && it.standaloneGroupId == null
         } ?: return@withMutation null
         val cleanContent = content.trim()
         if (cleanContent.isEmpty()) return@withMutation null
-        val existing = store.allMovieReviews().firstOrNull { it.standaloneReviewId == standaloneReviewId }
+        val existing = store.movieReviewByStandaloneReviewId(standaloneReviewId)
         if (existing != null) {
             store.updateMovieReview(existing.id, parent.title.trim(), cleanContent, System.currentTimeMillis())
             return@withMutation existing.id
@@ -364,8 +364,8 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun renameStandaloneReview(standaloneReviewId: Long, title: String): Boolean = withMutation {
-        val entry = store.allReviews().firstOrNull {
-            it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
+        val entry = store.reviewById(standaloneReviewId)?.takeIf {
+            it.videoId == null && it.standaloneGroupId == null
         } ?: return@withMutation false
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return@withMutation false
@@ -375,8 +375,8 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun updateStandaloneReviewDetails(standaloneReviewId: Long, detailsJson: String?): Boolean = withMutation {
-        val parent = store.allReviews().firstOrNull {
-            it.id == standaloneReviewId && it.videoId == null && it.standaloneGroupId == null
+        val parent = store.reviewById(standaloneReviewId)?.takeIf {
+            it.videoId == null && it.standaloneGroupId == null
         } ?: return@withMutation false
         store.updateStandaloneReviewDetails(parent.id, detailsJson)
         true
@@ -393,13 +393,13 @@ class NativeLibraryRepository(context: Context) {
     fun updateMovieReview(id: Long, title: String, content: String): Boolean = withMutation {
         val cleanContent = content.trim()
         if (cleanContent.isEmpty()) return@withMutation false
-        val existing = store.allMovieReviews().firstOrNull { it.id == id } ?: return@withMutation false
+        val existing = store.movieReviewById(id) ?: return@withMutation false
         store.updateMovieReview(id, title.trim(), cleanContent, System.currentTimeMillis())
         true
     }
 
     fun deleteMovieReview(id: Long) = withMutation {
-        val coverPath = store.allMovieReviews().firstOrNull { it.id == id }?.coverPath
+        val coverPath = store.movieReviewById(id)?.coverPath
         store.deleteMovieReview(id)
         deleteOwnedReviewCoverIfUnreferenced(coverPath)
     }
@@ -444,7 +444,7 @@ class NativeLibraryRepository(context: Context) {
     fun addStandaloneChildReview(groupId: Long, content: String): Boolean = withMutation {
         val text = content.trim()
         if (text.isEmpty()) return@withMutation false
-        val parent = store.allReviews().firstOrNull { it.id == groupId && it.videoId == null && it.standaloneGroupId == null }
+        val parent = store.reviewById(groupId)?.takeIf { it.videoId == null && it.standaloneGroupId == null }
             ?: return@withMutation false
         store.addReview(null, text, 0f, System.currentTimeMillis(), standaloneGroupId = parent.id)
         true
@@ -453,7 +453,7 @@ class NativeLibraryRepository(context: Context) {
     fun updateStandaloneChildReview(id: Long, groupId: Long, content: String): Boolean = withMutation {
         val text = content.trim()
         if (text.isEmpty()) return@withMutation false
-        val child = store.allReviews().firstOrNull { it.id == id && it.standaloneGroupId == groupId }
+        val child = store.reviewById(id)?.takeIf { it.standaloneGroupId == groupId }
             ?: return@withMutation false
         store.updateReview(child.id, null, text, 0f, standaloneGroupId = groupId)
         true
@@ -481,28 +481,18 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun deleteVideoRecords(videoId: Long) = withMutation {
-        val reviewCoverPaths = store.allReviews()
-            .filter { it.videoId == videoId }
-            .mapNotNull { it.coverPath }
-        val movieReviewCoverPaths = store.allMovieReviews()
-            .filter { it.videoId == videoId && it.standaloneReviewId == null }
-            .mapNotNull { it.coverPath }
+        val reviewCoverPaths = store.reviewCoverPathsForVideo(videoId)
+        val movieReviewCoverPaths = store.movieReviewCoverPathsForVideo(videoId)
         store.deleteRecordData(videoId)
         (reviewCoverPaths + movieReviewCoverPaths).distinct().forEach(::deleteOwnedReviewCoverIfUnreferenced)
     }
 
     fun deleteReview(id: Long) = withMutation {
-        val entry = store.allReviews().firstOrNull { it.id == id } ?: return@withMutation
+        val entry = store.reviewById(id) ?: return@withMutation
         val isStandaloneRoot = entry.standaloneGroupId == null && entry.videoId == null
-        val childEntries = if (isStandaloneRoot) {
-            store.allReviews().filter { it.standaloneGroupId == id }
-        } else {
-            emptyList()
-        }
+        val childEntries = if (isStandaloneRoot) store.reviewsByStandaloneGroupId(id) else emptyList()
         val movieReviewCoverPaths = if (isStandaloneRoot) {
-            store.allMovieReviews()
-                .filter { it.standaloneReviewId == id }
-                .mapNotNull { it.coverPath }
+            store.movieReviewCoverPathsForStandaloneReview(id)
         } else {
             emptyList()
         }
@@ -515,12 +505,7 @@ class NativeLibraryRepository(context: Context) {
 
     private fun deleteOwnedReviewCoverIfUnreferenced(path: String?) {
         if (path.isNullOrBlank()) return
-        val isReferenced = isReviewCoverReferenced(
-            candidatePath = path,
-            reviewCoverPaths = store.allReviews().map { it.coverPath },
-            movieReviewCoverPaths = store.allMovieReviews().map { it.coverPath },
-            videoThumbnailPaths = store.allVideos().map { it.thumbPath }
-        )
+        val isReferenced = store.isAssetPathReferenced(path)
         if (!isReferenced) deleteOwnedReviewCover(path)
     }
 
@@ -1157,7 +1142,7 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun markLocalVideoDeleted(id: Long): Boolean = withMutation {
-        val item = store.allVideos().firstOrNull { it.id == id } ?: return@withMutation false
+        store.videoById(id) ?: return@withMutation false
         store.updateLibraryState(id, inLibrary = false, fileDeleted = true)
         true
     }
