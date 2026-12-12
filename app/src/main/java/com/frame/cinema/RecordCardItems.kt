@@ -43,6 +43,7 @@ import java.util.Locale
 @Composable
 internal fun VideoRecordCard(
     video: VideoItem,
+    recordTitle: String,
     entries: List<ReviewEntry>,
     completed: Boolean,
     expanded: Boolean,
@@ -244,7 +245,7 @@ internal fun VideoRecordCard(
             expanded = expanded,
             highlightedTextColor = highlightedTextColor,
             targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
-            video = video,
+            videos = recordGroupVideos,
             onEdit = onEdit,
             onPlayEpisode = onPlayVideo,
             onSeekToTimestamp = onSeekToTimestamp
