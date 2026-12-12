@@ -566,6 +566,7 @@ private fun FrameNativeApp(
     var videoDetailsTagInput by videoDetailsUiState.tagInput
     val recordCardVisibilityState = rememberRecordCardVisibilityState(context)
     val recordMutationCoordinator = remember(repository) { RecordMutationCoordinator(repository) }
+    val libraryRefreshCoordinator = remember(repository) { LibraryRefreshCoordinator() }
     val hiddenRecordCardVideoIds by recordCardVisibilityState.hiddenVideoIds
     val hiddenStandaloneReviewIds by recordCardVisibilityState.hiddenStandaloneReviewIds
     val recordPendingActionsUiState = rememberRecordPendingActionsUiState()
@@ -686,11 +687,14 @@ private fun FrameNativeApp(
     val videoById = remember(videos) { videos.associateBy { it.id } }
     val recordVideoById = remember(recordVideos) { recordVideos.associateBy { it.id } }
     val sortedLibraryVideos by produceState(
-        initialValue = emptyList<VideoItem>(),
+        initialValue = videos,
         videos,
         sort,
         sortDirection
     ) {
+        // Keep the current library visible while the more expensive episode-aware
+        // ordering is recalculated off the main thread.
+        value = videos
         value = withContext(Dispatchers.Default) {
             sortLibraryVideos(videos, sort, sortDirection)
         }
@@ -837,12 +841,16 @@ private fun FrameNativeApp(
     }
 
     fun refresh() {
-        videos = repository.videos()
-        recordVideos = repository.backupVideos()
-        reviewEntries = repository.reviews()
-        movieReviewEntries = repository.movieReviews()
-        categories = repository.categories()
-        weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
+        scope.launch {
+            libraryRefreshCoordinator.refresh(repository) { snapshot ->
+                videos = snapshot.videos
+                recordVideos = snapshot.recordVideos
+                reviewEntries = snapshot.reviews
+                movieReviewEntries = snapshot.movieReviews
+                categories = snapshot.categories
+                weeklyWatchTimeMs = snapshot.weeklyWatchTimeMs
+            }
+        }
     }
     fun restoreRecordCard(videoId: Long) {
         recordMutationCoordinator.restoreVideoRecordCard(videoId, recordCardVisibilityState)
