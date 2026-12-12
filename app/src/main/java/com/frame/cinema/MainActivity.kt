@@ -914,6 +914,12 @@ private fun FrameNativeApp(
         }
     }
 
+    fun refreshWeeklyWatchTime() {
+        scope.launch {
+            weeklyWatchTimeMs = withContext(Dispatchers.IO) { repository.weeklyWatchTimeMs() }
+        }
+    }
+
     fun refresh() {
         scope.launch {
             libraryRefreshCoordinator.refresh(repository) { snapshot ->
@@ -2889,11 +2895,11 @@ private fun FrameNativeApp(
                     }
                     SheetType.CLEAR_RECENT -> SheetContent("清空播放记录？") {
                         Text("只清除观看进度，不会删除片库中的视频。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(bottom = 12.dp))
-                        SheetAction("确认清空", danger = true, bottomPadding = 0.dp) { repository.clearRecent(); refreshVideos(); sheet = SheetType.NONE }
+                        SheetAction("确认清空", danger = true, bottomPadding = 0.dp) { repository.clearRecent(); refreshVideos(); refreshWeeklyWatchTime(); sheet = SheetType.NONE }
                     }
                     SheetType.CLEAR_DATA -> Unit
                     SheetType.DELETE_RECENT -> SheetContent("删除这条播放记录？") {
-                        SheetAction("删除播放记录", danger = true, bottomPadding = 0.dp) { selected?.let { repository.deleteRecent(it.id); refreshVideo(it.id) }; sheet = SheetType.NONE }
+                        SheetAction("删除播放记录", danger = true, bottomPadding = 0.dp) { selected?.let { repository.deleteRecent(it.id); refreshVideo(it.id) }; refreshWeeklyWatchTime(); sheet = SheetType.NONE }
                     }
                     SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这部作品的记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
@@ -3635,7 +3641,7 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             scope.launch {
                                 withContext(Dispatchers.IO) { repository.removeFromLibrary(removedId) }
-                                refreshVideos()
+                                refreshVideo(removedId)
                             }
                         }
                         ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
