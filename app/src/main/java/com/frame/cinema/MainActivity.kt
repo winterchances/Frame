@@ -897,12 +897,6 @@ private fun FrameNativeApp(
         }
     }
 
-    fun refreshReviews() {
-        scope.launch {
-            reviewEntries = withContext(Dispatchers.IO) { repository.reviews() }
-        }
-    }
-
     fun refreshReview(reviewId: Long) {
         scope.launch {
             val latestReview = withContext(Dispatchers.IO) { repository.reviewById(reviewId) } ?: return@launch
