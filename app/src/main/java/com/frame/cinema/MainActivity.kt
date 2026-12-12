@@ -2796,7 +2796,7 @@ private fun FrameNativeApp(
                     SheetType.HIDE_RECORD_CARD -> SheetContent("隐藏这张记录卡片？") {
                         SheetAction("隐藏记录卡片", danger = true, bottomPadding = 0.dp) {
                             pendingRecordCardHideId?.let { videoId ->
-                                recordMutationCoordinator.hideVideoRecordCard(videoId, recordCardVisibilityState)
+                                recordMutationCoordinator.hideVideoRecordCard(videoId, contextMenuGroupVideos, recordCardVisibilityState)
                             }
                             pendingRecordCardHideId = null
                             sheet = SheetType.NONE
@@ -2817,7 +2817,7 @@ private fun FrameNativeApp(
                             confirmOnRight = true,
                             onConfirm = {
                                 pendingRecordCardHideId?.let { videoId ->
-                                    recordMutationCoordinator.deleteVideoRecordCard(videoId, recordCardVisibilityState)
+                                    recordMutationCoordinator.deleteVideoRecordCard(videoId, contextMenuGroupVideos, recordCardVisibilityState)
                                 }
                                 pendingRecordCardHideId = null
                                 refresh()
