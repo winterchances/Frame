@@ -2919,11 +2919,8 @@ private fun FrameNativeApp(
                             confirmDanger = true,
                             confirmOnRight = true,
                             onConfirm = {
-                                pendingRecordCardHideId?.let { videoId ->
-                                    recordMutationCoordinator.deleteVideoRecordCards(pendingRecordCardWorkVideoIds + videoId, recordCardVisibilityState)
-                                }
                                 val affectedVideoIds = pendingRecordCardWorkVideoIds + listOfNotNull(pendingRecordCardHideId)
-                                affectedVideoIds.forEach { recordMutationCoordinator.deleteVideoRecordCard(it, recordCardVisibilityState) }
+                                recordMutationCoordinator.deleteVideoRecordCards(affectedVideoIds, recordCardVisibilityState)
                                 pendingRecordCardHideId = null
                                 pendingRecordCardWorkVideoIds = emptyList()
                                 refreshReviews()
