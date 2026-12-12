@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(20, upgradedStore.readableDatabase.version)
+            assertEquals(21, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -199,7 +199,7 @@ class VideoStoreIntegrationTest {
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
             assertEquals(listOf(73L), upgradedStore.libraryVideos().map { it.id })
-            assertEquals(20, upgradedStore.readableDatabase.version)
+            assertEquals(21, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
         }
@@ -210,7 +210,7 @@ class VideoStoreIntegrationTest {
         val newerDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         newerDb.execSQL("CREATE TABLE preserved_data (value TEXT NOT NULL)")
         newerDb.execSQL("INSERT INTO preserved_data(value) VALUES ('keep-me')")
-        newerDb.version = 21
+        newerDb.version = 22
         newerDb.close()
 
         var downgradeRejected = false
@@ -226,7 +226,7 @@ class VideoStoreIntegrationTest {
         assertTrue("SQLiteOpenHelper must reject an unsupported downgrade", downgradeRejected)
         val verifyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         try {
-            assertEquals(21, verifyDb.version)
+            assertEquals(22, verifyDb.version)
             verifyDb.rawQuery("SELECT value FROM preserved_data", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("keep-me", cursor.getString(0))
@@ -1336,50 +1336,34 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
-    fun librarySnapshotSurvivesStoreReopenAndInvalidatesOnVideoWrites() {
-        var store = VideoStore(context)
+    fun upgradingVersion20RemovesPersistentLibraryCacheWithoutChangingVideos() {
+        val initialStore = VideoStore(context)
+        initialStore.upsert(video(203L))
+        initialStore.close()
+
+        val version20Db = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
+        version20Db.execSQL(
+            "CREATE TABLE library_cache_state (id INTEGER PRIMARY KEY, revision INTEGER NOT NULL, snapshot_revision INTEGER NOT NULL, snapshot_json TEXT)"
+        )
+        version20Db.execSQL("CREATE TABLE library_cache_dirty (video_id INTEGER PRIMARY KEY NOT NULL)")
+        version20Db.execSQL(
+            "CREATE TRIGGER videos_library_cache_update AFTER UPDATE ON videos BEGIN INSERT OR REPLACE INTO library_cache_dirty(video_id) VALUES(NEW.id); END"
+        )
+        version20Db.version = 20
+        version20Db.close()
+
+        val upgradedStore = VideoStore(context)
         try {
-            store.upsert(video(201L))
-            store.upsert(video(202L).copy(isInLibrary = false))
-
-            assertEquals(listOf(201L), store.libraryVideos().map { it.id })
-            val initialRevision = store.readableDatabase.rawQuery(
-                "SELECT revision FROM library_cache_state WHERE id = 1",
+            assertEquals(21, upgradedStore.readableDatabase.version)
+            assertEquals(listOf(203L), upgradedStore.libraryVideos().map { it.id })
+            upgradedStore.readableDatabase.rawQuery(
+                "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') AND name LIKE 'library_cache_%' OR name LIKE 'videos_library_cache_%'",
                 null
             ).use { cursor ->
-                assertTrue(cursor.moveToFirst())
-                cursor.getLong(0)
+                assertFalse("The obsolete snapshot tables and triggers must be removed", cursor.moveToFirst())
             }
-
-            store.close()
-            store = VideoStore(context)
-
-            // A new store instance (and therefore a new process-style access path)
-            // can restore the previously persisted snapshot.
-            assertEquals(listOf(201L), store.libraryVideos().map { it.id })
-
-            // Direct SQL updates are covered too; cache invalidation is enforced
-            // by SQLite triggers rather than relying on individual Kotlin callers.
-            store.writableDatabase.execSQL(
-                "UPDATE videos SET name = ? WHERE id = ?",
-                arrayOf("修改后的标题", 201L)
-            )
-            val updatedRevision = store.readableDatabase.rawQuery(
-                "SELECT revision FROM library_cache_state WHERE id = 1",
-                null
-            ).use { cursor ->
-                assertTrue(cursor.moveToFirst())
-                cursor.getLong(0)
-            }
-            assertTrue(updatedRevision > initialRevision)
-            assertEquals("修改后的标题", store.libraryVideos().single().name)
-
-            store.setInLibrary(201L, false)
-            assertTrue(store.libraryVideos().isEmpty())
-            store.setInLibrary(202L, true)
-            assertEquals(listOf(202L), store.libraryVideos().map { it.id })
         } finally {
-            store.close()
+            upgradedStore.close()
         }
     }
 
