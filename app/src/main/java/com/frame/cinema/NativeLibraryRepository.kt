@@ -440,23 +440,24 @@ class NativeLibraryRepository(context: Context) {
         else store.deleteReview(id)
     }
 
-    fun addStandaloneReview(title: String, content: String, rating: Float, coverUri: Uri?): Boolean = withMutation {
+    fun addStandaloneReview(title: String, content: String, rating: Float, coverUri: Uri?): Long? = withMutation {
         val text = content.trim()
-        if (text.isEmpty()) return@withMutation false
+        if (text.isEmpty()) return@withMutation null
         val now = System.currentTimeMillis()
         val id = store.addReview(null, text, rating, now, title.trim(), null)
+        if (id <= 0L) return@withMutation null
         val coverPath = coverUri?.let { saveReviewCover(it, id) }
         if (coverPath != null) store.updateReview(id, null, text, rating, title.trim(), coverPath)
-        true
+        id
     }
 
-    fun addStandaloneChildReview(groupId: Long, content: String): Boolean = withMutation {
+    fun addStandaloneChildReview(groupId: Long, content: String): Long? = withMutation {
         val text = content.trim()
-        if (text.isEmpty()) return@withMutation false
+        if (text.isEmpty()) return@withMutation null
         val parent = store.reviewById(groupId)?.takeIf { it.videoId == null && it.standaloneGroupId == null }
-            ?: return@withMutation false
+            ?: return@withMutation null
         store.addReview(null, text, 0f, System.currentTimeMillis(), standaloneGroupId = parent.id)
-        true
+            .takeIf { it > 0L }
     }
 
     fun updateStandaloneChildReview(id: Long, groupId: Long, content: String): Boolean = withMutation {
