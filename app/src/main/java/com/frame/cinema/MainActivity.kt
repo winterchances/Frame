@@ -862,6 +862,32 @@ private fun FrameNativeApp(
         }
     }
 
+    fun refreshVideo(videoId: Long) {
+        scope.launch {
+            val (latestVideo, latestWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
+                repository.videoById(videoId) to repository.weeklyWatchTimeMs()
+            }
+            if (latestVideo == null) {
+                videos = videos.filterNot { it.id == videoId }
+                recordVideos = recordVideos.filterNot { it.id == videoId }
+            } else {
+                videos = if (latestVideo.isInLibrary == false) {
+                    videos.filterNot { it.id == videoId }
+                } else if (videos.any { it.id == videoId }) {
+                    videos.map { if (it.id == videoId) latestVideo else it }
+                } else {
+                    videos + latestVideo
+                }
+                recordVideos = if (recordVideos.any { it.id == videoId }) {
+                    recordVideos.map { if (it.id == videoId) latestVideo else it }
+                } else {
+                    recordVideos + latestVideo
+                }
+            }
+            weeklyWatchTimeMs = latestWeeklyWatchTimeMs
+        }
+    }
+
     fun refresh() {
         scope.launch {
             libraryRefreshCoordinator.refresh(repository) { snapshot ->
@@ -879,7 +905,7 @@ private fun FrameNativeApp(
     }
     LaunchedEffect(playerVisibility.currentState, playerVisibility.targetState) {
         if (!playerVisibility.currentState && !playerVisibility.targetState && playing != null) {
-            refresh()
+            playing?.id?.let(::refreshVideo)
             playing = null
             playerClosing = false
         }
@@ -1788,7 +1814,7 @@ private fun FrameNativeApp(
                 onEnded = {
                     controlsVisible = true
                     playing?.let { repository.updatePlayback(it.id, player.currentPosition.coerceAtLeast(0L), player.duration.coerceAtLeast(0L), ended = true) }
-                    refresh()
+
                 },
                 onWatchTime = { deltaMs ->
                     playing?.let { repository.recordWatchTime(it.id, deltaMs) }
@@ -3814,7 +3840,7 @@ private fun FrameNativeApp(
                         onEnded = {
                             controlsVisible = true
                             playing?.let { repository.updatePlayback(it.id, player.currentPosition.coerceAtLeast(0L), player.duration.coerceAtLeast(0L), ended = true) }
-                            refresh()
+
                         },
                         onWatchTime = { deltaMs -> playing?.let { repository.recordWatchTime(it.id, deltaMs) } },
                         onFlushWatchTime = { repository.flushWatchTime() },
