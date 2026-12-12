@@ -205,7 +205,7 @@ class NativeLibraryRepository(context: Context) {
                 } else {
                     runCatching {
                         source.copyTo(
-                            File(directory, "movie_review_${review.id}_${UUID.randomUUID()}.jpg"),
+                            File(directory, "movie_review_${UUID.randomUUID()}.jpg"),
                             overwrite = true
                         ).absolutePath
                     }.getOrDefault(source.absolutePath)
