@@ -593,6 +593,7 @@ private fun FrameNativeApp(
     var contextMenuFabBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuOpen by remember { mutableStateOf(false) }
     var recordsDataLoaded by remember { mutableStateOf(false) }
+    val libraryRefreshCoordinator = remember(repository) { LibraryRefreshCoordinator() }
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var recordVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var reviewEntries by remember { mutableStateOf<List<ReviewEntry>>(emptyList()) }
@@ -626,11 +627,10 @@ private fun FrameNativeApp(
     LaunchedEffect(repository) {
         // Load only the active library data at startup. Record history and review
         // tables are deferred until the user actually opens the Records page.
-        videos = withContext(Dispatchers.IO) { repository.videos() }
-        val (storedCategories, loadedWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
-            repository.categories() to repository.weeklyWatchTimeMs()
-        }
-        weeklyWatchTimeMs = loadedWeeklyWatchTimeMs
+        val startup = libraryRefreshCoordinator.loadStartup(repository)
+        videos = startup.videos
+        val storedCategories = startup.categories
+        weeklyWatchTimeMs = startup.weeklyWatchTimeMs
         val orderedCategories = listOf("我的最爱") +
             storedCategories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
             "全部分类"
@@ -641,9 +641,7 @@ private fun FrameNativeApp(
     }
     LaunchedEffect(page) {
         if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
-        val snapshot = withContext(Dispatchers.IO) {
-            repository.loadRecordsPageSnapshot()
-        }
+        val snapshot = libraryRefreshCoordinator.loadRecords(repository)
         recordVideos = snapshot.videos
         reviewEntries = snapshot.reviews
         movieReviewEntries = snapshot.movieReviews
@@ -924,7 +922,7 @@ private fun FrameNativeApp(
 
     fun refreshVideos() {
         scope.launch {
-            val libraryVideos = withContext(Dispatchers.IO) { repository.videos() }
+            val libraryVideos = libraryRefreshCoordinator.loadLibraryVideos(repository)
             videos = libraryVideos
             if (recordsDataLoaded) {
                 val latestById = libraryVideos.associateBy { it.id }
@@ -976,8 +974,9 @@ private fun FrameNativeApp(
 
     fun refreshLibraryData() {
         scope.launch {
-            val libraryVideos = withContext(Dispatchers.IO) { repository.videos() }
-            val storedCategories = withContext(Dispatchers.IO) { repository.categories() }
+            val snapshot = libraryRefreshCoordinator.refreshLibrary(repository)
+            val libraryVideos = snapshot.videos
+            val storedCategories = snapshot.categories
             videos = libraryVideos
             if (recordsDataLoaded) {
                 val latestById = libraryVideos.associateBy { it.id }
@@ -997,16 +996,10 @@ private fun FrameNativeApp(
 
     fun refresh() {
         scope.launch {
-            val libraryVideos = withContext(Dispatchers.IO) { repository.videos() }
-            val storedCategories = withContext(Dispatchers.IO) { repository.categories() }
-            val loadedWeeklyWatchTimeMs = withContext(Dispatchers.IO) { repository.weeklyWatchTimeMs() }
-            val recordsSnapshot = if (recordsDataLoaded) {
-                withContext(Dispatchers.IO) { repository.loadRecordsPageSnapshot() }
-            } else {
-                null
-            }
-            videos = libraryVideos
-            weeklyWatchTimeMs = loadedWeeklyWatchTimeMs
+            val snapshot = libraryRefreshCoordinator.refresh(repository, includeRecords = recordsDataLoaded)
+            val storedCategories = snapshot.library.categories
+            videos = snapshot.library.videos
+            weeklyWatchTimeMs = snapshot.library.weeklyWatchTimeMs
             val orderedCategories = listOf("我的最爱") +
                 storedCategories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
                 "全部分类"
@@ -1014,10 +1007,10 @@ private fun FrameNativeApp(
             if (orderedCategories != storedCategories) {
                 withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
             }
-            recordsSnapshot?.let { snapshot ->
-                recordVideos = snapshot.videos
-                reviewEntries = snapshot.reviews
-                movieReviewEntries = snapshot.movieReviews
+            snapshot.records?.let { records ->
+                recordVideos = records.videos
+                reviewEntries = records.reviews
+                movieReviewEntries = records.movieReviews
             }
         }
     }
