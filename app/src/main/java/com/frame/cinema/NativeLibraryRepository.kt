@@ -1149,10 +1149,16 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun rename(id: Long, name: String) = withMutation {
-        store.videoById(id)?.let {
-            store.updateMetadata(it.copy(name = name, nameManuallyEdited = true))
-        }
+    fun rename(id: Long, name: String): VideoItem? = withMutation {
+        val current = store.videoById(id) ?: return@withMutation null
+        val titleUpdate = prepareManualVideoTitleUpdate(name, current.filenameMetadataJson)
+        val updated = current.copy(
+            name = titleUpdate.name,
+            filenameMetadataJson = titleUpdate.filenameMetadataJson,
+            nameManuallyEdited = true
+        )
+        store.updateMetadata(updated)
+        updated
     }
 
     fun favorite(id: Long) = withMutation {
