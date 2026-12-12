@@ -51,6 +51,14 @@ internal fun RecordVideoTimeline(
     onSeekToTimestamp: (VideoItem, Long) -> Unit
 ) {
     val videosById = remember(videos) { videos.associateBy { it.id } }
+    val episodeLabelsByVideoId by produceState<Map<Long, String?>>(
+        initialValue = emptyMap(),
+        videos
+    ) {
+        value = withContext(Dispatchers.Default) {
+            videos.associate { video -> video.id to episodeBadgeText(video) }
+        }
+    }
     AnimatedVisibility(
         visible = expanded,
         enter = expandVertically(
@@ -64,18 +72,7 @@ internal fun RecordVideoTimeline(
         Column(Modifier.fillMaxWidth()) {
             entries.forEachIndexed { index, entry ->
                 val entryVideo = entry.videoId?.let { videosById[it] }
-                val episodeLabel by produceState<String?>(
-                    initialValue = null,
-                    entryVideo?.id,
-                    entryVideo?.name,
-                    entryVideo?.nameManuallyEdited,
-                    entryVideo?.filenameMetadataJson,
-                    entryVideo?.originalFileName
-                ) {
-                    value = entryVideo?.let { video ->
-                        withContext(Dispatchers.Default) { episodeBadgeText(video) }
-                    }
-                }
+                val episodeLabel = entryVideo?.let { episodeLabelsByVideoId[it.id] }
                 val entryHighlight = entry.id == highlightedEntryId
                 val entryTextColor = if (entryHighlight) highlightedTextColor else MainText.copy(alpha = 0.78f)
                 val timelineAccent = ActiveAccent
