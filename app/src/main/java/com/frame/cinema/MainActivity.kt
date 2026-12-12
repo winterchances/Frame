@@ -708,17 +708,17 @@ private fun FrameNativeApp(
     var newCategoryName by remember { mutableStateOf("") }
     val videoById = remember(videos) { videos.associateBy { it.id } }
     val recordVideoById = remember(recordVideos) { recordVideos.associateBy { it.id } }
+    val libraryEpisodeSortCache = remember { LibraryEpisodeSortCache() }
     val sortedLibraryVideos by produceState(
         initialValue = videos,
         videos,
         sort,
         sortDirection
     ) {
-        // Keep the current library visible while the more expensive episode-aware
-        // ordering is recalculated off the main thread.
-        value = videos
+        // Playback refreshes replace VideoItem instances even when none of the
+        // fields used for ordering changed. Reuse the cached ID order in that case.
         value = withContext(Dispatchers.Default) {
-            sortLibraryVideos(videos, sort, sortDirection)
+            libraryEpisodeSortCache.sort(videos, sort, sortDirection)
         }
     }
     var allowBackground by remember { mutableStateOf(true) }
