@@ -139,6 +139,12 @@ internal fun findExistingVideoForImport(
     return selected
 }
 
+internal data class NativeLibraryRecordsSnapshot(
+    val videos: List<VideoItem>,
+    val reviews: List<ReviewEntry>,
+    val movieReviews: List<MovieReviewEntry>
+)
+
 class NativeLibraryRepository(context: Context) {
     private val app = context.applicationContext
     private val store = VideoStore(app)
@@ -235,6 +241,19 @@ class NativeLibraryRepository(context: Context) {
 
     fun backupMovieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
     fun categories(): List<String> = store.categories()
+
+    /**
+     * Loads the record page's data only when that page is opened.
+     * The related tables are read together so the page starts from one
+     * consistent database view.
+     */
+    internal fun loadRecordsPageSnapshot(): NativeLibraryRecordsSnapshot = withConsistentRead {
+        NativeLibraryRecordsSnapshot(
+            videos = store.allVideos(),
+            reviews = store.allReviews(),
+            movieReviews = store.allMovieReviews()
+        )
+    }
 
     internal fun loadUiSnapshot(): NativeLibraryUiSnapshot = withConsistentRead {
         // The UI snapshot needs both the filtered library and the complete
