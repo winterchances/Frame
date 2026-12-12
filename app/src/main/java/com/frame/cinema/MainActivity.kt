@@ -199,6 +199,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var player: Player? = null
+    private val activePlayerState = mutableStateOf<Player?>(null)
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
     private var fallbackPlayer: ExoPlayer? = null
     private lateinit var repository: NativeLibraryRepository
@@ -236,6 +237,17 @@ class MainActivity : ComponentActivity() {
             else -> "system"
         }
         repository = NativeLibraryRepository(this)
+
+        // Render the library immediately; connecting the background playback session
+        // must not be a prerequisite for showing the app's main UI.
+        val fallback = runCatching { ExoPlayer.Builder(this).build() }
+            .onFailure { Log.e("Frame", "Fallback player creation failed", it) }
+            .getOrNull() ?: throw IllegalStateException("Unable to initialize playback")
+        fallbackPlayer = fallback
+        player = fallback
+        activePlayerState.value = fallback
+        installContent()
+
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
         controllerFuture = future
@@ -246,24 +258,30 @@ class MainActivity : ComponentActivity() {
                 try {
                     val controller = future.get()
                     if (isFinishing || isDestroyed || controllerFuture !== future) return@runOnUiThread
-                    installContent(controller)
-                } catch (error: Exception) {
-                    Log.e("Frame", "MediaController connection failed", error)
-                    if (isFinishing || isDestroyed || controllerFuture !== future) return@runOnUiThread
 
-                    val fallback = runCatching { ExoPlayer.Builder(this).build() }
-                        .onFailure { Log.e("Frame", "Fallback player creation failed", it) }
-                        .getOrNull() ?: return@runOnUiThread
-                    fallbackPlayer = fallback
-                    installContent(fallback)
+                    val previous = player
+                    if (previous !== controller) {
+                        previous?.currentMediaItem?.let { mediaItem ->
+                            controller.setMediaItem(mediaItem, previous.currentPosition.coerceAtLeast(0L))
+                            controller.repeatMode = previous.repeatMode
+                            controller.playbackParameters = previous.playbackParameters
+                            controller.prepare()
+                            controller.playWhenReady = previous.playWhenReady
+                        }
+                        player = controller
+                        activePlayerState.value = controller
+                    }
+                } catch (error: Exception) {
+                    // Keep the already-rendered fallback player if the service is unavailable.
+                    Log.e("Frame", "MediaController connection failed", error)
                 }
             }
         }, java.util.concurrent.Executor { command -> command.run() })
     }
 
-    private fun installContent(controller: Player) {
-        player = controller
+    private fun installContent() {
         setContent {
+                        val controller = activePlayerState.value ?: return@setContent
                         val systemDark = isSystemInDarkTheme()
                         val useDarkTheme = when (appearanceMode) {
                             "dark" -> true
