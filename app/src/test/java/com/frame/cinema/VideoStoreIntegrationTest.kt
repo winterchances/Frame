@@ -226,7 +226,7 @@ class VideoStoreIntegrationTest {
         assertTrue("SQLiteOpenHelper must reject an unsupported downgrade", downgradeRejected)
         val verifyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         try {
-            assertEquals(20, verifyDb.version)
+            assertEquals(21, verifyDb.version)
             verifyDb.rawQuery("SELECT value FROM preserved_data", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("keep-me", cursor.getString(0))
