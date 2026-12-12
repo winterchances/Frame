@@ -208,7 +208,7 @@ class NativeLibraryRepository(context: Context) {
     fun backupMovieReviews(): List<MovieReviewEntry> = movieReviews()
     fun categories(): List<String> = store.categories()
 
-    fun loadUiSnapshot(): NativeLibraryUiSnapshot = NativeLibraryUiSnapshot(
+    internal fun loadUiSnapshot(): NativeLibraryUiSnapshot = NativeLibraryUiSnapshot(
         videos = videos(),
         recordVideos = backupVideos(),
         reviews = reviews(),
