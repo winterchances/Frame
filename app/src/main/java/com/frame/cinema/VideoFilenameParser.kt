@@ -66,7 +66,7 @@ private fun formatEpisodeNumber(value: Double): String =
 internal fun episodeBadgeText(video: VideoItem): String? {
     val json = video.filenameMetadataJson?.takeIf { it.isNotBlank() }.orEmpty()
     val originalName = video.originalFileName.orEmpty()
-    val cacheKey = "$json\u0000$originalName\u0000${video.name}"
+    val cacheKey = "$json\u0000$originalName\u0000${video.name}\u0000${video.nameManuallyEdited}"
     cachedEpisodeBadge(cacheKey)?.let { return it.ifEmpty { null } }
 
     val metadata = episodeMetadataForVideo(video)
