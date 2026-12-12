@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(19, upgradedStore.readableDatabase.version)
+            assertEquals(20, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -197,7 +197,7 @@ class VideoStoreIntegrationTest {
             assertEquals("旧分类", restored.category)
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
-            assertEquals(19, upgradedStore.readableDatabase.version)
+            assertEquals(20, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
         }
@@ -1328,6 +1328,54 @@ class VideoStoreIntegrationTest {
             assertTrue(store.isAssetPathReferenced("/covers/video-note.jpg"))
             assertFalse(store.isAssetPathReferenced("/covers/unused.jpg"))
             assertEquals("视频随记", store.reviewById(videoReviewId)?.content)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun librarySnapshotSurvivesStoreReopenAndInvalidatesOnVideoWrites() {
+        var store = VideoStore(context)
+        try {
+            store.upsert(video(201L))
+            store.upsert(video(202L).copy(isInLibrary = false))
+
+            assertEquals(listOf(201L), store.libraryVideos().map { it.id })
+            val initialRevision = store.readableDatabase.rawQuery(
+                "SELECT revision FROM library_cache_state WHERE id = 1",
+                null
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+
+            store.close()
+            store = VideoStore(context)
+
+            // A new store instance (and therefore a new process-style access path)
+            // can restore the previously persisted snapshot.
+            assertEquals(listOf(201L), store.libraryVideos().map { it.id })
+
+            // Direct SQL updates are covered too; cache invalidation is enforced
+            // by SQLite triggers rather than relying on individual Kotlin callers.
+            store.writableDatabase.execSQL(
+                "UPDATE videos SET name = ? WHERE id = ?",
+                arrayOf("修改后的标题", 201L)
+            )
+            val updatedRevision = store.readableDatabase.rawQuery(
+                "SELECT revision FROM library_cache_state WHERE id = 1",
+                null
+            ).use { cursor ->
+                assertTrue(cursor.moveToFirst())
+                cursor.getLong(0)
+            }
+            assertTrue(updatedRevision > initialRevision)
+            assertEquals("修改后的标题", store.libraryVideos().single().name)
+
+            store.setInLibrary(201L, false)
+            assertTrue(store.libraryVideos().isEmpty())
+            store.setInLibrary(202L, true)
+            assertEquals(listOf(202L), store.libraryVideos().map { it.id })
         } finally {
             store.close()
         }
