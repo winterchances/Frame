@@ -911,9 +911,22 @@ private fun FrameNativeApp(
         }
     }
 
-    fun refreshMovieReviews() {
+    fun refreshMovieReview(reviewId: Long) {
         scope.launch {
-            movieReviewEntries = withContext(Dispatchers.IO) { repository.movieReviews() }
+            val latestReview = withContext(Dispatchers.IO) { repository.movieReviewById(reviewId) } ?: return@launch
+            movieReviewEntries = (movieReviewEntries.filterNot { it.id == reviewId } + latestReview)
+                .sortedWith(compareByDescending<MovieReviewEntry> { it.createdAt }.thenByDescending { it.id })
+        }
+    }
+
+    fun updateMovieReviewRatingState(videoId: Long, rating: Float) {
+        val normalizedRating = rating.coerceIn(0f, 5f)
+        movieReviewEntries = movieReviewEntries.map { entry ->
+            if (entry.videoId == videoId && entry.standaloneReviewId == null) {
+                entry.copy(rating = normalizedRating)
+            } else {
+                entry
+            }
         }
     }
 
@@ -969,9 +982,9 @@ private fun FrameNativeApp(
     fun saveMovieReview(title: String, content: String) {
         val isNewVideoReview = movieReviewStandaloneId == null && selectedMovieReviewId == null
         val videoId = movieReviewVideoId
-        if (movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content) == null) return
+        val savedReviewId = movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content) ?: return
         if (isNewVideoReview) videoId?.let(::restoreRecordCard)
-        refreshMovieReviews()
+        refreshMovieReview(savedReviewId)
     }
     fun closeMovieReviewPages() {
         movieReviewUiState.close()
@@ -1656,7 +1669,7 @@ private fun FrameNativeApp(
                                         },
                                         onCreateStandalone = { groupId -> startStandaloneChildReview(groupId) },
                                         onEdit = { openReviewEditor(it) },
-                                        onRateVideo = { video, rating -> repository.updateVideoRating(video.id, rating); refreshVideo(video.id); refreshMovieReviews() },
+                                        onRateVideo = { video, rating -> repository.updateVideoRating(video.id, rating); refreshVideo(video.id); updateMovieReviewRatingState(video.id, rating) },
                                         onOpenMovieReviews = { video -> openMovieReviewList(video) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
@@ -1721,7 +1734,7 @@ private fun FrameNativeApp(
                                                 } else {
                                                     repository.updateVideoRating(reviewVideo.id, rating)
                                                     refreshVideo(reviewVideo.id)
-                                                    refreshMovieReviews()
+                                                    updateMovieReviewRatingState(reviewVideo.id, rating)
                                                 }
                                             },
                                             onExport = {
@@ -2500,7 +2513,9 @@ private fun FrameNativeApp(
                                         if (standaloneId != null) {
                                             repository.renameStandaloneReview(standaloneId, newName)
                                             refreshReviews()
-                                            refreshMovieReviews()
+                                            movieReviewEntries = movieReviewEntries.map { entry ->
+                                                if (entry.standaloneReviewId == standaloneId) entry.copy(title = newName) else entry
+                                            }
                                         } else {
                                             selected?.let {
                                                 repository.rename(it.id, newName)
@@ -2625,7 +2640,7 @@ private fun FrameNativeApp(
                                 }
                                 if (editReviewId != null) {
                                     Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                        editReviewId?.let(recordMutationCoordinator::deleteReview); refreshReviews(); refreshMovieReviews(); sheet = SheetType.NONE
+                                        editReviewId?.let(recordMutationCoordinator::deleteReview); refreshReviews(); sheet = SheetType.NONE
                                     }, contentAlignment = Alignment.Center) {
                                         Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                     }
@@ -2698,7 +2713,15 @@ private fun FrameNativeApp(
                                             coverUri = editReviewCoverUri,
                                             coverPath = editReviewCoverPath
                                         )
-                                        if (saved) { refreshReviews(); refreshMovieReviews(); sheet = SheetType.NONE }
+                                        if (saved) {
+                                            refreshReviews()
+                                            editReviewId?.let { id ->
+                                                movieReviewEntries = movieReviewEntries.map { entry ->
+                                                    if (entry.standaloneReviewId == id) entry.copy(title = editReviewTitle) else entry
+                                                }
+                                            }
+                                            sheet = SheetType.NONE
+                                        }
                                     } else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -2706,7 +2729,12 @@ private fun FrameNativeApp(
                             }
                             if (editReviewId != null) {
                                 Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
-                                    editReviewId?.let(recordMutationCoordinator::deleteReview); refreshReviews(); refreshMovieReviews(); sheet = SheetType.NONE
+                                    editReviewId?.let { id ->
+                                        recordMutationCoordinator.deleteReview(id)
+                                        movieReviewEntries = movieReviewEntries.filterNot { it.standaloneReviewId == id }
+                                    }
+                                    refreshReviews()
+                                    sheet = SheetType.NONE
                                 }, contentAlignment = Alignment.Center) {
                                     Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                                 }
@@ -2800,7 +2828,10 @@ private fun FrameNativeApp(
                                     rating = if (canSetVideoRating) editRating else 0f
                                 )?.let(::restoreRecordCard)
                                 refreshReviews()
-                                editReviewVideoId?.let { refreshVideo(it); refreshMovieReviews() }
+                                editReviewVideoId?.let { videoId ->
+                                    refreshVideo(videoId)
+                                    if (canSetVideoRating) updateMovieReviewRatingState(videoId, editRating)
+                                }
                                 sheet = SheetType.NONE
                             }
                         }, contentAlignment = Alignment.Center) {
@@ -2815,7 +2846,6 @@ private fun FrameNativeApp(
                                     .noRippleClickable {
                                         editReviewId?.let(recordMutationCoordinator::deleteReview)
                                         refreshReviews()
-                                        refreshMovieReviews()
                                         sheet = SheetType.NONE
                                     },
                                 contentAlignment = Alignment.Center
@@ -2940,7 +2970,9 @@ private fun FrameNativeApp(
                                 pendingRecordCardHideId = null
                                 pendingRecordCardWorkVideoIds = emptyList()
                                 refreshReviews()
-                                refreshMovieReviews()
+                                movieReviewEntries = movieReviewEntries.filterNot {
+                                    it.standaloneReviewId == null && it.videoId in affectedVideoIds
+                                }
                                 affectedVideoIds.forEach(::refreshVideo)
                                 sheet = SheetType.NONE
                             },
@@ -3057,10 +3089,12 @@ private fun FrameNativeApp(
                             confirmDanger = true,
                             confirmOnRight = true,
                             onConfirm = {
-                                pendingStandaloneRecordId?.let(recordMutationCoordinator::deleteReview)
+                                pendingStandaloneRecordId?.let { id ->
+                                    recordMutationCoordinator.deleteReview(id)
+                                    movieReviewEntries = movieReviewEntries.filterNot { it.standaloneReviewId == id }
+                                }
                                 pendingStandaloneRecordId = null
                                 refreshReviews()
-                                refreshMovieReviews()
                                 sheet = SheetType.NONE
                             },
                             onCancel = {
@@ -3077,8 +3111,10 @@ private fun FrameNativeApp(
                             confirmDanger = true,
                             confirmOnRight = true,
                             onConfirm = {
-                                selectedMovieReviewId?.let { repository.deleteMovieReview(it) }
-                                refreshMovieReviews()
+                                selectedMovieReviewId?.let { id ->
+                                    repository.deleteMovieReview(id)
+                                    movieReviewEntries = movieReviewEntries.filterNot { it.id == id }
+                                }
                                 sheet = SheetType.NONE
                                 closeMovieReviewPages()
                             },
