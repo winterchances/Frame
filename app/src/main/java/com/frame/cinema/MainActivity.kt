@@ -1965,15 +1965,19 @@ private fun FrameNativeApp(
                             val updated = ids.mapNotNull { id ->
                                 videos.firstOrNull { it.id == id }?.copy(category = target)
                             }
-                            updated.forEach(repository::update)
-                            applyCachedVideoUpdates(updated)
+                            scope.launch {
+                                withContext(Dispatchers.IO) { updated.forEach(repository::update) }
+                                applyCachedVideoUpdates(updated)
+                            }
                         },
                         onBatchFavorite = { ids, value ->
                             val updated = ids.mapNotNull { id ->
                                 videos.firstOrNull { it.id == id }?.copy(isFav = value)
                             }
-                            updated.forEach(repository::update)
-                            applyCachedVideoUpdates(updated)
+                            scope.launch {
+                                withContext(Dispatchers.IO) { updated.forEach(repository::update) }
+                                applyCachedVideoUpdates(updated)
+                            }
                         },
                         onBatchStatus = { ids, target ->
                             scope.launch {
