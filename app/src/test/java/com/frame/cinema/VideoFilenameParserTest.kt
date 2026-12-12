@@ -52,6 +52,30 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun manuallyEditedBilingualTitleRemovesEpisodeFromBothTitleParts() {
+        val update = prepareManualVideoTitleUpdate(
+            "边界EP2.5 The Boundary",
+            existingFilenameMetadataJson = null
+        )
+        assertEquals("边界 The Boundary", update.name)
+        val metadata = com.google.gson.Gson().fromJson(
+            update.filenameMetadataJson,
+            ParsedFilenameMetadata::class.java
+        )
+        assertEquals("边界", metadata.chineseTitle)
+        assertEquals("The Boundary", metadata.englishTitle)
+        assertEquals(2.5, metadata.episodeStart)
+    }
+
+    @Test
+    fun manuallyEditedTitleWithoutEpisodePreservesImportedEpisodeMetadata() {
+        val originalMetadata = """{"chineseTitle":"旧标题","episodeStart":4,"episodeEnd":4}"""
+        val update = prepareManualVideoTitleUpdate("我自己改的标题", originalMetadata)
+        assertEquals("我自己改的标题", update.name)
+        assertEquals(originalMetadata, update.filenameMetadataJson)
+    }
+
+    @Test
     fun manuallyEditedTitleCanSupplyOrOverrideEpisodeBadge() {
         val editedOnly = videoWithMetadata(null).copy(
             name = "测试作品 EP03",
