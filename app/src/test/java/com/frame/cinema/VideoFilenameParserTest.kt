@@ -45,6 +45,36 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun manuallyEditedTitleCanSupplyOrOverrideEpisodeBadge() {
+        val editedOnly = videoWithMetadata(null).copy(
+            name = "测试作品 EP03",
+            nameManuallyEdited = true
+        )
+        assertEquals("EP3", episodeBadgeText(editedOnly))
+
+        val editedOverridesImported = videoWithMetadata(
+            """{"chineseTitle":"测试作品","episodeStart":1,"episodeEnd":1}"""
+        ).copy(
+            name = "测试作品 EP03",
+            nameManuallyEdited = true,
+            originalFileName = "测试作品EP01.mkv"
+        )
+        assertEquals("EP3", episodeBadgeText(editedOverridesImported))
+    }
+
+    @Test
+    fun manuallyEditedTitleWithoutEpisodeKeepsImportedEpisodeMetadata() {
+        val edited = videoWithMetadata(
+            """{"chineseTitle":"测试作品","episodeStart":2,"episodeEnd":2}"""
+        ).copy(
+            name = "我自己改的标题",
+            nameManuallyEdited = true,
+            originalFileName = "测试作品EP01.mkv"
+        )
+        assertEquals("EP2", episodeBadgeText(edited))
+    }
+
+    @Test
     fun episodeBadgeUsesSingleEpisodeAndRangeFormats() {
         val rangeVideo = videoWithMetadata("""{"episodeStart":1,"episodeEnd":3}""")
         val singleVideo = videoWithMetadata("""{"episodeStart":2,"episodeEnd":2}""")
