@@ -20,7 +20,8 @@ internal fun recordWorkIdentity(video: VideoItem): RecordWorkIdentity {
         ?: VideoFilenameParser.parse(video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name)
             ?.displayTitle
             ?.takeIf { it.isNotBlank() }
-    val hasEpisode = metadata?.episodeStart != null && metadata.episodeStart > 0.0
+    val episodeStart = metadata?.episodeStart
+    val hasEpisode = episodeStart != null && episodeStart > 0.0
     if (!hasEpisode || parsedTitle.isNullOrBlank()) {
         return RecordWorkIdentity(
             key = "video:" + video.id,
