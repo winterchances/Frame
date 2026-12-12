@@ -793,6 +793,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         buildList { while (cursor.moveToNext()) add(cursor.toMovieReviewEntry()) }
     }
 
+    @Synchronized fun movieReviewsWithCoverPathPrefix(prefix: String): List<MovieReviewEntry> =
+        readableDatabase.rawQuery(
+            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews WHERE cover_path IS NOT NULL AND substr(cover_path, 1, ?) = ? ORDER BY created_at DESC, id DESC",
+            arrayOf(prefix.length.toString(), prefix)
+        ).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.toMovieReviewEntry()) }
+        }
+
     private fun Cursor.toMovieReviewEntry(): MovieReviewEntry = MovieReviewEntry(
         id = getLong(getColumnIndexOrThrow("id")),
         videoId = getLong(getColumnIndexOrThrow("video_id")),
