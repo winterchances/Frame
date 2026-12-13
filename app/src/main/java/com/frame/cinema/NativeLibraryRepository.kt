@@ -153,14 +153,20 @@ private fun preferredImportMatch(matches: List<VideoItem>): VideoItem? =
  * The old per-URI lookup reopened every candidate file descriptor, producing
  * quadratic work for large multi-select imports.
  */
+private data class IndexedVideoIdentityKeys(
+    val uri: String,
+    val documentKey: DocumentIdentityKey?,
+    val fileIdentity: OpenFileIdentity?
+)
+
 private class VideoImportIdentityIndex(
     private val resolver: ContentResolver,
     initialVideos: List<VideoItem>
 ) {
     private val byUri = mutableMapOf<String, MutableList<VideoItem>>()
     private val byDocumentKey = mutableMapOf<DocumentIdentityKey, MutableList<VideoItem>>()
-    private val documentKeysByUri = mutableMapOf<String, DocumentIdentityKey>()
     private val byFileIdentity = mutableMapOf<OpenFileIdentity, MutableList<VideoItem>>()
+    private val keysByVideoId = mutableMapOf<Long, IndexedVideoIdentityKeys>()
 
     init {
         initialVideos.forEach(::add)
@@ -168,13 +174,35 @@ private class VideoImportIdentityIndex(
 
     fun add(video: VideoItem) {
         val uri = runCatching { Uri.parse(video.uri) }.getOrNull() ?: return
-        byUri.getOrPut(video.uri) { mutableListOf() } += video
-        documentIdentityKey(uri)?.let { key ->
-            documentKeysByUri[video.uri] = key
+        val keys = IndexedVideoIdentityKeys(
+            uri = video.uri,
+            documentKey = documentIdentityKey(uri),
+            fileIdentity = openFileIdentity(resolver, uri)
+        )
+        keysByVideoId[video.id] = keys
+        byUri.getOrPut(keys.uri) { mutableListOf() } += video
+        keys.documentKey?.let { key ->
             byDocumentKey.getOrPut(key) { mutableListOf() } += video
         }
-        openFileIdentity(resolver, uri)?.let { identity ->
+        keys.fileIdentity?.let { identity ->
             byFileIdentity.getOrPut(identity) { mutableListOf() } += video
+        }
+    }
+
+    fun update(video: VideoItem) {
+        val keys = keysByVideoId[video.id] ?: return add(video)
+        byUri[keys.uri]?.replaceAll { indexed ->
+            if (indexed.id == video.id) video else indexed
+        }
+        keys.documentKey?.let { key ->
+            byDocumentKey[key]?.replaceAll { indexed ->
+                if (indexed.id == video.id) video else indexed
+            }
+        }
+        keys.fileIdentity?.let { identity ->
+            byFileIdentity[identity]?.replaceAll { indexed ->
+                if (indexed.id == video.id) video else indexed
+            }
         }
     }
 
@@ -190,7 +218,7 @@ private class VideoImportIdentityIndex(
         val incomingFileIdentity = openFileIdentity(resolver, uri)
         if (incomingFileIdentity != null) {
             byFileIdentity[incomingFileIdentity].orEmpty().forEach { candidate ->
-                val existingKey = documentKeysByUri[candidate.uri]
+                val existingKey = keysByVideoId[candidate.id]?.documentKey
                 // Preserve the old rule: two different document IDs from the same
                 // provider are distinct even if the provider exposes a shared inode.
                 val isDifferentDocumentInSameProvider =
@@ -745,6 +773,7 @@ class NativeLibraryRepository(context: Context) {
                 if (restored != null) {
                     val index = knownVideos.indexOfFirst { it.id == restored.id }
                     if (index >= 0) knownVideos[index] = restored
+                    identityIndex.update(restored)
                     changedVideos += restored
                     added++
                 }
