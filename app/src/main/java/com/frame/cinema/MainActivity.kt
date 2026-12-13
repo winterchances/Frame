@@ -3510,11 +3510,22 @@ private fun FrameNativeApp(
                                                     if (entry.id == standaloneId) entry.copy(detailsJson = json) else entry
                                                 }
                                             } else {
-                                                val updatedDetails = detailGroup.map { it.copy(detailsJson = json) }
-                                                updatedDetails.forEach(repository::update)
-                                                applyCachedVideoUpdates(updatedDetails)
+                                                scope.launch {
+                                                    val updatedDetails = withContext(Dispatchers.IO) {
+                                                        detailGroup.mapNotNull { item ->
+                                                            val latest = repository.videoById(item.id) ?: return@mapNotNull null
+                                                            latest.copy(detailsJson = json).also(repository::update)
+                                                        }
+                                                    }
+                                                    applyCachedVideoUpdates(updatedDetails)
+                                                    updatedDetails.firstOrNull { it.id == detailVideo.id }?.let {
+                                                        videoDetailsTarget = it
+                                                    }
+                                                }
                                             }
-                                            videoDetailsTarget = detailVideo.copy(detailsJson = json)
+                                            if (videoDetailsStandaloneReviewId != null) {
+                                                videoDetailsTarget = detailVideo.copy(detailsJson = json)
+                                            }
                                             videoDetailsTagInput = ""
                                             videoDetailsEditing = false
                                             sheetKeyboardUp = false
@@ -3909,10 +3920,15 @@ private fun FrameNativeApp(
                             compact = true
                         ) {
                             val targetFavorite = !allFavorited
-                            val updated = groupVideos.map { it.copy(isFav = targetFavorite) }
+                            val targetIds = groupVideos.map { it.id }
                             contextMenuOpen = false
                             scope.launch {
-                                withContext(Dispatchers.IO) { updated.forEach(repository::update) }
+                                val updated = withContext(Dispatchers.IO) {
+                                    targetIds.mapNotNull { id ->
+                                        val latest = repository.videoById(id) ?: return@mapNotNull null
+                                        latest.copy(isFav = targetFavorite).also(repository::update)
+                                    }
+                                }
                                 applyCachedVideoUpdates(updated)
                             }
                         }
