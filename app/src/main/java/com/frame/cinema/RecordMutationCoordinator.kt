@@ -72,7 +72,8 @@ internal class RecordMutationCoordinator(
             entry.content,
             entry.rating,
             uri,
-            entry.coverPath
+            entry.coverPath,
+            entry.seriesKey
         )
     }
 
