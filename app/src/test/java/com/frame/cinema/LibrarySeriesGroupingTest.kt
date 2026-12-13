@@ -175,4 +175,19 @@ class LibrarySeriesGroupingTest {
         assertEquals(2, result.size)
         assertTrue(result.all { it is LibraryDisplayItem.Single })
     }
+
+    @Test
+    fun doesNotTreatProductionStudioFolderAsWorkWhenFilenamesHaveNoWorkTitle() {
+        val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://movies", "电影/EMOstudio"),
+            2L to VideoFolderSource("tree://movies", "电影/EMOstudio")
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second), sources)
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
 }
