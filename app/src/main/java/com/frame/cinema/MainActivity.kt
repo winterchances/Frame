@@ -2216,7 +2216,7 @@ private fun FrameNativeApp(
         // The complete background layer (page, bottom navigation and adjacent FAB) scales together.
 
         if (playing == null) {
-        Box(Modifier.fillMaxSize().zIndex(4f)) {
+        Box(Modifier.fillMaxSize().zIndex(if (sheetFromSeriesDrawer) 20f else 4f)) {
             AnimatedVisibility(
                 visibleState = sheetVisibility,
                 enter = fadeIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
@@ -3675,7 +3675,10 @@ private fun FrameNativeApp(
                                             top = localTop.coerceIn(0f, size.height),
                                             right = localRight.coerceIn(0f, size.width),
                                             bottom = localBottom.coerceIn(0f, size.height),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx(), if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx())
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                                                if (contextMenuFromSeriesDrawer || (contextMenuFromSeriesCard && compact)) 12.dp.toPx() else 16.dp.toPx(),
+                                                if (contextMenuFromSeriesDrawer || (contextMenuFromSeriesCard && compact)) 12.dp.toPx() else 16.dp.toPx()
+                                            )
                                         )
                                     )
                                 }
@@ -3743,6 +3746,25 @@ private fun FrameNativeApp(
                             },
                         content = { PosterCardVisual(video, compact) }
                     )
+                } else if (contextMenuFromSeriesCard) {
+                    val series = contextMenuSeries
+                    if (series != null) {
+                        Box(
+                            Modifier.offset(x = cardLeft, y = cardTop)
+                                .width(cardWidth)
+                                .graphicsLayer {
+                                    alpha = if (contextMenuOpen) contextMenuProgress else 1f
+                                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                                }
+                        ) {
+                            LibrarySeriesPosterCard(
+                                series = series,
+                                compact = compact,
+                                onClick = {},
+                                onLongClick = {}
+                            )
+                        }
+                    }
                 } else if (contextMenuFromRecords && !contextMenuFromSearchResults) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
