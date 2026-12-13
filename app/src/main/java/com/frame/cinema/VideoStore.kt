@@ -755,7 +755,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
 
     @Synchronized fun reviewsByStandaloneGroupId(groupId: Long): List<ReviewEntry> =
         readableDatabase.rawQuery(
-            "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json FROM reviews WHERE standalone_group_id=? ORDER BY created_at DESC, id DESC",
+            "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json, series_key FROM reviews WHERE standalone_group_id=? ORDER BY created_at DESC, id DESC",
             arrayOf(groupId.toString())
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toReviewEntry()) } }
 
@@ -766,7 +766,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
     @Synchronized fun allReviews(): List<ReviewEntry> = readableDatabase.rawQuery(
-        "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json FROM reviews ORDER BY created_at DESC, id DESC", null
+        "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json, series_key FROM reviews ORDER BY created_at DESC, id DESC", null
     ).use { cursor ->
         buildList { while (cursor.moveToNext()) add(cursor.toReviewEntry()) }
     }
