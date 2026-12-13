@@ -84,7 +84,9 @@ internal fun groupLibraryDisplayItems(
 
         // At a single directory level, an EP-only collection has no evidence
         // distinguishing a work folder from a production-group folder.
-        if (pathSegments.size == 1 && parsedWorkTitles.isEmpty()) return@mapNotNull null
+        if ((pathSegments.size == 1 || isLikelyProductionContainer(directoryTitle)) &&
+            parsedWorkTitles.isEmpty()
+        ) return@mapNotNull null
 
         val ordered = entries.sortedWith(
             compareBy<VideoItem> { episodeMetadataForVideo(it)?.season ?: 1 }
@@ -155,6 +157,15 @@ internal fun groupLibraryDisplayItems(
             }
         }
     }
+}
+
+private fun isLikelyProductionContainer(name: String): Boolean {
+    val normalized = normalizeSeriesTitle(name).replace(Regex("[^\\p{L}\\p{N}]"), "")
+    return normalized.contains("studio") ||
+        normalized.contains("production") ||
+        normalized.contains("制作组") ||
+        normalized.contains("工作室") ||
+        normalized == "制作"
 }
 
 private fun isSeriesSubfolder(name: String): Boolean {
