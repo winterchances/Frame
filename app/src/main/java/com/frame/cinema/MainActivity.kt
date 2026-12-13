@@ -1674,7 +1674,10 @@ private fun FrameNativeApp(
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
                                 onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
                                 onLongSeries = { series, bounds ->
-                                    val representative = series.videos.firstOrNull() ?: return@LibraryPage
+                                    val fullSeries = groupLibraryDisplayItems(videos, libraryFolderSources)
+                                        .filterIsInstance<LibraryDisplayItem.Series>()
+                                        .firstOrNull { it.stableId == series.stableId } ?: series
+                                    val representative = fullSeries.videos.firstOrNull() ?: return@LibraryPage
                                     selected = representative
                                     pendingStandaloneRenameId = null
                                     contextMenuStandaloneEntry = null
@@ -1682,8 +1685,8 @@ private fun FrameNativeApp(
                                     contextMenuFromSearchResults = false
                                     contextMenuFromSeriesDrawer = false
                                     contextMenuFromSeriesCard = true
-                                    contextMenuSeries = series
-                                    contextMenuGroupVideos = series.videos
+                                    contextMenuSeries = fullSeries
+                                    contextMenuGroupVideos = fullSeries.videos
                                     contextMenuRecordVideoBounds = null
                                     contextMenuVideo = representative
                                     contextMenuBounds = bounds
