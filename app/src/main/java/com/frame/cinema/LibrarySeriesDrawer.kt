@@ -7,6 +7,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +37,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -69,10 +72,10 @@ internal fun LibrarySeriesPosterCard(
                 .clip(RoundedCornerShape(if (compact) 12.dp else 16.dp))
                 .background(PosterBrush(representative.bgIndex))
         ) {
-            Thumbnail(representative, Modifier.fillMaxSize())
+            Thumbnail(representative, Modifier.fillMaxSize(), showEpisodeBadge = false)
             Text(
                 text = "${series.videos.size} 个视频",
-                modifier = Modifier.align(Alignment.TopEnd).padding(7.dp)
+                modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color.Black.copy(alpha = .62f))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -104,6 +107,11 @@ internal fun LibrarySeriesDrawer(
     onLongVideo: (VideoItem, Rect) -> Unit
 ) {
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val drawerDividerColor = androidx.compose.ui.graphics.lerp(
+        LocalFramePalette.current.divider,
+        LocalFramePalette.current.secondaryText,
+        0.16f
+    )
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = series != null,
@@ -146,23 +154,21 @@ internal fun LibrarySeriesDrawer(
                             .noRippleClickable { }
                             .padding(horizontal = 18.dp, vertical = 20.dp)
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(bottom = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                currentSeries.title,
-                                modifier = Modifier.weight(1f),
-                                color = MainText,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            ActionIcon(Icons.Outlined.Close, "关闭剧集列表", onDismiss)
-                        }
+                        VideoCardTitleWithEnglishFallback(
+                            name = currentSeries.title,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            fontSize = 19.sp,
+                            color = MainText,
+                            englishFontSize = 14.sp,
+                            englishColor = MutedText,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = Int.MAX_VALUE,
+                            showEnglish = true,
+                            lineHeight = 24.sp,
+                            englishSpacing = 2.dp
+                        )
                         androidx.compose.material3.HorizontalDivider(
-                            color = LocalFramePalette.current.divider,
+                            color = drawerDividerColor,
                             thickness = .5.dp
                         )
                         LazyColumn(
@@ -172,8 +178,11 @@ internal fun LibrarySeriesDrawer(
                         ) {
                             items(currentSeries.videos, key = { it.id }) { video ->
                                 val bounds = androidx.compose.runtime.remember { arrayOf(Rect.Zero) }
+                                val isContextSelected = contextMenuFromSeriesDrawerPlaceholder
                                 Row(
                                     Modifier.fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (isContextSelected) Color.White else Color.Transparent)
                                         .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
                                         .combinedClickable(
                                             onClick = { onPlay(video) },
@@ -182,7 +191,7 @@ internal fun LibrarySeriesDrawer(
                                                 onLongVideo(video, bounds[0])
                                             }
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 15.dp),
+                                        .padding(horizontal = 12.dp, vertical = 14.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -194,11 +203,22 @@ internal fun LibrarySeriesDrawer(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Icon(
-                                        Icons.Outlined.PlayArrow,
-                                        contentDescription = "播放",
-                                        tint = MutedText
-                                    )
+                                    Canvas(Modifier.size(18.dp)) {
+                                        val path = Path().apply {
+                                            moveTo(size.width * 0.32f, size.height * 0.18f)
+                                            lineTo(size.width * 0.76f, size.height * 0.5f)
+                                            lineTo(size.width * 0.32f, size.height * 0.82f)
+                                        }
+                                        drawPath(
+                                            path = path,
+                                            color = MutedText,
+                                            style = Stroke(
+                                                width = 1.25.dp.toPx(),
+                                                cap = StrokeCap.Round,
+                                                join = StrokeJoin.Round
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }
