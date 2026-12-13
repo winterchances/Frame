@@ -214,11 +214,11 @@ class ReviewDataIntegrityTest {
         assertTrue(isSupportedLibraryBackupSchemaVersion(legacy.schemaVersion))
 
         val current = LibraryBackup(videos = emptyList(), reviews = emptyList())
-        assertEquals(2, CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION)
+        assertEquals(3, CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION)
         assertEquals(CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION, current.schemaVersion)
         assertTrue(isSupportedLibraryBackupSchemaVersion(1))
         assertTrue(isSupportedLibraryBackupSchemaVersion(current.schemaVersion))
-        assertTrue(gson.toJson(current).contains("\"schemaVersion\":2"))
+        assertTrue(gson.toJson(current).contains("\"schemaVersion\":3"))
 
         assertFalse(
             isSupportedLibraryBackupSchemaVersion(
@@ -237,6 +237,31 @@ class ReviewDataIntegrityTest {
         )
 
         assertTrue(hasValidBackupReviewOwnership(videos, reviews, movieReviews))
+    }
+
+    @Test
+    fun backupReviewOwnershipAcceptsSeriesKeyOnlyOnStandaloneRoot() {
+        val seriesRoot = standaloneRoot(21L).copy(seriesKey = "folder:tree/work")
+        assertTrue(hasValidBackupReviewOwnership(emptyList(), listOf(seriesRoot), emptyList()))
+
+        val linkedVideoNote = ReviewEntry(
+            id = 22L,
+            videoId = 1L,
+            content = "随记",
+            createdAt = 1L,
+            seriesKey = "folder:tree/work"
+        )
+        assertFalse(hasValidBackupReviewOwnership(listOf(video(1L)), listOf(linkedVideoNote), emptyList()))
+
+        val childWithSeriesKey = ReviewEntry(
+            id = 23L,
+            videoId = null,
+            content = "子随记",
+            createdAt = 1L,
+            standaloneGroupId = 21L,
+            seriesKey = "folder:tree/work"
+        )
+        assertFalse(hasValidBackupReviewOwnership(emptyList(), listOf(seriesRoot, childWithSeriesKey), emptyList()))
     }
 
     @Test
