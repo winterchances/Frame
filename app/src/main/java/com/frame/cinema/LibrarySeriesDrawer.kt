@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibrarySeriesPosterCard(
     series: LibraryDisplayItem.Series,
