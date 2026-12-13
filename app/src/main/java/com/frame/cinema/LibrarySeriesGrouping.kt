@@ -72,12 +72,17 @@ internal fun groupLibraryDisplayItems(
         val directoryTitle = pathSegments.lastOrNull()?.trim().orEmpty()
         if (directoryTitle.isEmpty()) return@mapNotNull null
 
+        // Parse each filename once per folder group. Sorting must not run the
+        // filename parser repeatedly from its comparator.
+        val sourceMetadataByVideoId = entries.associate { video ->
+            val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+            video.id to VideoFilenameParser.parse(sourceName)?.metadata
+        }
         // Explicit episode filenames from different works prevent grouping.
         // Unnumbered extras are ignored here so their own names cannot split a work.
         val parsedWorkTitles = entries.mapNotNull { video ->
-            val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-            VideoFilenameParser.parse(sourceName)
-                ?.takeIf { it.metadata.episodeStart != null }
+            sourceMetadataByVideoId[video.id]
+                ?.takeIf { it.episodeStart != null }
                 ?.displayTitle
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::normalizeSeriesTitle)
@@ -93,10 +98,13 @@ internal fun groupLibraryDisplayItems(
             parsedWorkTitles.isEmpty()
         ) return@mapNotNull null
 
+        val episodeMetadataByVideoId = entries.associate { video ->
+            video.id to folderEpisodeMetadata(video, directoryTitle)
+        }
         val ordered = entries.sortedWith(
-            compareBy<VideoItem> { folderEpisodeMetadata(it, directoryTitle)?.season ?: 1 }
-                .thenBy { folderEpisodeMetadata(it, directoryTitle)?.episodeStart ?: Double.POSITIVE_INFINITY }
-                .thenBy { folderEpisodeMetadata(it, directoryTitle)?.episodeEnd ?: Double.POSITIVE_INFINITY }
+            compareBy<VideoItem> { episodeMetadataByVideoId[it.id]?.season ?: 1 }
+                .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
                 .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
         )
         val identity = "folder:${key.treeUri}:${key.relativePath}"
