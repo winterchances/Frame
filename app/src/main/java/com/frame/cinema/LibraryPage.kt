@@ -238,35 +238,40 @@ internal fun LibraryPage(
                         category != "我的最爱" && it.category == category))
         }
     }
-    // Start with independent video cards, then replace them only after grouping succeeds.
-    val displayItems by produceState<List<LibraryDisplayItem>>(
-        initialValue = filtered.map { LibraryDisplayItem.Single(it) },
+    // Grouping depends on title/filename/folder provenance, not playback progress or UI filters.
+    val groupingCache = remember { LibrarySeriesGroupingCache() }
+    val groupedItems by produceState<List<LibraryDisplayItem>>(
+        initialValue = videos.map { LibraryDisplayItem.Single(it) },
+        groupingCache,
         videos,
-        filtered,
-        multiSelectMode,
         folderSources
     ) {
-        val fallbackItems = filtered.map { LibraryDisplayItem.Single(it) }
-        value = fallbackItems
-        if (multiSelectMode || filtered.isEmpty()) return@produceState
-
         value = try {
             withContext(Dispatchers.Default) {
-                val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
-                groupLibraryDisplayItems(videos, folderSources).mapNotNull { item ->
-                    when (item) {
-                        is LibraryDisplayItem.Single ->
-                            item.takeIf { it.video.id in visibleVideoIds }
-                        is LibraryDisplayItem.Series -> {
-                            val visibleEpisodes = item.videos.filter { it.id in visibleVideoIds }
-                            item.copy(videos = visibleEpisodes).takeIf { visibleEpisodes.isNotEmpty() }
-                        }
+                groupingCache.group(videos, folderSources)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.e("FrameLibrary", "Series grouping failed; keeping individual video cards", error)
+            videos.map { LibraryDisplayItem.Single(it) }
+        }
+    }
+    val displayItems = remember(groupedItems, filtered, multiSelectMode) {
+        if (multiSelectMode) {
+            filtered.map { LibraryDisplayItem.Single(it) }
+        } else {
+            val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
+            groupedItems.mapNotNull { item ->
+                when (item) {
+                    is LibraryDisplayItem.Single ->
+                        item.takeIf { it.video.id in visibleVideoIds }
+                    is LibraryDisplayItem.Series -> {
+                        val visibleEpisodes = item.allVideos.filter { it.id in visibleVideoIds }
+                        item.copy(videos = visibleEpisodes).takeIf { visibleEpisodes.isNotEmpty() }
                     }
                 }
             }
-        } catch (error: Exception) {
-            Log.e("FrameLibrary", "Series grouping failed; keeping individual video cards", error)
-            fallbackItems
         }
     }
     val columns = if (compact) 3 else 2
