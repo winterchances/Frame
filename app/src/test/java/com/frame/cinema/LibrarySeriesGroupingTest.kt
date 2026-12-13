@@ -203,6 +203,27 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun doesNotGroupDifferentMoviesMerelyBecauseTheyShareAFolder() {
+        val first = VideoItem(
+            id = 101L, uri = "content://video/101", name = "Arrival (2016).mp4",
+            size = "", date = "", addedAt = 101L
+        )
+        val second = VideoItem(
+            id = 102L, uri = "content://video/102", name = "Dune (2021).mp4",
+            size = "", date = "", addedAt = 102L
+        )
+        val sources = mapOf(
+            101L to VideoFolderSource("tree://movies", "电影"),
+            102L to VideoFolderSource("tree://movies", "电影")
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second), sources)
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
     fun doesNotTreatGenericDownloadsFolderAsOneWork() {
         val videos = listOf(
             video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
