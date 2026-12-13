@@ -385,7 +385,9 @@ class LibrarySeriesGroupingTest {
     @Test
     fun newlyImportedEpisodesInheritCategoryFromMatchingWorkFolder() {
         val source = VideoFolderSource("tree://library", "剧集/剧A")
-        val existing = List(7) { source to "分类A" }
+        // Seven episodes are already categorized; two previously imported episodes
+        // still have the default category and must be corrected on the next scan.
+        val existing = List(7) { source to "分类A" } + List(2) { source to "全部分类" }
 
         val inherited = inheritedCategoryForFolderSource(source, existing)
 
@@ -412,7 +414,7 @@ class LibrarySeriesGroupingTest {
             null,
             inheritedCategoryForFolderSource(
                 source,
-                listOf(source to "分类A", source to "分类B")
+                listOf(source to "分类A", source to "分类B", source to "全部分类")
             )
         )
         assertEquals(
