@@ -84,7 +84,10 @@ internal fun groupLibraryDisplayItems(
 
         // At a single directory level, an EP-only collection has no evidence
         // distinguishing a work folder from a production-group folder.
-        if ((pathSegments.size == 1 || isLikelyProductionContainer(directoryTitle)) &&
+        if (isLikelyProductionContainer(directoryTitle) && parsedWorkTitles.isEmpty()) {
+            return@mapNotNull null
+        }
+        if (pathSegments.size == 1 && isLikelyGenericLibraryContainer(directoryTitle) &&
             parsedWorkTitles.isEmpty()
         ) return@mapNotNull null
 
@@ -166,6 +169,16 @@ private fun isLikelyProductionContainer(name: String): Boolean {
         normalized.contains("制作组") ||
         normalized.contains("工作室") ||
         normalized == "制作"
+}
+
+private fun isLikelyGenericLibraryContainer(name: String): Boolean {
+    val normalized = normalizeSeriesTitle(name)
+        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+    return normalized in setOf(
+        "download", "downloads", "movie", "movies", "video", "videos",
+        "media", "dcim", "camera", "documents", "document", "files",
+        "storage", "internalstorage"
+    )
 }
 
 private fun isSeriesSubfolder(name: String): Boolean {
