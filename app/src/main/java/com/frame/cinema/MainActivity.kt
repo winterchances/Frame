@@ -923,8 +923,8 @@ private fun FrameNativeApp(
             contextMenuFabBounds = null
         }
     }
-    LaunchedEffect(sheet) {
-        if (sheet == SheetType.NONE) {
+    LaunchedEffect(sheet, sheetProgress) {
+        if (sheet == SheetType.NONE && sheetProgress <= 0f) {
             sheetFromSeriesDrawer = false
             pendingMoveVideoIds = emptyList()
         }
