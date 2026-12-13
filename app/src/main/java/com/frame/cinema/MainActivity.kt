@@ -1289,6 +1289,14 @@ private fun FrameNativeApp(
         sheet = SheetType.NONE
     }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val coverIds = pendingCoverVideoIds
+        if (uri != null && coverIds.isNotEmpty()) {
+            scope.launch {
+                val updated = withContext(Dispatchers.IO) { repository.updateCovers(coverIds, uri) }
+                applyCachedVideoUpdates(updated)
+                notify(if (updated.size == coverIds.distinct().size) "整组封面已更新" else "部分视频封面更新失败")
+            }
+        }
         val standaloneId = pendingStandaloneCoverId
         if (uri != null && standaloneId != null) {
             reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
@@ -1304,6 +1312,7 @@ private fun FrameNativeApp(
             }
         }
         pendingStandaloneCoverId = null
+        pendingCoverVideoIds = emptyList()
         sheet = SheetType.NONE
     }
     val reviewCoverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -2909,7 +2918,8 @@ private fun FrameNativeApp(
                                             content = editReview,
                                             rating = editRating,
                                             coverUri = editReviewCoverUri,
-                                            coverPath = editReviewCoverPath
+                                            coverPath = editReviewCoverPath,
+                                            seriesKey = editSeriesKey
                                         )
                                         if (savedReviewId != null) {
                                             refreshReview(savedReviewId)
@@ -3883,9 +3893,50 @@ private fun FrameNativeApp(
                                 }
                             }
                         )
+                    } else if (contextMenuFromSeriesCard) {
+                        val series = contextMenuSeries
+                        val groupVideos = contextMenuGroupVideos
+                        val allFavorited = groupVideos.isNotEmpty() && groupVideos.all { it.isFav }
+                        ContextMenuAction(
+                            if (allFavorited) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                            if (allFavorited) "取消收藏" else "加入收藏",
+                            compact = true
+                        ) {
+                            val targetFavorite = !allFavorited
+                            val updated = groupVideos.map { it.copy(isFav = targetFavorite) }
+                            contextMenuOpen = false
+                            scope.launch {
+                                withContext(Dispatchers.IO) { updated.forEach(repository::update) }
+                                applyCachedVideoUpdates(updated)
+                            }
+                        }
+                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) {
+                            pendingMoveVideoIds = groupVideos.map { it.id }
+                            selected = video
+                            sheetFromSeriesDrawer = false
+                            parentSheet = SheetType.NONE
+                            sheetKeyboardUp = false
+                            searchKeyboardController?.hide()
+                            contextMenuOpen = false
+                            sheet = SheetType.MOVE
+                        }
+                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) {
+                            contextMenuOpen = false
+                            series?.let(::startNewSeriesReview)
+                        }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) {
+                            pendingCoverVideoIds = groupVideos.map { it.id }
+                            selected = video
+                            contextMenuOpen = false
+                            coverPicker.launch("image/*")
+                        }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
+                            if (series != null) openVideoDetails(video, groupVideos)
+                        }
                     } else {
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refreshVideo(video.id); contextMenuOpen = false }
-                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { selected = video; parentSheet = SheetType.NONE; sheetKeyboardUp = false; searchKeyboardController?.hide(); contextMenuOpen = false; sheet = SheetType.MOVE }
+                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { pendingMoveVideoIds = emptyList(); sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; selected = video; parentSheet = SheetType.NONE; sheetKeyboardUp = false; searchKeyboardController?.hide(); contextMenuOpen = false; sheet = SheetType.MOVE }
                         ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
@@ -3895,7 +3946,7 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             replaceVideoPicker.launch(arrayOf("video/*"))
                         }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
@@ -3913,6 +3964,7 @@ private fun FrameNativeApp(
                         }
                         ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
                             pendingLocalVideoDeleteId = video.id
+                            sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
                             contextMenuOpen = false
                             sheet = SheetType.DELETE_LOCAL_VIDEO
                         }
