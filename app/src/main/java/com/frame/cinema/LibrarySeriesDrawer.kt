@@ -171,8 +171,8 @@ internal fun LibrarySeriesDrawer(
                         )
                         LazyColumn(
                             Modifier.weight(1f).fillMaxWidth(),
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            contentPadding = PaddingValues(0.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
                             items(currentSeries.videos, key = { it.id }) { video ->
                                 val bounds = androidx.compose.runtime.remember { arrayOf(Rect.Zero) }
