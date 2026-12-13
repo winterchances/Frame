@@ -1080,6 +1080,20 @@ private fun FrameNativeApp(
     fun restoreRecordCard(videoId: Long) {
         recordMutationCoordinator.restoreVideoRecordCard(videoId, recordCardVisibilityState)
     }
+    fun restoreRecordWorkCard(video: VideoItem) {
+        scope.launch {
+            val candidates = if (recordsDataLoaded) {
+                recordVideos
+            } else {
+                withContext(Dispatchers.IO) { repository.videos() }
+            }
+            val workKey = recordWorkIdentity(video).key
+            val workVideoIds = candidates
+                .filter { recordWorkIdentity(it).key == workKey }
+                .map { it.id } + video.id
+            recordMutationCoordinator.restoreVideoRecordCards(workVideoIds, recordCardVisibilityState)
+        }
+    }
     LaunchedEffect(playerVisibility.currentState, playerVisibility.targetState) {
         if (!playerVisibility.currentState && !playerVisibility.targetState && playing != null) {
             playing?.id?.let { refreshVideo(it, refreshWatchTime = true) }
@@ -2054,13 +2068,14 @@ private fun FrameNativeApp(
                 },
                 onFlushWatchTime = { repository.flushWatchTime() },
                 onSaveTimestampRecord = { positionMs, content ->
-                    val currentVideo = targetPlaying
-                    val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
-                    if (reviewId != null) {
-                        restoreRecordCard(currentVideo.id)
-                        refreshReview(reviewId)
-                    } else {
-                        notify("记录内容不能为空")
+                    playing?.let { currentVideo ->
+                        val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
+                        if (reviewId != null) {
+                            restoreRecordCard(currentVideo.id)
+                            refreshReview(reviewId)
+                        } else {
+                            notify("记录内容不能为空")
+                        }
                     }
                 }
             )
@@ -4430,14 +4445,12 @@ if (playing == null) {
                         onWatchTime = { deltaMs -> playing?.let { repository.recordWatchTime(it.id, deltaMs) } },
                         onFlushWatchTime = { repository.flushWatchTime() },
                         onSaveTimestampRecord = { positionMs, content ->
-                            playing?.let { currentVideo ->
-                                val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
-                                if (reviewId != null) {
-                                    restoreRecordCard(currentVideo.id)
-                                    refreshReview(reviewId)
-                                } else {
-                                    notify("记录内容不能为空")
-                                }
+                            val reviewId = repository.addTimestampReview(overlayVideo.id, content, positionMs)
+                            if (reviewId != null) {
+                                restoreRecordWorkCard(overlayVideo)
+                                refreshReview(reviewId)
+                            } else {
+                                notify("记录内容不能为空")
                             }
                         }
                     )
