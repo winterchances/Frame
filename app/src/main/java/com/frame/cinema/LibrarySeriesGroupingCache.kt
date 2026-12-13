@@ -29,6 +29,17 @@ internal class LibrarySeriesGroupingCache(
 
     private var previousInput: List<Input>? = null
     private var templates: List<Template> = emptyList()
+    private var requestGeneration: Long = 0L
+
+    /** Marks a new projection request before its background work is dispatched. */
+    @Synchronized
+    fun beginRequest(): Long {
+        requestGeneration += 1L
+        return requestGeneration
+    }
+
+    @Synchronized
+    fun isCurrentRequest(requestId: Long): Boolean = requestGeneration == requestId
 
     private fun inputFor(
         videos: List<VideoItem>,
@@ -79,24 +90,36 @@ internal class LibrarySeriesGroupingCache(
     @Synchronized
     fun group(
         videos: List<VideoItem>,
-        folderSources: Map<Long, VideoFolderSource>
-    ): List<LibraryDisplayItem> {
+        folderSources: Map<Long, VideoFolderSource>,
+        requestId: Long? = null
+    ): List<LibraryDisplayItem>? {
         val input = inputFor(videos, folderSources)
-        if (previousInput != input) {
-            templates = grouping(videos, folderSources).map { item ->
-                when (item) {
-                    is LibraryDisplayItem.Single -> Template.Single(item.video.id)
-                    is LibraryDisplayItem.Series -> Template.Series(
-                        title = item.title,
-                        identityKey = item.identityKey,
-                        videoIds = item.allVideos.map(VideoItem::id)
-                    )
-                }
+        val cached = synchronized(this) {
+            if (previousInput == input) rebind(videos) else null
+        }
+        if (cached != null) return cached
+
+        // Compute outside the monitor. A newer request can start while this work
+        // runs; only the newest request is allowed to publish its templates.
+        val computedTemplates = grouping(videos, folderSources).map { item ->
+            when (item) {
+                is LibraryDisplayItem.Single -> Template.Single(item.video.id)
+                is LibraryDisplayItem.Series -> Template.Series(
+                    title = item.title,
+                    identityKey = item.identityKey,
+                    videoIds = item.allVideos.map(VideoItem::id)
+                )
             }
-            previousInput = input
         }
 
-        return rebind(videos)
+        return synchronized(this) {
+            if (requestId != null && requestGeneration != requestId) return@synchronized null
+            if (previousInput != input) {
+                templates = computedTemplates
+                previousInput = input
+            }
+            rebind(videos)
+        }
     }
 }
 
