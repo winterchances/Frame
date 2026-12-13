@@ -87,7 +87,6 @@ internal class LibrarySeriesGroupingCache(
         return rebind(videos)
     }
 
-    @Synchronized
     fun group(
         videos: List<VideoItem>,
         folderSources: Map<Long, VideoFolderSource>,
@@ -114,7 +113,7 @@ internal class LibrarySeriesGroupingCache(
         }
 
         return synchronized(this) {
-            if (requestId != null && requestGeneration != requestId) return@synchronized null
+            if (requestId != null && requestGeneration != requestId) return@synchronized emptyList()
             if (previousInput != input) {
                 templates = computedTemplates
                 previousInput = input
