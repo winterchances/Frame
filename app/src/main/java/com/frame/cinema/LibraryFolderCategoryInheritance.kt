@@ -24,7 +24,7 @@ internal fun inheritedCategoryForSeriesCandidate(
         }
         candidateSource?.let { put(candidate.id, it) }
     }
-    val series = groupLibraryDisplayItems(eligibleVideos + candidate, sources)
+    val series = groupLibraryDisplayItems(eligibleVideos.filter { it.id != candidate.id } + candidate, sources)
         .filterIsInstance<LibraryDisplayItem.Series>()
         .firstOrNull { item -> item.allVideos.any { it.id == candidate.id } }
         ?: return null
