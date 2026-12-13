@@ -79,6 +79,12 @@ internal fun groupLibraryDisplayItems(
             val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
             video.id to VideoFilenameParser.parse(sourceName)?.metadata
         }
+        // A shared directory alone is not evidence that its contents form a series.
+        // Require at least two files with an explicit episode marker; unnumbered
+        // extras can then join that positively identified work folder.
+        val recognizedEpisodeCount = sourceMetadataByVideoId.values.count { it?.episodeStart != null }
+        if (recognizedEpisodeCount < 2) return@mapNotNull null
+
         // Explicit episode filenames from different works prevent grouping.
         // Unnumbered extras are ignored here so their own names cannot split a work.
         val parsedWorkTitles = entries.mapNotNull { video ->
