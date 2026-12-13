@@ -422,6 +422,26 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun folderScanUsesNewlyDiscoveredSourcesForPreviouslyUntrackedVideos() {
+        val source = VideoFolderSource("tree://library", "剧集/剧A")
+        val existingVideos = (1L..7L).map { id ->
+            video(id, "剧A Series", id.toString()).copy(category = "分类A")
+        }
+        // These videos were imported individually, so the database has no
+        // stored provenance. The current folder scan identifies all seven.
+        val incomingSources = existingVideos.associate { it.id to source }
+
+        val candidates = folderCategorySourcesForImport(
+            videos = existingVideos,
+            storedFolderSources = emptyMap(),
+            incomingFolderSources = incomingSources
+        )
+
+        assertEquals(7, candidates.size)
+        assertEquals("分类A", inheritedCategoryForFolderSource(source, candidates))
+    }
+
+    @Test
     fun folderCategoryInheritanceRequiresOneUnambiguousCategory() {
         val source = VideoFolderSource("tree://library", "剧集/剧A")
         val otherFolder = VideoFolderSource("tree://library", "剧集/剧B")
