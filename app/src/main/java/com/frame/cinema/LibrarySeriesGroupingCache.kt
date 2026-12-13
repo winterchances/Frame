@@ -5,7 +5,10 @@ package com.frame.cinema
  * VideoItem refreshes. Cached templates contain IDs, never stale VideoItem
  * instances; each read is rebound to the latest list.
  */
-internal class LibrarySeriesGroupingCache {
+internal class LibrarySeriesGroupingCache(
+    private val grouping: (List<VideoItem>, Map<Long, VideoFolderSource>) -> List<LibraryDisplayItem> =
+        ::groupLibraryDisplayItems
+) {
     private data class Input(
         val id: Long,
         val name: String,
@@ -43,7 +46,7 @@ internal class LibrarySeriesGroupingCache {
             )
         }
         if (previousInput != input) {
-            templates = groupLibraryDisplayItems(videos, folderSources).map { item ->
+            templates = grouping(videos, folderSources).map { item ->
                 when (item) {
                     is LibraryDisplayItem.Single -> Template.Single(item.video.id)
                     is LibraryDisplayItem.Series -> Template.Series(
