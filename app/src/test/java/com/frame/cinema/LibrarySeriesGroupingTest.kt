@@ -399,68 +399,69 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
-    fun newlyImportedEpisodesInheritCategoryFromMatchingWorkFolder() {
-        val source = VideoFolderSource("tree://library", "剧集/剧A")
-        // Seven episodes are already categorized; two previously imported episodes
-        // still have the default category and must be corrected on the next scan.
-        val existing = List(7) { source to "分类A" } + List(2) { source to "全部分类" }
+    fun newlyScannedEpisodeInheritsCategoryFromItsSeriesNotJustItsFolder() {
+        val sharedSource = VideoFolderSource("tree://library", "下载")
+        val existingVideos = listOf(
+            video(1, "剧甲 SeriesA", "1").copy(category = "分类A"),
+            video(2, "剧甲 SeriesA", "2").copy(category = "分类A"),
+            video(3, "剧乙 SeriesB", "1").copy(category = "分类B"),
+            video(4, "剧乙 SeriesB", "2").copy(category = "分类B")
+        )
+        // Existing files were first imported individually. The current scan
+        // supplies provenance for them as well as for the new episode.
+        val incomingSources = existingVideos.associate { it.id to sharedSource }
+        val candidate = video(5, "剧甲 SeriesA", "3").copy(category = "全部分类")
 
-        val inherited = inheritedCategoryForFolderSource(source, existing)
+        val inherited = inheritedCategoryForSeriesCandidate(
+            existingVideos = existingVideos,
+            storedFolderSources = emptyMap(),
+            incomingFolderSources = incomingSources,
+            candidate = candidate,
+            candidateSource = sharedSource
+        )
 
         assertEquals("分类A", inherited)
-        val videos = (1L..9L).map { id ->
-            video(id, "剧A Series", id.toString()).copy(
-                category = if (id <= 7L) "分类A" else inherited ?: "全部分类"
-            )
-        }
-        val visibleIds = videos.filter { it.category == "分类A" }.map { it.id }.toSet()
-        val grouped = groupLibraryDisplayItems(videos).single() as LibraryDisplayItem.Series
-        val categoryEpisodes = grouped.allVideos.filter { it.id in visibleIds }
-
-        assertEquals(9, categoryEpisodes.size)
-        assertEquals((1L..9L).toList(), categoryEpisodes.map { it.id })
     }
 
     @Test
-    fun folderScanUsesNewlyDiscoveredSourcesForPreviouslyUntrackedVideos() {
+    fun newlyScannedEpisodeDoesNotInheritWhenItsSeriesHasConflictingCategories() {
+        val source = VideoFolderSource("tree://library", "剧集/剧A")
+        val existingVideos = listOf(
+            video(1, "剧名 Series", "1").copy(category = "分类A"),
+            video(2, "剧名 Series", "2").copy(category = "分类B")
+        )
+        val storedSources = existingVideos.associate { it.id to source }
+        val candidate = video(3, "剧名 Series", "3")
+
+        val inherited = inheritedCategoryForSeriesCandidate(
+            existingVideos = existingVideos,
+            storedFolderSources = storedSources,
+            incomingFolderSources = emptyMap(),
+            candidate = candidate,
+            candidateSource = source
+        )
+
+        assertEquals(null, inherited)
+    }
+
+    @Test
+    fun newlyScannedEpisodeUsesIncomingProvenanceForPreviouslyUntrackedSeries() {
         val source = VideoFolderSource("tree://library", "剧集/剧A")
         val existingVideos = (1L..7L).map { id ->
             video(id, "剧A Series", id.toString()).copy(category = "分类A")
         }
-        // These videos were imported individually, so the database has no
-        // stored provenance. The current folder scan identifies all seven.
         val incomingSources = existingVideos.associate { it.id to source }
+        val candidate = video(8, "剧A Series", "8")
 
-        val candidates = folderCategorySourcesForImport(
-            videos = existingVideos,
+        val inherited = inheritedCategoryForSeriesCandidate(
+            existingVideos = existingVideos,
             storedFolderSources = emptyMap(),
-            incomingFolderSources = incomingSources
+            incomingFolderSources = incomingSources,
+            candidate = candidate,
+            candidateSource = source
         )
 
-        assertEquals(7, candidates.size)
-        assertEquals("分类A", inheritedCategoryForFolderSource(source, candidates))
-    }
-
-    @Test
-    fun folderCategoryInheritanceRequiresOneUnambiguousCategory() {
-        val source = VideoFolderSource("tree://library", "剧集/剧A")
-        val otherFolder = VideoFolderSource("tree://library", "剧集/剧B")
-
-        assertEquals(
-            null,
-            inheritedCategoryForFolderSource(
-                source,
-                listOf(source to "分类A", source to "分类B", source to "全部分类")
-            )
-        )
-        assertEquals(
-            null,
-            inheritedCategoryForFolderSource(source, listOf(otherFolder to "分类A"))
-        )
-        assertEquals(
-            "分类A",
-            inheritedCategoryForFolderSource(source, listOf(source to "分类A", otherFolder to "分类B"))
-        )
+        assertEquals("分类A", inherited)
     }
 
 }
