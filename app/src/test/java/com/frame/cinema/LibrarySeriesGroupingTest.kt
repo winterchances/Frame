@@ -238,6 +238,27 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun doesNotGroupEpisodeOnlyFilesInsideChineseMovieContainer() {
+        val first = VideoItem(
+            id = 201L, uri = "content://video/201", name = "EP01.mp4",
+            size = "", date = "", addedAt = 201L
+        )
+        val second = VideoItem(
+            id = 202L, uri = "content://video/202", name = "EP02.mp4",
+            size = "", date = "", addedAt = 202L
+        )
+        val sources = mapOf(
+            201L to VideoFolderSource("tree://movies", "电影"),
+            202L to VideoFolderSource("tree://movies", "电影")
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second), sources)
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
     fun doesNotGuessWhenOnlyProductionFolderAndEpisodeOnlyNamesAreAvailable() {
         val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
         val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
