@@ -202,15 +202,17 @@ internal fun LibrarySeriesDrawer(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    val playIconColor = MutedText
                                     Canvas(Modifier.size(18.dp)) {
+                                        val iconSize = size
                                         val path = Path().apply {
-                                            moveTo(size.width * 0.32f, size.height * 0.18f)
-                                            lineTo(size.width * 0.76f, size.height * 0.5f)
-                                            lineTo(size.width * 0.32f, size.height * 0.82f)
+                                            moveTo(iconSize.width * 0.32f, iconSize.height * 0.18f)
+                                            lineTo(iconSize.width * 0.76f, iconSize.height * 0.5f)
+                                            lineTo(iconSize.width * 0.32f, iconSize.height * 0.82f)
                                         }
                                         drawPath(
                                             path = path,
-                                            color = MutedText,
+                                            color = playIconColor,
                                             style = Stroke(
                                                 width = 1.25.dp.toPx(),
                                                 cap = StrokeCap.Round,
