@@ -60,7 +60,7 @@ internal class LibrarySeriesGroupingCache {
         return templates.mapNotNull { template ->
             when (template) {
                 is Template.Single ->
-                    latestById[template.videoId]?.let(LibraryDisplayItem::Single)
+                    latestById[template.videoId]?.let { LibraryDisplayItem.Single(it) }
                 is Template.Series -> {
                     val latestVideos = template.videoIds.mapNotNull(latestById::get)
                     if (latestVideos.isEmpty()) null
