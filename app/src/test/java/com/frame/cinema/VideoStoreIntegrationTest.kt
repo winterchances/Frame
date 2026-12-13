@@ -165,6 +165,22 @@ class VideoStoreIntegrationTest {
             )
             """.trimIndent()
         )
+        legacyDb.execSQL(
+            """
+            CREATE TABLE reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                video_id INTEGER,
+                content TEXT NOT NULL,
+                rating INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                cover_path TEXT,
+                standalone_group_id INTEGER,
+                playback_position_ms INTEGER,
+                details_json TEXT
+            )
+            """.trimIndent()
+        )
         legacyDb.insertOrThrow(
             "videos",
             null,
