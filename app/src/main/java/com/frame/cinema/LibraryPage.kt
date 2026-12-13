@@ -257,7 +257,7 @@ internal fun LibraryPage(
             val result = withContext(Dispatchers.Default) {
                 groupingCache.group(videos, folderSources, requestId)
             }
-            if (result != null && groupingCache.isCurrentRequest(requestId)) {
+            if (groupingCache.isCurrentRequest(requestId)) {
                 groupedItems = result
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
