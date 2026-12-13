@@ -16,30 +16,95 @@ internal sealed interface LibraryDisplayItem {
 
     data class Series(
         val title: String,
-        val videos: List<VideoItem>
+        val videos: List<VideoItem>,
+        val identityKey: String = normalizeSeriesTitle(title)
     ) : LibraryDisplayItem {
-        override val stableId: String = "series:${normalizeSeriesTitle(title)}"
+        override val stableId: String = "series:$identityKey"
     }
 }
 
 private data class SeriesEpisode(
     val video: VideoItem,
     val season: Int,
-    val start: Double,
-    val end: Double,
+    val start: Double?,
+    val end: Double?,
     val sourceIndex: Int
 )
 
+private data class FolderSeriesKey(
+    val treeUri: String,
+    val relativePath: String
+)
+
 /**
- * Groups only videos with recognized episode metadata and an identical
- * normalized visible title. A title with only one recognized episode remains
- * a normal video card. The first occurrence determines the group's grid
- * position; episodes inside the group are ordered by season/start/end.
+ * Groups videos using saved folder provenance first, then the existing
+ * filename/title rule. Folder grouping includes unnumbered extras and trailers.
+ * Only the last meaningful directory (or its parent when the last segment is
+ * a season/extras subfolder) is treated as the work directory.
  */
-internal fun groupLibraryDisplayItems(videos: List<VideoItem>): List<LibraryDisplayItem> {
+internal fun groupLibraryDisplayItems(
+    videos: List<VideoItem>,
+    folderSources: Map<Long, VideoFolderSource> = emptyMap()
+): List<LibraryDisplayItem> {
+    val sourceIndex = videos.withIndex().associate { it.value.id to it.index }
+    val folderCandidates = linkedMapOf<FolderSeriesKey, MutableList<VideoItem>>()
+
+    videos.forEach { video ->
+        val source = folderSources[video.id] ?: return@forEach
+        val segments = source.relativePath
+            .replace('\\', '/')
+            .split('/')
+            .filter { it.isNotBlank() }
+            .toMutableList()
+        if (segments.isEmpty()) return@forEach
+
+        // Season and bonus subfolders belong to the surrounding work folder.
+        while (segments.size > 1 && isSeriesSubfolder(segments.last())) {
+            segments.removeAt(segments.lastIndex)
+        }
+        val workPath = segments.joinToString("/")
+        folderCandidates.getOrPut(FolderSeriesKey(source.treeUri, workPath)) { mutableListOf() } += video
+    }
+
+    val folderGroups = folderCandidates.mapNotNull { (key, entries) ->
+        if (entries.size < 2) return@mapNotNull null
+        val pathSegments = key.relativePath.split('/').filter { it.isNotBlank() }
+        val directoryTitle = pathSegments.lastOrNull()?.trim().orEmpty()
+        if (directoryTitle.isEmpty()) return@mapNotNull null
+
+        // A shallow directory can be a production/container folder. If its
+        // filenames explicitly identify multiple works, do not merge them.
+        val parsedWorkTitles = entries.mapNotNull { video ->
+            val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+            VideoFilenameParser.parse(sourceName)?.displayTitle
+                ?.takeIf { it.isNotBlank() }
+                ?.let(::normalizeSeriesTitle)
+        }.distinct()
+        if (parsedWorkTitles.size > 1) return@mapNotNull null
+
+        // At a single directory level, an EP-only collection has no evidence
+        // distinguishing a work folder from a production-group folder.
+        if (pathSegments.size == 1 && parsedWorkTitles.isEmpty()) return@mapNotNull null
+
+        val ordered = entries.sortedWith(
+            compareBy<VideoItem> { episodeMetadataForVideo(it)?.season ?: 1 }
+                .thenBy { episodeMetadataForVideo(it)?.episodeStart ?: Double.POSITIVE_INFINITY }
+                .thenBy { episodeMetadataForVideo(it)?.episodeEnd ?: Double.POSITIVE_INFINITY }
+                .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
+        )
+        val identity = "folder:${key.treeUri}:${key.relativePath}"
+        identity to LibraryDisplayItem.Series(
+            title = directoryTitle,
+            videos = ordered,
+            identityKey = identity
+        )
+    }
+
+    val folderVideoIds = folderGroups.flatMapTo(mutableSetOf()) { it.second.videos.map(VideoItem::id) }
     val episodesByTitle = linkedMapOf<String, MutableList<SeriesEpisode>>()
 
     videos.forEachIndexed { index, video ->
+        if (video.id in folderVideoIds) return@forEachIndexed
         val title = libraryEpisodeWorkTitle(video)
         val normalizedTitle = normalizeSeriesTitle(title)
         if (normalizedTitle.isEmpty()) return@forEachIndexed
@@ -57,35 +122,49 @@ internal fun groupLibraryDisplayItems(videos: List<VideoItem>): List<LibraryDisp
         )
     }
 
-    val groupedByTitle = episodesByTitle.mapValues { (_, entries) ->
-        entries.sortedWith(
+    val titleGroups = episodesByTitle.mapNotNull { (key, entries) ->
+        if (entries.size < 2) return@mapNotNull null
+        val ordered = entries.sortedWith(
             compareBy<SeriesEpisode> { it.season }
-                .thenBy { it.start }
-                .thenBy { it.end }
+                .thenBy { it.start ?: Double.POSITIVE_INFINITY }
+                .thenBy { it.end ?: Double.POSITIVE_INFINITY }
                 .thenBy { it.sourceIndex }
         )
+        "title:$key" to LibraryDisplayItem.Series(
+            title = libraryEpisodeWorkTitle(ordered.first().video),
+            videos = ordered.map { it.video },
+            identityKey = "title:$key"
+        )
     }
-    val seriesTitles = groupedByTitle.filterValues { it.size >= 2 }.keys
-    if (seriesTitles.isEmpty()) return videos.map { LibraryDisplayItem.Single(it) }
-    val episodeVideoIds = groupedByTitle.values.flatten().mapTo(mutableSetOf()) { it.video.id }
 
+    val allGroups = (folderGroups + titleGroups).associate { (key, item) ->
+        key to item
+    }
+    val groupByVideoId = buildMap<Long, String> {
+        allGroups.forEach { (key, item) -> item.videos.forEach { put(it.id, key) } }
+    }
     val emitted = mutableSetOf<String>()
+
     return buildList {
         videos.forEach { video ->
-            val key = normalizeSeriesTitle(libraryEpisodeWorkTitle(video))
-            val episodes = groupedByTitle[key]
-            if (video.id in episodeVideoIds && key in seriesTitles && episodes != null) {
-                if (emitted.add(key)) {
-                    add(LibraryDisplayItem.Series(
-                        title = libraryEpisodeWorkTitle(episodes.first().video),
-                        videos = episodes.map { it.video }
-                    ))
-                }
-            } else {
+            val groupKey = groupByVideoId[video.id]
+            if (groupKey == null) {
                 add(LibraryDisplayItem.Single(video))
+            } else if (emitted.add(groupKey)) {
+                allGroups[groupKey]?.let(::add)
             }
         }
     }
+}
+
+private fun isSeriesSubfolder(name: String): Boolean {
+    val normalized = normalizeSeriesTitle(name)
+    return normalized.matches(Regex("""(?:season|series|disc|disk|cd|第?\\s*\\d+\\s*季|s\\d{1,2})""")) ||
+        normalized in setOf(
+            "extras", "extra", "bonus", "specials", "special", "trailer", "trailers",
+            "番外", "番外篇", "特别篇", "特典", "花絮", "预告", "预告片", "幕后",
+            "sp", "ova", "ncop", "nced"
+        )
 }
 
 internal fun normalizeSeriesTitle(title: String): String =
