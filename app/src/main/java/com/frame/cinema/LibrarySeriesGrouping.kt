@@ -79,10 +79,13 @@ internal fun groupLibraryDisplayItems(
             val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
             video.id to VideoFilenameParser.parse(sourceName)?.metadata
         }
-        // A shared directory alone is not evidence that its contents form a series.
-        // Require at least two files with an explicit episode marker; unnumbered
-        // extras can then join that positively identified work folder.
-        val recognizedEpisodeCount = sourceMetadataByVideoId.values.count { it?.episodeStart != null }
+        // Resolve episode metadata with the work-folder title as a fallback.
+        // This supports EP01/EP02 filenames while still requiring real episode
+        // evidence rather than grouping every video that shares a directory.
+        val episodeMetadataByVideoId = entries.associate { video ->
+            video.id to folderEpisodeMetadata(video, directoryTitle)
+        }
+        val recognizedEpisodeCount = episodeMetadataByVideoId.values.count { it?.episodeStart != null }
         if (recognizedEpisodeCount < 2) return@mapNotNull null
 
         // Explicit episode filenames from different works prevent grouping.
@@ -105,9 +108,6 @@ internal fun groupLibraryDisplayItems(
             parsedWorkTitles.isEmpty()
         ) return@mapNotNull null
 
-        val episodeMetadataByVideoId = entries.associate { video ->
-            video.id to folderEpisodeMetadata(video, directoryTitle)
-        }
         val ordered = entries.sortedWith(
             compareBy<VideoItem> { episodeMetadataByVideoId[it.id]?.season ?: 1 }
                 .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
