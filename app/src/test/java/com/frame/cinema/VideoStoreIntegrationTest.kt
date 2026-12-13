@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(21, upgradedStore.readableDatabase.version)
+            assertEquals(22, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -206,11 +206,38 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun seriesJournalIdentitySurvivesDatabaseAndBackupReplacement() {
+        val store = VideoStore(context)
+        try {
+            val seriesKey = "folder:content://tree/series/works"
+            store.replaceAll(
+                videos = listOf(video(901L)),
+                categories = listOf("我的最爱", "全部分类"),
+                reviews = listOf(
+                    ReviewEntry(
+                        id = 902L,
+                        videoId = null,
+                        content = "整部作品的感想",
+                        createdAt = 1_700_000_000_000L,
+                        title = "作品标题",
+                        seriesKey = seriesKey
+                    )
+                )
+            )
+
+            assertEquals(seriesKey, store.allReviews().single().seriesKey)
+            assertEquals(seriesKey, store.reviewById(902L)?.seriesKey)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
     fun openingNewerDatabaseFailsSafelyWithoutDeletingItsData() {
         val newerDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         newerDb.execSQL("CREATE TABLE preserved_data (value TEXT NOT NULL)")
         newerDb.execSQL("INSERT INTO preserved_data(value) VALUES ('keep-me')")
-        newerDb.version = 22
+        newerDb.version = 23
         newerDb.close()
 
         var downgradeRejected = false
@@ -226,7 +253,7 @@ class VideoStoreIntegrationTest {
         assertTrue("SQLiteOpenHelper must reject an unsupported downgrade", downgradeRejected)
         val verifyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         try {
-            assertEquals(22, verifyDb.version)
+            assertEquals(23, verifyDb.version)
             verifyDb.rawQuery("SELECT value FROM preserved_data", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("keep-me", cursor.getString(0))
