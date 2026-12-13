@@ -924,7 +924,10 @@ private fun FrameNativeApp(
         }
     }
     LaunchedEffect(sheet) {
-        if (sheet == SheetType.NONE) sheetFromSeriesDrawer = false
+        if (sheet == SheetType.NONE) {
+            sheetFromSeriesDrawer = false
+            pendingMoveVideoIds = emptyList()
+        }
     }
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
