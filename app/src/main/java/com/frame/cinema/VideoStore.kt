@@ -21,7 +21,8 @@ data class ReviewEntry(
     val coverPath: String? = null,
     val standaloneGroupId: Long? = null,
     val playbackPositionMs: Long? = null,
-    val detailsJson: String? = null
+    val detailsJson: String? = null,
+    val seriesKey: String? = null
 )
 
 data class MovieReviewEntry(
@@ -99,7 +100,7 @@ data class SubtitlePreference(val selectedUri: String? = null, val enabled: Bool
 data class SubtitleTrackEntry(val uri: String, val name: String, val manual: Boolean = true)
 data class VideoFolderSource(val treeUri: String, val relativePath: String)
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 21) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 22) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -145,7 +146,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             cover_path TEXT,
             standalone_group_id INTEGER,
             playback_position_ms INTEGER,
-            details_json TEXT
+            details_json TEXT,
+            series_key TEXT
         )""".trimIndent())
         db.execSQL("""CREATE TABLE movie_reviews (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -280,6 +282,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             db.execSQL("DROP TRIGGER IF EXISTS videos_library_cache_delete")
             db.execSQL("DROP TABLE IF EXISTS library_cache_dirty")
             db.execSQL("DROP TABLE IF EXISTS library_cache_state")
+        }
+        if (oldVersion < 22) {
+            db.execSQL("ALTER TABLE reviews ADD COLUMN series_key TEXT")
         }
     }
 
@@ -577,13 +582,15 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             .map { it.id }
             .toSet()
         require(restoredReviews.all { review ->
-            review.content.isNotBlank() && when {
-                review.videoId != null && review.standaloneGroupId != null -> false
-                review.videoId != null -> review.videoId in videoIds
-                review.standaloneGroupId != null ->
-                    review.id > 0L && review.standaloneGroupId in validStandaloneIds
-                else -> review.id > 0L
-            }
+            review.content.isNotBlank() &&
+                (review.seriesKey == null || (review.seriesKey.isNotBlank() && review.videoId == null && review.standaloneGroupId == null)) &&
+                when {
+                    review.videoId != null && review.standaloneGroupId != null -> false
+                    review.videoId != null -> review.videoId in videoIds
+                    review.standaloneGroupId != null ->
+                        review.id > 0L && review.standaloneGroupId in validStandaloneIds
+                    else -> review.id > 0L
+                }
         }) { "备份随记关联无效" }
         require(movieReviews.orEmpty().all { review ->
             review.content.isNotBlank() && if (review.standaloneReviewId == null) {
@@ -715,6 +722,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     if (review.standaloneGroupId == null) putNull("standalone_group_id") else put("standalone_group_id", review.standaloneGroupId)
                     if (review.playbackPositionMs == null) putNull("playback_position_ms") else put("playback_position_ms", review.playbackPositionMs.coerceAtLeast(0L))
                     if (review.detailsJson == null) putNull("details_json") else put("details_json", review.detailsJson)
+                    if (review.seriesKey == null) putNull("series_key") else put("series_key", review.seriesKey)
                 }
                 insertChecked("reviews", values, SQLiteDatabase.CONFLICT_REPLACE)
             }
@@ -741,7 +749,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
 
     @Synchronized fun reviewById(id: Long): ReviewEntry? =
         readableDatabase.rawQuery(
-            "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json FROM reviews WHERE id=? LIMIT 1",
+            "SELECT id, video_id, content, rating, created_at, title, cover_path, standalone_group_id, playback_position_ms, details_json, series_key FROM reviews WHERE id=? LIMIT 1",
             arrayOf(id.toString())
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toReviewEntry() else null }
 
@@ -775,7 +783,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             coverPath = getString(getColumnIndexOrThrow("cover_path")),
             standaloneGroupId = getColumnIndexOrThrow("standalone_group_id").let { if (isNull(it)) null else getLong(it) },
             playbackPositionMs = getColumnIndexOrThrow("playback_position_ms").let { if (isNull(it)) null else getLong(it) },
-            detailsJson = getString(getColumnIndexOrThrow("details_json"))
+            detailsJson = getString(getColumnIndexOrThrow("details_json")),
+            seriesKey = getString(getColumnIndexOrThrow("series_key"))
         )
     }
 
@@ -921,7 +930,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         writableDatabase.delete("movie_reviews", "standalone_review_id=?", arrayOf(standaloneReviewId.toString()))
     }
 
-    @Synchronized fun addReview(videoId: Long?, content: String, rating: Float, createdAt: Long, title: String = "", coverPath: String? = null, standaloneGroupId: Long? = null, playbackPositionMs: Long? = null): Long {
+    @Synchronized fun addReview(videoId: Long?, content: String, rating: Float, createdAt: Long, title: String = "", coverPath: String? = null, standaloneGroupId: Long? = null, playbackPositionMs: Long? = null, seriesKey: String? = null): Long {
         val values = ContentValues().apply {
             if (videoId == null) putNull("video_id") else put("video_id", videoId)
             put("content", content)
@@ -931,11 +940,12 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("cover_path", coverPath)
             if (standaloneGroupId == null) putNull("standalone_group_id") else put("standalone_group_id", standaloneGroupId)
             if (playbackPositionMs == null) putNull("playback_position_ms") else put("playback_position_ms", playbackPositionMs.coerceAtLeast(0L))
+            if (seriesKey == null) putNull("series_key") else put("series_key", seriesKey)
         }
         return writableDatabase.insert("reviews", null, values)
     }
 
-    @Synchronized fun updateReview(id: Long, videoId: Long?, content: String, rating: Float, title: String = "", coverPath: String? = null, standaloneGroupId: Long? = null) {
+    @Synchronized fun updateReview(id: Long, videoId: Long?, content: String, rating: Float, title: String = "", coverPath: String? = null, standaloneGroupId: Long? = null, seriesKey: String? = null) {
         val values = ContentValues().apply {
             if (videoId == null) putNull("video_id") else put("video_id", videoId)
             put("content", content)
@@ -943,6 +953,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("title", title)
             put("cover_path", coverPath)
             if (standaloneGroupId == null) putNull("standalone_group_id") else put("standalone_group_id", standaloneGroupId)
+            if (seriesKey == null) putNull("series_key") else put("series_key", seriesKey)
         }
         writableDatabase.update("reviews", values, "id=?", arrayOf(id.toString()))
     }
