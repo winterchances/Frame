@@ -733,9 +733,8 @@ class NativeLibraryRepository(context: Context) {
         val scheduledThumbnailIds = mutableListOf<Long>()
         val identityIndex = VideoImportIdentityIndex(app.contentResolver, knownVideos)
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
-        // New episodes imported into an existing work directory should retain
-        // that directory's established library category. Ignore removed/deleted
-        // library entries and require an unambiguous category among its members.
+        // Resolve category inheritance from series membership, not folder
+        // identity: one scanned directory can contain multiple independent works.
         // Resolve each incoming URI once. The same pass also lets this scan
         // supply folder provenance for existing videos that were originally
         // imported through the file picker and therefore have no stored source.
