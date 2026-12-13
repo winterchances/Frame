@@ -42,7 +42,7 @@ internal fun sortLibraryVideos(
     val episodeEntries = globallySorted.mapIndexedNotNull { index, video ->
         val metadata = libraryEpisodeMetadata(video) ?: return@mapIndexedNotNull null
         val start = metadata.episodeStart?.takeIf { it > 0 } ?: return@mapIndexedNotNull null
-        val title = normalizeEpisodeWorkTitle(metadata.displayTitle)
+        val title = normalizeEpisodeWorkTitle(libraryEpisodeWorkTitle(video))
             .takeIf { it.isNotEmpty() } ?: return@mapIndexedNotNull null
         val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 } ?: start
         (EpisodeGroupKey(title) to EpisodeEntry(video, metadata.season ?: 1, start, end, index))
@@ -83,3 +83,20 @@ private fun normalizeEpisodeWorkTitle(title: String): String =
         .lowercase(Locale.ROOT)
         .replace(episodeTitleWhitespace, " ")
         .trim()
+
+/**
+ * Uses the title currently shown in the library as the work identity.
+ * Legacy names that still contain an explicit episode token are normalized
+ * through the filename parser; manually edited display titles take precedence
+ * over stale title fields in imported filename metadata.
+ */
+internal fun libraryEpisodeWorkTitle(video: VideoItem): String {
+    val visibleName = video.name.trim()
+    if (!VideoFilenameParser.containsEpisodeMarker(visibleName)) return visibleName
+    val parsed = VideoFilenameParser.parse(visibleName)
+    return parsed
+        ?.takeIf { it.metadata.episodeStart?.let { episode -> episode > 0.0 } == true }
+        ?.displayTitle
+        ?.takeIf { it.isNotBlank() }
+        ?: visibleName
+}

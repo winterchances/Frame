@@ -191,7 +191,7 @@ internal fun LibraryPage(
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
     onStatus: (String) -> Unit, onCategory: (String) -> Unit,
-    categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onLongVideo: (VideoItem, Rect, List<VideoItem>) -> Unit, onPlay: (VideoItem) -> Unit,
+    categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onOpenSeries: (LibraryDisplayItem.Series) -> Unit, onLongVideo: (VideoItem, Rect, List<VideoItem>) -> Unit, onPlay: (VideoItem) -> Unit,
     contextMenuVideo: VideoItem?, contextMenuReturnProgress: Float, onContextMenuBoundsChanged: (Rect) -> Unit,
     onViewportBoundsChanged: (Rect) -> Unit, onStickyHeaderBoundsChanged: (Rect) -> Unit,
     multiSelectMode: Boolean, onMultiSelectModeChange: (Boolean) -> Unit
@@ -230,10 +230,31 @@ internal fun LibraryPage(
                 (category == "全部" || (category == "全部分类" && it.category == "全部分类") || (category == "我的最爱" && it.isFav) || (category != "全部" && category != "全部分类" && category != "我的最爱" && it.category == category))
         }
     }
+    val displayItems = remember(videos, filtered, multiSelectMode) {
+        if (multiSelectMode) {
+            filtered.map { LibraryDisplayItem.Single(it) }
+        } else {
+            val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
+            groupLibraryDisplayItems(videos).mapNotNull { item ->
+                when (item) {
+                    is LibraryDisplayItem.Single ->
+                        item.takeIf { it.video.id in visibleVideoIds }
+                    is LibraryDisplayItem.Series -> {
+                        val visibleEpisodes = item.videos.filter { it.id in visibleVideoIds }
+                        item.copy(videos = visibleEpisodes).takeIf { visibleEpisodes.isNotEmpty() }
+                    }
+                }
+            }
+        }
+    }
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
-    PrefetchLazyGridThumbnails(listState, filtered) { itemIndex ->
-        filtered.getOrNull(itemIndex - 2)
+    PrefetchLazyGridThumbnails(listState, displayItems) { itemIndex ->
+        when (val item = displayItems.getOrNull(itemIndex - 2)) {
+            is LibraryDisplayItem.Single -> item.video
+            is LibraryDisplayItem.Series -> item.videos.firstOrNull()
+            null -> null
+        }
     }
     val libraryTitleHeightPx = remember { mutableIntStateOf(0) }
     val libraryOffscreenPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
@@ -301,28 +322,42 @@ internal fun LibraryPage(
                     )
                 }
             } else {
-                items(filtered, key = { it.id }) { video ->
-                    Box(Modifier.fillMaxWidth()) {
-                        PosterCard(
-                            video, compact,
-                            onPlay = { if (multiSelectMode) {
-                                selectedVideoIds = if (video.id in selectedVideoIds) selectedVideoIds - video.id else selectedVideoIds + video.id
-                            } else onPlay(video) },
-                            onLong = { bounds -> onLongVideo(video, bounds, filtered) },
-                            modifier = Modifier.fillMaxWidth(),
-                            alpha = 1f,
-                            onBoundsChanged = if (contextMenuVideo?.id == video.id) onContextMenuBoundsChanged else null
-                        )
-                        if (multiSelectMode) {
-                            Box(
-                                Modifier.align(Alignment.TopEnd).padding(7.dp).size(25.dp)
-                                    .clip(CircleShape)
-                                    .background(if (video.id in selectedVideoIds) ActiveAccent else Color.Black.copy(alpha = .42f))
-                                    .border(1.5.dp, Color.White, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (video.id in selectedVideoIds) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                items(displayItems, key = { it.stableId }) { displayItem ->
+                    when (displayItem) {
+                        is LibraryDisplayItem.Single -> {
+                            val video = displayItem.video
+                            Box(Modifier.fillMaxWidth()) {
+                                PosterCard(
+                                    video, compact,
+                                    onPlay = {
+                                        if (multiSelectMode) {
+                                            selectedVideoIds = if (video.id in selectedVideoIds) selectedVideoIds - video.id else selectedVideoIds + video.id
+                                        } else onPlay(video)
+                                    },
+                                    onLong = { bounds -> onLongVideo(video, bounds, filtered) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    alpha = 1f,
+                                    onBoundsChanged = if (contextMenuVideo?.id == video.id) onContextMenuBoundsChanged else null
+                                )
+                                if (multiSelectMode) {
+                                    Box(
+                                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(25.dp)
+                                            .clip(CircleShape)
+                                            .background(if (video.id in selectedVideoIds) ActiveAccent else Color.Black.copy(alpha = .42f))
+                                            .border(1.5.dp, Color.White, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (video.id in selectedVideoIds) Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                    }
+                                }
                             }
+                        }
+                        is LibraryDisplayItem.Series -> {
+                            LibrarySeriesPosterCard(
+                                series = displayItem,
+                                compact = compact,
+                                onClick = { onOpenSeries(displayItem) }
+                            )
                         }
                     }
                 }

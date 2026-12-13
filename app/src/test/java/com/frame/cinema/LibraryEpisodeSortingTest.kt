@@ -117,6 +117,20 @@ class LibraryEpisodeSortingTest {
         )
     }
 
+
+    @Test
+    fun manuallyRenamedVideosWithStaleMetadataStillSortAsOneVisibleWork() {
+        val videos = listOf(
+            video(1, "新剧名 New Show", 30, 7, 7, title = "旧标题"),
+            video(2, "新剧名 New Show", 20, 2, 2, title = "另一个旧标题"),
+            video(3, "新剧名 New Show", 10, 5, 5, title = "第三个旧标题")
+        )
+
+        val sorted = sortLibraryVideos(videos, SortMode.ADDED, SortDirection.DESCENDING)
+
+        assertEquals(listOf(2L, 3L, 1L), sorted.map { it.id })
+    }
+
     @Test
     fun legacyVideosUseOriginalFileNameWhenStoredMetadataIsMissing() {
         val videos = listOf(

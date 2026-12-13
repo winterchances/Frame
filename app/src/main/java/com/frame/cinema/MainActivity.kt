@@ -569,6 +569,10 @@ private fun FrameNativeApp(
     val recordsListState = rememberLazyListState()
     var page by rememberSaveable { mutableStateOf(MainPage.HOME) }
     var showCategoryDrawer by remember { mutableStateOf(false) }
+    var selectedLibrarySeries by remember { mutableStateOf<LibraryDisplayItem.Series?>(null) }
+    LaunchedEffect(page) {
+        if (page != MainPage.LIBRARY) selectedLibrarySeries = null
+    }
     val categoryRenameFocusRequester = remember { FocusRequester() }
     var sheet by remember { mutableStateOf(SheetType.NONE) }
     var parentSheet by remember { mutableStateOf(SheetType.NONE) }
@@ -868,7 +872,12 @@ private fun FrameNativeApp(
         animationSpec = tween(if (showCategoryDrawer) 300 else 220, easing = if (showCategoryDrawer) androidx.compose.animation.core.FastOutSlowInEasing else androidx.compose.animation.core.FastOutLinearInEasing),
         label = "category-drawer-backdrop-progress"
     )
-    SideEffect { onCategoryDrawerOverlay(categoryDrawerProgress) }
+    val seriesDrawerProgress by animateFloatAsState(
+        targetValue = if (selectedLibrarySeries != null) 1f else 0f,
+        animationSpec = tween(if (selectedLibrarySeries != null) 300 else 220, easing = if (selectedLibrarySeries != null) androidx.compose.animation.core.FastOutSlowInEasing else androidx.compose.animation.core.FastOutLinearInEasing),
+        label = "series-drawer-backdrop-progress"
+    )
+    SideEffect { onCategoryDrawerOverlay(maxOf(categoryDrawerProgress, seriesDrawerProgress)) }
     LaunchedEffect(contextMenuOpen) {
         if (!contextMenuOpen && contextMenuVideo != null) {
             // Fade the backdrop while the crisp floating card returns to its original position.
@@ -901,7 +910,7 @@ private fun FrameNativeApp(
             contextMenuFabBounds = null
         }
     }
-    val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress), 5.dp * contextMenuBackdropProgress)
+    val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
     LaunchedEffect(displayedSheet) {
         if (displayedSheet == SheetType.SEARCH) {
@@ -1477,9 +1486,10 @@ private fun FrameNativeApp(
         sheetVisibility.targetState = sheet != SheetType.NONE && !showNestedCategorySheet
         if (sheet == SheetType.NONE) { sheetKeyboardUp = false; parentSheet = SheetType.NONE } else displayedSheet = sheet
     }
-    BackHandler(enabled = movieReviewScreen != null || showCategoryDrawer || contextMenuOpen || showClearDataDialog || showImportDataDialog || clearDialogProgress > 0f || sheet != SheetType.NONE || sheetVisibility.currentState || sheetVisibility.targetState || playing != null || showFab) {
+    BackHandler(enabled = movieReviewScreen != null || selectedLibrarySeries != null || showCategoryDrawer || contextMenuOpen || showClearDataDialog || showImportDataDialog || clearDialogProgress > 0f || sheet != SheetType.NONE || sheetVisibility.currentState || sheetVisibility.targetState || playing != null || showFab) {
         when {
             playing != null -> closePlayer()
+            selectedLibrarySeries != null -> selectedLibrarySeries = null
             showNestedCategorySheet -> sheet = SheetType.NONE
             showCategoryDrawer -> { showCategoryDrawer = false; categoryEditMode = false }
             contextMenuOpen -> { contextMenuOpen = false }
@@ -1504,16 +1514,16 @@ private fun FrameNativeApp(
 
     Box(
         Modifier.fillMaxSize().background(PageBg)
-            .pointerInput(page, sheet, playing, contextMenuVideo, movieReviewScreen) {
+            .pointerInput(page, sheet, playing, contextMenuVideo, movieReviewScreen, selectedLibrarySeries) {
                 var horizontalDistance = 0f
                 detectHorizontalDragGestures(
                     onHorizontalDrag = { change, dragAmount ->
-                        if (sheet == SheetType.NONE && playing == null && contextMenuVideo == null && movieReviewScreen == null) {
+                        if (sheet == SheetType.NONE && playing == null && contextMenuVideo == null && movieReviewScreen == null && selectedLibrarySeries == null) {
                             horizontalDistance += dragAmount
                         }
                     },
                     onDragEnd = {
-                        if (sheet == SheetType.NONE && playing == null && contextMenuVideo == null && movieReviewScreen == null && kotlin.math.abs(horizontalDistance) > 50f) {
+                        if (sheet == SheetType.NONE && playing == null && contextMenuVideo == null && movieReviewScreen == null && selectedLibrarySeries == null && kotlin.math.abs(horizontalDistance) > 50f) {
                             val next = when {
                                 horizontalDistance < 0f -> MainPage.values().getOrNull(MainPage.values().indexOf(page) + 1)
                                 else -> MainPage.values().getOrNull(MainPage.values().indexOf(page) - 1)
@@ -1618,9 +1628,10 @@ private fun FrameNativeApp(
                                 onCategory = { category = it },
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
-                                onOpenCategoryDrawer = { showCategoryDrawer = true },
+                                onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
+                                onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
                                 onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
-                                onPlay = { selected = it; playVideo(it) },
+                                onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
                                 onContextMenuBoundsChanged = { latestBounds -> if (contextMenuBounds != latestBounds) contextMenuBounds = latestBounds },
@@ -3954,6 +3965,30 @@ private fun FrameNativeApp(
                 onDeleteCategory = {
                     pendingCategoryDelete = it
                     sheet = SheetType.DELETE_CATEGORY
+                }
+            )
+            LibrarySeriesDrawer(
+                series = if (page == MainPage.LIBRARY) selectedLibrarySeries else null,
+                onDismiss = { selectedLibrarySeries = null },
+                onPlay = { video ->
+                    selectedLibrarySeries = null
+                    selected = video
+                    playVideo(video)
+                },
+                onLongVideo = { item, bounds ->
+                    selected = item
+                    pendingStandaloneRenameId = null
+                    contextMenuStandaloneEntry = null
+                    contextMenuFromRecords = false
+                    contextMenuFromSearchResults = false
+                    contextMenuRecordVideoBounds = null
+                    contextMenuGroupVideos = selectedLibrarySeries?.videos ?: videos
+                    contextMenuVideo = item
+                    contextMenuBounds = bounds
+                    contextMenuStartBounds = bounds
+                    contextMenuOpen = true
+                    selectedLibrarySeries = null
+                    showFab = false
                 }
             )
 

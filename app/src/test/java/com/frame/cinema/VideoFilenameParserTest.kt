@@ -72,11 +72,19 @@ class VideoFilenameParserTest {
     }
 
     @Test
-    fun manuallyEditedTitleWithoutEpisodePreservesImportedEpisodeMetadata() {
-        val originalMetadata = """{"chineseTitle":"旧标题","episodeStart":4,"episodeEnd":4}"""
-        val update = prepareManualVideoTitleUpdate("我自己改的标题", originalMetadata)
-        assertEquals("我自己改的标题", update.name)
-        assertEquals(originalMetadata, update.filenameMetadataJson)
+    fun manuallyEditedTitleWithoutEpisodeUpdatesWorkTitleAndPreservesEpisodeMetadata() {
+        val originalMetadata = """{"chineseTitle":"旧标题","englishTitle":"Old Show","season":2,"episodeStart":4,"episodeEnd":6}"""
+        val update = prepareManualVideoTitleUpdate("新剧名 New Show", originalMetadata)
+        assertEquals("新剧名 New Show", update.name)
+        val metadata = com.google.gson.Gson().fromJson(
+            update.filenameMetadataJson,
+            ParsedFilenameMetadata::class.java
+        )
+        assertEquals("新剧名", metadata.chineseTitle)
+        assertEquals("New Show", metadata.englishTitle)
+        assertEquals(2, metadata.season)
+        assertEquals(4.0, metadata.episodeStart)
+        assertEquals(6.0, metadata.episodeEnd)
     }
 
     @Test

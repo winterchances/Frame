@@ -87,19 +87,14 @@ internal data class ManualVideoTitleUpdate(
 )
 
 /**
- * Removes a recognized episode token from a manually edited display title.
- * If the edit contains no episode, preserve the imported episode metadata so
- * renaming only the display title does not discard a known episode number.
+ * Synchronizes filename metadata with a manually edited display title.
+ * An explicit episode in the edit replaces the stored episode; otherwise the
+ * previous season and episode range are preserved while the title is updated.
  */
 internal fun prepareManualVideoTitleUpdate(
     enteredName: String,
     existingFilenameMetadataJson: String?
 ): ManualVideoTitleUpdate {
-    val parsed = VideoFilenameParser.parse(enteredName)
-        ?: return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
-    if (parsed.metadata.episodeStart?.let { it > 0.0 } != true) {
-        return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
-    }
     val existingMetadata = existingFilenameMetadataJson
         ?.takeIf { it.isNotBlank() }
         ?.let { json ->
@@ -107,8 +102,14 @@ internal fun prepareManualVideoTitleUpdate(
                 filenameMetadataGson.fromJson(json, ParsedFilenameMetadata::class.java)
             }.getOrNull()
         }
+    val parsed = VideoFilenameParser.parse(enteredName)
+        ?: return ManualVideoTitleUpdate(enteredName, existingFilenameMetadataJson)
+
+    val hasExplicitEpisode = parsed.metadata.episodeStart?.let { it > 0.0 } == true
     val mergedMetadata = parsed.metadata.copy(
         season = parsed.metadata.season ?: existingMetadata?.season,
+        episodeStart = if (hasExplicitEpisode) parsed.metadata.episodeStart else existingMetadata?.episodeStart,
+        episodeEnd = if (hasExplicitEpisode) parsed.metadata.episodeEnd else existingMetadata?.episodeEnd,
         languageTags = (existingMetadata?.languageTags.orEmpty() + parsed.metadata.languageTags).distinct(),
         subtitleTags = (existingMetadata?.subtitleTags.orEmpty() + parsed.metadata.subtitleTags).distinct(),
         technicalInfo = (existingMetadata?.technicalInfo.orEmpty().keys + parsed.metadata.technicalInfo.keys)
@@ -118,7 +119,7 @@ internal fun prepareManualVideoTitleUpdate(
             }
     )
     return ManualVideoTitleUpdate(
-        name = parsed.displayTitle,
+        name = if (hasExplicitEpisode) parsed.displayTitle else enteredName,
         filenameMetadataJson = filenameMetadataGson.toJson(mergedMetadata)
     )
 }
