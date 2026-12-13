@@ -167,6 +167,8 @@ private class VideoImportIdentityIndex(
     private val byDocumentKey = mutableMapOf<DocumentIdentityKey, MutableList<VideoItem>>()
     private val byFileIdentity = mutableMapOf<OpenFileIdentity, MutableList<VideoItem>>()
     private val keysByVideoId = mutableMapOf<Long, IndexedVideoIdentityKeys>()
+    private val orderByVideoId = mutableMapOf<Long, Long>()
+    private var nextOrder = 0L
 
     init {
         initialVideos.forEach(::add)
@@ -180,6 +182,7 @@ private class VideoImportIdentityIndex(
             fileIdentity = openFileIdentity(resolver, uri)
         )
         keysByVideoId[video.id] = keys
+        if (video.id !in orderByVideoId) orderByVideoId[video.id] = nextOrder++
         byUri.getOrPut(keys.uri) { mutableListOf() } += video
         keys.documentKey?.let { key ->
             byDocumentKey.getOrPut(key) { mutableListOf() } += video
@@ -230,7 +233,9 @@ private class VideoImportIdentityIndex(
                 if (!isDifferentDocumentInSameProvider) matches += candidate
             }
         }
-        return preferredImportMatch(matches.distinctBy { it.id })
+        val orderedMatches = matches.distinctBy { it.id }
+            .sortedBy { orderByVideoId[it.id] ?: Long.MAX_VALUE }
+        return preferredImportMatch(orderedMatches)
     }
 }
 
