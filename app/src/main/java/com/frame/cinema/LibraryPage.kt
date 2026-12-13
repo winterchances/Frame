@@ -186,7 +186,7 @@ internal fun LibraryPage(
     listState: androidx.compose.foundation.lazy.grid.LazyGridState,
     stickyCategoryScrollState: androidx.compose.foundation.ScrollState,
     floatingCategoryScrollState: androidx.compose.foundation.ScrollState,
-    videos: List<VideoItem>, categories: List<String>, status: String, category: String, compact: Boolean,
+    videos: List<VideoItem>, folderSources: Map<Long, VideoFolderSource>, categories: List<String>, status: String, category: String, compact: Boolean,
     sort: SortMode, sortDirection: SortDirection,
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
@@ -230,12 +230,12 @@ internal fun LibraryPage(
                 (category == "全部" || (category == "全部分类" && it.category == "全部分类") || (category == "我的最爱" && it.isFav) || (category != "全部" && category != "全部分类" && category != "我的最爱" && it.category == category))
         }
     }
-    val displayItems = remember(videos, filtered, multiSelectMode) {
+    val displayItems = remember(videos, filtered, multiSelectMode, folderSources) {
         if (multiSelectMode) {
             filtered.map { LibraryDisplayItem.Single(it) }
         } else {
             val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
-            groupLibraryDisplayItems(videos).mapNotNull { item ->
+            groupLibraryDisplayItems(videos, folderSources).mapNotNull { item ->
                 when (item) {
                     is LibraryDisplayItem.Single ->
                         item.takeIf { it.video.id in visibleVideoIds }
