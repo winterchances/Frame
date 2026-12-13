@@ -1098,7 +1098,7 @@ private fun FrameNativeApp(
             val candidates = if (recordsDataLoaded) {
                 recordVideos
             } else {
-                withContext(Dispatchers.IO) { repository.videos() }
+                withContext(Dispatchers.IO) { repository.backupVideos() }
             }
             val folderSources = if (recordsDataLoaded) recordFolderSources else {
                 withContext(Dispatchers.IO) {

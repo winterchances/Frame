@@ -45,6 +45,21 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun episodeOnlyFilenameUsesFolderWorkTitleForItsLabel() {
+        val video = VideoItem(
+            id = 1L,
+            uri = "content://video/1",
+            name = "EP01.mp4",
+            originalFileName = "EP01.mp4",
+            size = "",
+            date = "",
+            addedAt = 1L
+        )
+
+        assertEquals("EP1", episodeBadgeText(video, "夜之回响"))
+    }
+
+    @Test
     fun decimalEpisodeInManualTitleWithoutFileExtensionIsNotStripped() {
         val parsed = VideoFilenameParser.parse("测试作品 EP2.5")
         assertEquals(2.5, parsed?.metadata?.episodeStart)
