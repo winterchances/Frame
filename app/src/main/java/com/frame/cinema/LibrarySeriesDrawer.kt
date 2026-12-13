@@ -235,7 +235,7 @@ internal fun LibrarySeriesDrawer(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        episodeBadgeText(video) ?: video.name,
+                                        episodeDrawerTitle(video),
                                         modifier = Modifier.weight(1f),
                                         color = MainText,
                                         fontSize = 15.sp,
