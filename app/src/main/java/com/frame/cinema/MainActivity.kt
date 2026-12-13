@@ -3998,7 +3998,6 @@ private fun FrameNativeApp(
                     contextMenuVideo = item
                     contextMenuBounds = bounds
                     contextMenuStartBounds = bounds
-                    contextMenuFromSeriesDrawer = true
                     contextMenuOpen = true
                     showFab = false
                 }
