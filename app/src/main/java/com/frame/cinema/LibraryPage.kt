@@ -247,7 +247,12 @@ internal fun LibraryPage(
             ?: videos.map { LibraryDisplayItem.Single(it) })
     }
     LaunchedEffect(videos, folderSources, folderSourcesLoaded, videosLoaded) {
-        if (!folderSourcesLoaded || !videosLoaded) return@LaunchedEffect
+        if (!folderSourcesLoaded || !videosLoaded) {
+            // Invalidate work that may still be finishing after this page/snapshot
+            // stops being eligible to publish a grouping result.
+            groupingCache.beginRequest()
+            return@LaunchedEffect
+        }
 
         // A request token prevents an older background projection from publishing
         // after a newer video/folder snapshot has arrived.
