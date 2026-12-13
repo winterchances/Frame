@@ -2054,14 +2054,13 @@ private fun FrameNativeApp(
                 },
                 onFlushWatchTime = { repository.flushWatchTime() },
                 onSaveTimestampRecord = { positionMs, content ->
-                    playing?.let { currentVideo ->
-                        val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
-                        if (reviewId != null) {
-                            restoreRecordCard(currentVideo.id)
-                            refreshReview(reviewId)
-                        } else {
-                            notify("记录内容不能为空")
-                        }
+                    val currentVideo = targetPlaying
+                    val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
+                    if (reviewId != null) {
+                        restoreRecordCard(currentVideo.id)
+                        refreshReview(reviewId)
+                    } else {
+                        notify("记录内容不能为空")
                     }
                 }
             )
