@@ -60,6 +60,11 @@ internal fun LibraryCategoryDrawer(
     onCancelRename: () -> Unit,
     onDeleteCategory: (String) -> Unit
 ) {
+    val drawerDividerColor = androidx.compose.ui.graphics.lerp(
+        LocalFramePalette.current.divider,
+        LocalFramePalette.current.secondaryText,
+        0.16f
+    )
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(
             visible = visible,
@@ -123,7 +128,7 @@ internal fun LibraryCategoryDrawer(
                         }
                         item(key = "category-fixed-divider") {
                             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                                Spacer(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(LocalFramePalette.current.divider))
+                                Spacer(Modifier.fillMaxWidth().padding(horizontal = 12.dp).height(0.5.dp).background(drawerDividerColor))
                             }
                         }
                         items(categories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct(), key = { it }) { value ->
