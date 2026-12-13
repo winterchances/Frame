@@ -17,7 +17,8 @@ internal sealed interface LibraryDisplayItem {
     data class Series(
         val title: String,
         val videos: List<VideoItem>,
-        val identityKey: String = normalizeSeriesTitle(title)
+        val identityKey: String = normalizeSeriesTitle(title),
+        val allVideos: List<VideoItem> = videos
     ) : LibraryDisplayItem {
         override val stableId: String = "series:$identityKey"
     }
