@@ -26,10 +26,11 @@ internal class RecordMutationCoordinator(
         content: String,
         rating: Float,
         coverUri: Uri?,
-        coverPath: String?
+        coverPath: String?,
+        seriesKey: String? = null
     ): Long? {
         return if (reviewId == null) {
-            repository.addStandaloneReview(title, content, rating, coverUri)
+            repository.addStandaloneReview(title, content, rating, coverUri, seriesKey)
         } else {
             reviewId.takeIf {
                 repository.updateStandaloneReview(
@@ -38,7 +39,8 @@ internal class RecordMutationCoordinator(
                     content,
                     rating,
                     coverUri,
-                    coverPath
+                    coverPath,
+                    seriesKey
                 )
             }
         }
