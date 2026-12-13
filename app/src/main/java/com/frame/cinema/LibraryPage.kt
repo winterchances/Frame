@@ -335,7 +335,7 @@ internal fun LibraryPage(
                     containerBottomPadding = if (compact) 6.dp else 0.dp
                 )
             }
-            if (!videosLoaded || !contentReady) {
+            if (!videosLoaded) {
                 // Wait for both the repository snapshot and its filtered/grouped projection.
             } else if (filtered.isEmpty()) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
