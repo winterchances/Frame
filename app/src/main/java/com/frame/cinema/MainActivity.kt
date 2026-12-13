@@ -389,7 +389,7 @@ class MainActivity : ComponentActivity() {
         val notificationTitle = if (isFolderEpisode) playbackIdentity!!.title
             else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
             else item.name
-        val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item) else null
+        val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item, playbackIdentity?.title) else null
         val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
         if (isFolderEpisode && !notificationEpisode.isNullOrBlank()) {
             metadataBuilder.setSubtitle(notificationEpisode)

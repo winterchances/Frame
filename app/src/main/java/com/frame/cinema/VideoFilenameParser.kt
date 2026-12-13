@@ -164,13 +164,28 @@ internal fun episodeBadgeText(video: VideoItem): String? {
         cacheEpisodeBadge(cacheKey, "")
         return null
     }
-    val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0 }
+    val label = formatEpisodeBadge(metadata) ?: return null
+    cacheEpisodeBadge(cacheKey, label)
+    return label
+}
+
+/** Resolves episode-only filenames using the known series title as context. */
+internal fun episodeBadgeText(video: VideoItem, fallbackWorkTitle: String?): String? {
+    episodeBadgeText(video)?.let { return it }
+    val workTitle = fallbackWorkTitle?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val sourceName = if (video.nameManuallyEdited) video.name
+        else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+    val metadata = VideoFilenameParser.parse("$workTitle $sourceName")?.metadata ?: return null
+    return formatEpisodeBadge(metadata)
+}
+
+private fun formatEpisodeBadge(metadata: ParsedFilenameMetadata?): String? {
+    val start = metadata?.episodeStart?.takeIf { it > 0 } ?: return null
+    val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
     val startText = formatEpisodeNumber(start)
     val endText = end?.let(::formatEpisodeNumber)
     val episode = if (end != null && end != start) "EP$startText-$endText" else "EP$startText"
-    val label = metadata?.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
-    cacheEpisodeBadge(cacheKey, label)
-    return label
+    return metadata.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
 }
 
 /** Episode row title: keep descriptive text after the episode marker, but never show the file extension. */

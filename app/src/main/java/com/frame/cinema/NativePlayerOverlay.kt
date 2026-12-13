@@ -302,15 +302,6 @@ internal fun NativePlayerOverlay(
     var timestampNoteSheetVisible by remember(item.id) { mutableStateOf(false) }
     var timestampNoteText by remember(item.id) { mutableStateOf("") }
     var timestampPositionMs by remember(item.id) { mutableLongStateOf(0L) }
-    val playerEpisodeLabel by produceState<String?>(
-        initialValue = null,
-        item.id,
-        item.filenameMetadataJson,
-        item.originalFileName,
-        item.name
-    ) {
-        value = withContext(Dispatchers.Default) { episodeBadgeText(item) }
-    }
     val playerWorkTitle by produceState<String?>(
         initialValue = null,
         item.id,
@@ -325,6 +316,16 @@ internal fun NativePlayerOverlay(
                 ?.takeIf { it.isEpisode && folderSources.containsKey(item.id) }
                 ?.title
         }
+    }
+    val playerEpisodeLabel by produceState<String?>(
+        initialValue = null,
+        item.id,
+        item.filenameMetadataJson,
+        item.originalFileName,
+        item.name,
+        playerWorkTitle
+    ) {
+        value = withContext(Dispatchers.Default) { episodeBadgeText(item, playerWorkTitle) }
     }
     var subtitleSheetVisible by remember(item.id) { mutableStateOf(false) }
     val subtitleTextSizePreferences = remember {

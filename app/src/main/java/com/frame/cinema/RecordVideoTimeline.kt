@@ -46,6 +46,7 @@ internal fun RecordVideoTimeline(
     highlightedTextColor: Color,
     targetEntryBringIntoViewRequester: BringIntoViewRequester?,
     videos: List<VideoItem>,
+    workTitle: String,
     onEdit: (ReviewEntry) -> Unit,
     onPlayEpisode: (VideoItem) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit
@@ -56,7 +57,7 @@ internal fun RecordVideoTimeline(
         videos
     ) {
         value = withContext(Dispatchers.Default) {
-            videos.associate { video -> video.id to episodeBadgeText(video) }
+            videos.associate { video -> video.id to episodeBadgeText(video, workTitle) }
         }
     }
     AnimatedVisibility(

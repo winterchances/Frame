@@ -247,6 +247,7 @@ internal fun VideoRecordCard(
             highlightedTextColor = highlightedTextColor,
             targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
             videos = recordGroupVideos,
+            workTitle = recordTitle,
             onEdit = onEdit,
             onPlayEpisode = onPlayVideo,
             onSeekToTimestamp = onSeekToTimestamp
