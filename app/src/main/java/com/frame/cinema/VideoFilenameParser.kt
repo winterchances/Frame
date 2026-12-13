@@ -180,12 +180,13 @@ internal fun episodeBadgeText(video: VideoItem, fallbackWorkTitle: String?): Str
 }
 
 private fun formatEpisodeBadge(metadata: ParsedFilenameMetadata?): String? {
-    val start = metadata?.episodeStart?.takeIf { it > 0 } ?: return null
-    val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
+    val resolved = metadata ?: return null
+    val start = resolved.episodeStart?.takeIf { it > 0 } ?: return null
+    val end = resolved.episodeEnd?.takeIf { it >= start && it > 0 }
     val startText = formatEpisodeNumber(start)
     val endText = end?.let(::formatEpisodeNumber)
     val episode = if (end != null && end != start) "EP$startText-$endText" else "EP$startText"
-    return metadata.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
+    return resolved.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
 }
 
 /** Episode row title: keep descriptive text after the episode marker, but never show the file extension. */
