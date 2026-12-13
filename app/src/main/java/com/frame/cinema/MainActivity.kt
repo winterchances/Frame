@@ -1745,7 +1745,10 @@ private fun FrameNativeApp(
                                 categoryDrawerVisible = showCategoryDrawer,
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
-                                onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
+                                onOpenSeries = {
+                                    selectedLibrarySeries = it.copy(videos = it.allVideos)
+                                    showCategoryDrawer = false
+                                },
                                 onLongSeries = { series, bounds ->
                                     val fullSeries = series.copy(videos = series.allVideos)
                                     val representative = fullSeries.videos.firstOrNull() ?: return@LibraryPage
