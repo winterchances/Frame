@@ -137,4 +137,11 @@ internal class RecordMutationCoordinator(
     ) {
         visibilityState.restoreVideoCard(videoId)
     }
+
+    fun restoreVideoRecordCards(
+        videoIds: Collection<Long>,
+        visibilityState: RecordCardVisibilityState
+    ) {
+        visibilityState.restoreVideoCards(videoIds)
+    }
 }
