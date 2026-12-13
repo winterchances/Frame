@@ -1,0 +1,231 @@
+package com.frame.cinema
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibrarySeriesGroupingTest {
+    private fun video(id: Long, title: String, episode: String, end: String = episode): VideoItem {
+        val metadata = """{"chineseTitle":"剧名","englishTitle":"Series","episodeStart":$episode,"episodeEnd":$end}"""
+        return VideoItem(
+            id = id,
+            uri = "content://video/$id",
+            name = title,
+            size = "",
+            date = "",
+            addedAt = id,
+            filenameMetadataJson = metadata
+        )
+    }
+
+    @Test
+    fun groupsSameVisibleTitleAndSortsEpisodesIncludingDecimalsAndRanges() {
+        val title = "剧名 Series"
+        val videos = listOf(
+            video(1, title, "1", "6"),
+            video(2, title, "7", "10"),
+            video(3, title, "2.5"),
+            video(4, title, "7.5"),
+            video(5, title, "9.5"),
+            video(6, title, "5.5"),
+            video(7, title, "8.5")
+        )
+
+        val result = groupLibraryDisplayItems(videos)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals(title, series.title)
+        assertEquals(listOf(1L, 3L, 6L, 2L, 4L, 7L, 5L), series.videos.map { it.id })
+    }
+
+
+    @Test
+    fun groupsByVisibleTitleEvenWhenStoredMetadataTitleIsStale() {
+        val visibleTitle = "新剧名 New Show"
+        val first = video(1, visibleTitle, "1").copy(
+            filenameMetadataJson = """{"chineseTitle":"旧标题","englishTitle":"Old Show","episodeStart":1,"episodeEnd":1}"""
+        )
+        val second = video(2, visibleTitle, "2").copy(
+            filenameMetadataJson = """{"chineseTitle":"旧标题","englishTitle":"Old Show","episodeStart":2,"episodeEnd":2}"""
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second))
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals(visibleTitle, series.title)
+        assertEquals(listOf(1L, 2L), series.videos.map { it.id })
+    }
+
+
+    @Test
+    fun sameTitleVideoWithoutEpisodeMetadataRemainsStandalone() {
+        val first = video(1, "剧名 Series", "1")
+        val second = video(2, "剧名 Series", "2")
+        val featurette = video(3, "剧名 Series", "3").copy(filenameMetadataJson = null)
+
+        val result = groupLibraryDisplayItems(listOf(first, second, featurette))
+
+        assertEquals(2, result.size)
+        val series = result[0] as LibraryDisplayItem.Series
+        assertEquals(listOf(1L, 2L), series.videos.map { it.id })
+        assertEquals(3L, (result[1] as LibraryDisplayItem.Single).video.id)
+    }
+
+    @Test
+    fun keepsDifferentVisibleTitlesSeparate() {
+        val result = groupLibraryDisplayItems(
+            listOf(video(1, "剧名 Series", "1"), video(2, "另一部剧 Another", "2"))
+        )
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
+    fun keepsSingleRecognizedEpisodeAsRegularVideoCard() {
+        val result = groupLibraryDisplayItems(listOf(video(1, "剧名 Series", "2.5")))
+
+        assertEquals(1, result.size)
+        assertTrue(result.single() is LibraryDisplayItem.Single)
+    }
+
+    @Test
+    fun doesNotGroupVideosWithoutEpisodeMetadata() {
+        val first = video(1, "剧名 Series", "1").copy(filenameMetadataJson = null)
+        val second = video(2, "剧名 Series", "2").copy(filenameMetadataJson = null)
+
+        val result = groupLibraryDisplayItems(listOf(first, second))
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
+    fun groupsAllVideosInSameWorkFolderIncludingUnnumberedExtras() {
+        val videos = listOf(
+            video(1, "EP01.mp4", "1"),
+            video(2, "EP02.mp4", "2"),
+            video(3, "SPECIAL万圣节特别视频.mp4", "1").copy(filenameMetadataJson = null),
+            video(4, "TEASER.mp4", "1").copy(filenameMetadataJson = null)
+        )
+        val sources = videos.associate { it.id to VideoFolderSource("tree://movies", "EMOstudio/夜之回响") }
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals("夜之回响", series.title)
+        assertEquals(listOf(1L, 2L, 3L, 4L), series.videos.map { it.id })
+    }
+
+    @Test
+    fun mergesSeasonAndExtrasSubfoldersIntoTheirWorkFolder() {
+        val videos = listOf(
+            video(1, "EP02.mp4", "2"),
+            video(2, "EP01.mp4", "1"),
+            video(3, "SPECIAL.mp4", "1").copy(filenameMetadataJson = null)
+        )
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://movies", "EMOstudio/夜之回响/Season 1"),
+            2L to VideoFolderSource("tree://movies", "EMOstudio/夜之回响/Season 1"),
+            3L to VideoFolderSource("tree://movies", "EMOstudio/夜之回响/Extras")
+        )
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals("夜之回响", series.title)
+        assertEquals(listOf(2L, 1L, 3L), series.videos.map { it.id })
+    }
+
+    @Test
+    fun keepsDifferentWorkFoldersUnderOneProductionFolderSeparate() {
+        val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        val third = video(3, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val fourth = video(4, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://movies", "EMOstudio/夜之回响"),
+            2L to VideoFolderSource("tree://movies", "EMOstudio/夜之回响"),
+            3L to VideoFolderSource("tree://movies", "EMOstudio/星之轨迹"),
+            4L to VideoFolderSource("tree://movies", "EMOstudio/星之轨迹")
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second, third, fourth), sources)
+
+        assertEquals(2, result.size)
+        assertEquals("夜之回响", (result[0] as LibraryDisplayItem.Series).title)
+        assertEquals("星之轨迹", (result[1] as LibraryDisplayItem.Series).title)
+    }
+
+    @Test
+    fun groupsWorkFoldersDirectlyUnderSelectedProductionRoot() {
+        val videos = listOf(
+            video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null),
+            video(3, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(4, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        )
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://studio", "夜之回响"),
+            2L to VideoFolderSource("tree://studio", "夜之回响"),
+            3L to VideoFolderSource("tree://studio", "星之轨迹"),
+            4L to VideoFolderSource("tree://studio", "星之轨迹")
+        )
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(2, result.size)
+        assertEquals("夜之回响", (result[0] as LibraryDisplayItem.Series).title)
+        assertEquals("星之轨迹", (result[1] as LibraryDisplayItem.Series).title)
+    }
+
+    @Test
+    fun doesNotTreatGenericDownloadsFolderAsOneWork() {
+        val videos = listOf(
+            video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://root", "Downloads")
+        }
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
+    fun doesNotGuessWhenOnlyProductionFolderAndEpisodeOnlyNamesAreAvailable() {
+        val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://movies", "EMOstudio"),
+            2L to VideoFolderSource("tree://movies", "EMOstudio")
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second), sources)
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
+    fun doesNotTreatProductionStudioFolderAsWorkWhenFilenamesHaveNoWorkTitle() {
+        val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://movies", "电影/EMOstudio"),
+            2L to VideoFolderSource("tree://movies", "电影/EMOstudio")
+        )
+
+        val result = groupLibraryDisplayItems(listOf(first, second), sources)
+
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+}
