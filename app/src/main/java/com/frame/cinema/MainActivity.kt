@@ -1634,6 +1634,7 @@ private fun FrameNativeApp(
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
                                 onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
                                 onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuFromSeriesDrawer = false
+                    contextMenuFromSeriesDrawer = false
                     contextMenuOpen = true; showFab = false },
                                 onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
@@ -1758,6 +1759,7 @@ private fun FrameNativeApp(
                                             contextMenuVideo = video
                                             contextMenuBounds = bounds
                                             contextMenuStartBounds = bounds
+                                            contextMenuFromSeriesDrawer = false
                                             contextMenuOpen = true
                                             showFab = false
                                         },
@@ -1781,6 +1783,7 @@ private fun FrameNativeApp(
                                             )
                                             contextMenuBounds = bounds
                                             contextMenuStartBounds = bounds
+                                            contextMenuFromSeriesDrawer = false
                                             contextMenuOpen = true
                                             showFab = false
                                         },
@@ -2411,6 +2414,7 @@ private fun FrameNativeApp(
                                         selected = menuVideo
                                         contextMenuBounds = bounds
                                         contextMenuStartBounds = bounds
+                                        contextMenuFromSeriesDrawer = false
                                         contextMenuOpen = true
                                         showFab = false
                                     }
@@ -2443,6 +2447,7 @@ private fun FrameNativeApp(
                                         selected = video
                                         contextMenuBounds = bounds
                                         contextMenuStartBounds = bounds
+                                        contextMenuFromSeriesDrawer = false
                                         contextMenuOpen = true
                                         showFab = false
                                     }
@@ -2523,6 +2528,7 @@ private fun FrameNativeApp(
                                                             contextMenuVideo = video
                                                             contextMenuBounds = searchCardBounds
                                                             contextMenuStartBounds = searchCardBounds
+                                                            contextMenuFromSeriesDrawer = false
                                                             contextMenuOpen = true
                                                             showFab = false
                                                         }
@@ -3992,6 +3998,7 @@ private fun FrameNativeApp(
                     contextMenuVideo = item
                     contextMenuBounds = bounds
                     contextMenuStartBounds = bounds
+                    contextMenuFromSeriesDrawer = true
                     contextMenuOpen = true
                     showFab = false
                 }
