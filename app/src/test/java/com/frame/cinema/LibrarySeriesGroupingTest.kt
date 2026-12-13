@@ -162,6 +162,40 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun groupsWorkFoldersDirectlyUnderSelectedProductionRoot() {
+        val videos = listOf(
+            video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null),
+            video(3, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(4, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        )
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://studio", "夜之回响"),
+            2L to VideoFolderSource("tree://studio", "夜之回响"),
+            3L to VideoFolderSource("tree://studio", "星之轨迹"),
+            4L to VideoFolderSource("tree://studio", "星之轨迹")
+        )
+        val result = groupLibraryDisplayItems(videos, sources)
+        assertEquals(2, result.size)
+        assertEquals("夜之回响", (result[0] as LibraryDisplayItem.Series).title)
+        assertEquals("星之轨迹", (result[1] as LibraryDisplayItem.Series).title)
+    }
+
+    @Test
+    fun doesNotTreatGenericDownloadsFolderAsOneWork() {
+        val videos = listOf(
+            video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://root", "Downloads")
+        }
+        val result = groupLibraryDisplayItems(videos, sources)
+        assertEquals(2, result.size)
+        assertTrue(result.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
     fun doesNotGuessWhenOnlyProductionFolderAndEpisodeOnlyNamesAreAvailable() {
         val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
         val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
