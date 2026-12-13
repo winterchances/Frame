@@ -77,6 +77,22 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun recordWorkIdentitiesUseLibraryFolderSeriesGrouping() {
+        val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        val videos = listOf(first, second)
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://studio", "EMOstudio/夜之回响")
+        }
+
+        val identities = recordWorkIdentities(videos, sources)
+
+        assertEquals(identities[1L]?.key, identities[2L]?.key)
+        assertEquals("夜之回响", identities[1L]?.title)
+        assertTrue(identities[1L]?.isEpisode == true)
+    }
+
+    @Test
     fun keepsDifferentVisibleTitlesSeparate() {
         val result = groupLibraryDisplayItems(
             listOf(video(1, "剧名 Series", "1"), video(2, "另一部剧 Another", "2"))

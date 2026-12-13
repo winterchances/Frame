@@ -311,6 +311,21 @@ internal fun NativePlayerOverlay(
     ) {
         value = withContext(Dispatchers.Default) { episodeBadgeText(item) }
     }
+    val playerWorkTitle by produceState<String?>(
+        initialValue = null,
+        item.id,
+        item.name,
+        item.originalFileName,
+        item.filenameMetadataJson
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val allVideos = repository.backupVideos()
+            val folderSources = repository.backupFolderSources().associate { it.videoId to it.source }
+            recordWorkIdentities(allVideos, folderSources)[item.id]
+                ?.takeIf { it.isEpisode && folderSources.containsKey(item.id) }
+                ?.title
+        }
+    }
     var subtitleSheetVisible by remember(item.id) { mutableStateOf(false) }
     val subtitleTextSizePreferences = remember {
         context.getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
@@ -657,7 +672,7 @@ internal fun NativePlayerOverlay(
                     PlayerIconButton(Icons.Outlined.ArrowBack, "返回", onClose)
                     Text(
                         buildString {
-                            append(displayVideoName(item.name))
+                            append(playerWorkTitle?.takeIf { it.isNotBlank() } ?: displayVideoName(item.name))
                             playerEpisodeLabel?.takeIf { it.isNotBlank() }?.let {
                                 append(" · ")
                                 append(it)

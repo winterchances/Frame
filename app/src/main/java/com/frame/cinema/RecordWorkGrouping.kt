@@ -9,12 +9,33 @@ internal data class RecordWorkIdentity(
     val isEpisode: Boolean
 )
 
-/**
- * Uses the shared filename metadata parser so episode cards group by the same
- * work title used by library episode sorting. Seasons intentionally stay in
- * one work; the episode number remains attached to each individual note.
- */
-internal fun recordWorkIdentity(video: VideoItem): RecordWorkIdentity {
+/** Derives record-card identities from the same folder/title grouping used by the library. */
+internal fun recordWorkIdentities(
+    videos: List<VideoItem>,
+    folderSources: Map<Long, VideoFolderSource> = emptyMap()
+): Map<Long, RecordWorkIdentity> {
+    val identities = linkedMapOf<Long, RecordWorkIdentity>()
+    groupLibraryDisplayItems(videos, folderSources).forEach { displayItem ->
+        when (displayItem) {
+            is LibraryDisplayItem.Single ->
+                identities[displayItem.video.id] = filenameRecordWorkIdentity(displayItem.video)
+            is LibraryDisplayItem.Series -> {
+                val identity = RecordWorkIdentity(
+                    key = displayItem.identityKey,
+                    title = displayItem.title,
+                    isEpisode = true
+                )
+                displayItem.allVideos.forEach { identities[it.id] = identity }
+            }
+        }
+    }
+    return identities
+}
+
+internal fun recordWorkIdentity(video: VideoItem): RecordWorkIdentity =
+    filenameRecordWorkIdentity(video)
+
+private fun filenameRecordWorkIdentity(video: VideoItem): RecordWorkIdentity {
     val metadata = episodeMetadataForVideo(video)
     val parsedTitle = metadata?.displayTitle?.takeIf { it.isNotBlank() }
         ?: VideoFilenameParser.parse(video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name)

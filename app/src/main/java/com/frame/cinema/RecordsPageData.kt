@@ -28,7 +28,8 @@ internal fun buildRecordsPageData(
     movieReviews: List<MovieReviewEntry>,
     targetReviewId: Long?,
     sortMode: RecordSortMode,
-    sortDirection: SortDirection
+    sortDirection: SortDirection,
+    folderSources: Map<Long, VideoFolderSource> = emptyMap()
 ): RecordsPageData {
     val reviewsByVideo = reviews.filter { it.videoId != null }.groupBy { it.videoId!! }
     val movieReviewsByVideo = movieReviews.filter { it.standaloneReviewId == null }.groupBy { it.videoId }
@@ -95,9 +96,9 @@ internal fun buildRecordsPageData(
     // Group only videos with a confidently parsed episode and work title. Films
     // and ambiguous filenames remain independent cards. The first item in the
     // selected record sort remains the representative card for its work.
-    val identityCache = mutableMapOf<Long, RecordWorkIdentity>()
+    val identityByVideoId = recordWorkIdentities(videos, folderSources)
     fun identityFor(video: VideoItem): RecordWorkIdentity =
-        identityCache.getOrPut(video.id) { recordWorkIdentity(video) }
+        identityByVideoId[video.id] ?: recordWorkIdentity(video)
     val videosByWork = linkedMapOf<String, MutableList<VideoItem>>()
     val workIdentityByKey = linkedMapOf<String, RecordWorkIdentity>()
     displayVideos.forEach { video ->
@@ -265,7 +266,8 @@ internal class RecordsPageDataCache {
         reviews: List<ReviewEntry>,
         movieReviews: List<MovieReviewEntry>,
         sortMode: RecordSortMode,
-        sortDirection: SortDirection
+        sortDirection: SortDirection,
+        folderSources: Map<Long, VideoFolderSource> = emptyMap()
     ) {
         val request = ++generation
         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -277,7 +279,8 @@ internal class RecordsPageDataCache {
                 movieReviews = movieReviews,
                 targetReviewId = null,
                 sortMode = sortMode,
-                sortDirection = sortDirection
+                sortDirection = sortDirection,
+                folderSources = folderSources
             )
         }
         if (request == generation) {

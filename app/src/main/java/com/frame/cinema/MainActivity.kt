@@ -377,18 +377,23 @@ class MainActivity : ComponentActivity() {
         val item = repository.videoById(requestedItem.id) ?: requestedItem
         if (item.fileDeleted) return
         val iconBytes = appIconBytes
+        val playbackVideos = repository.backupVideos()
+        val playbackFolderSources = repository.backupFolderSources().associate { it.videoId to it.source }
+        val playbackIdentity = recordWorkIdentities(playbackVideos, playbackFolderSources)[item.id]
         val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
         val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
         val englishNotificationTitle = parsedNotificationTitle?.englishTitle
-        val metadataBuilder = MediaMetadata.Builder()
-            .setTitle(
-                if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
-                    chineseNotificationTitle
-                } else {
-                    item.name
-                }
-            )
-        if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
+        val isFolderEpisode = playbackIdentity?.isEpisode == true &&
+            playbackFolderSources.containsKey(item.id) &&
+            playbackIdentity.title.isNotBlank()
+        val notificationTitle = if (isFolderEpisode) playbackIdentity!!.title
+            else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
+            else item.name
+        val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item) else null
+        val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
+        if (isFolderEpisode && !notificationEpisode.isNullOrBlank()) {
+            metadataBuilder.setSubtitle(notificationEpisode)
+        } else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
             metadataBuilder.setArtist(englishNotificationTitle)
         }
         if (iconBytes != null) {
@@ -578,6 +583,9 @@ private fun FrameNativeApp(
     var libraryFolderSources by remember {
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
     }
+    var recordFolderSources by remember {
+        mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
+    }
     var loadedFolderSourcesRevision by remember { mutableIntStateOf(-1) }
     val libraryFolderSourcesLoaded =
         page == MainPage.LIBRARY && loadedFolderSourcesRevision == folderSourcesRevision
@@ -699,6 +707,9 @@ private fun FrameNativeApp(
     LaunchedEffect(page) {
         if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
         val snapshot = libraryRefreshCoordinator.loadRecords(repository)
+        recordFolderSources = withContext(Dispatchers.IO) {
+            repository.backupFolderSources().associate { it.videoId to it.source }
+        }
         recordVideos = snapshot.videos
         reviewEntries = snapshot.reviews
         movieReviewEntries = snapshot.movieReviews
@@ -765,6 +776,7 @@ private fun FrameNativeApp(
         hiddenStandaloneReviewIds,
         System.identityHashCode(reviewEntries),
         System.identityHashCode(movieReviewEntries),
+        recordFolderSources,
         recordSortMode,
         recordSortDirection
     ) {
@@ -775,7 +787,8 @@ private fun FrameNativeApp(
             reviews = reviewEntries,
             movieReviews = movieReviewEntries,
             sortMode = recordSortMode,
-            sortDirection = recordSortDirection
+            sortDirection = recordSortDirection,
+            folderSources = recordFolderSources
         )
     }
     var editName by remember { mutableStateOf("") }
@@ -1087,9 +1100,15 @@ private fun FrameNativeApp(
             } else {
                 withContext(Dispatchers.IO) { repository.videos() }
             }
-            val workKey = recordWorkIdentity(video).key
+            val folderSources = if (recordsDataLoaded) recordFolderSources else {
+                withContext(Dispatchers.IO) {
+                    repository.backupFolderSources().associate { it.videoId to it.source }
+                }
+            }
+            val identities = recordWorkIdentities(candidates, folderSources)
+            val workKey = identities[video.id]?.key ?: recordWorkIdentity(video).key
             val workVideoIds = candidates
-                .filter { recordWorkIdentity(it).key == workKey }
+                .filter { (identities[it.id]?.key ?: recordWorkIdentity(it).key) == workKey }
                 .map { it.id } + video.id
             recordMutationCoordinator.restoreVideoRecordCards(workVideoIds, recordCardVisibilityState)
         }
