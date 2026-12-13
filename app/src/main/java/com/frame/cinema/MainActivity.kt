@@ -3758,6 +3758,52 @@ private fun FrameNativeApp(
                                     alpha = if (contextMenuOpen) contextMenuProgress else 1f
                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
                                 }
+                                .drawWithContent {
+                                    drawContent()
+                                    fun clearRootRect(rect: Rect) {
+                                        val left = maxOf(rect.left, bounds.left)
+                                        val top = maxOf(rect.top, bounds.top)
+                                        val right = minOf(rect.right, bounds.right)
+                                        val bottom = minOf(rect.bottom, bounds.bottom)
+                                        if (right > left && bottom > top) {
+                                            drawRect(
+                                                color = Color.Transparent,
+                                                topLeft = Offset(left - bounds.left, top - bounds.top),
+                                                size = Size(right - left, bottom - top),
+                                                blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                            )
+                                        }
+                                    }
+                                    fun clearRootRoundRect(rect: Rect, radius: Float) {
+                                        drawRoundRect(
+                                            color = Color.Transparent,
+                                            topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
+                                            size = Size(rect.width, rect.height),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                    fun clearRootCircle(rect: Rect) {
+                                        drawCircle(
+                                            color = Color.Transparent,
+                                            radius = minOf(rect.width, rect.height) / 2f,
+                                            center = Offset(
+                                                rect.center.x - bounds.left,
+                                                rect.center.y - bounds.top
+                                            ),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                    contextMenuViewportBounds?.let { viewport ->
+                                        if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
+                                        if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
+                                        if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
+                                        if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
+                                    }
+                                    contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
+                                    contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
+                                    contextMenuFabBounds?.let { clearRootCircle(it) }
+                                }
                         ) {
                             LibrarySeriesPosterCard(
                                 series = series,
