@@ -20,6 +20,7 @@ internal class RecordEditorUiState(
     val reviewId: MutableState<Long?>,
     val videoId: MutableState<Long?>,
     val standaloneGroupId: MutableState<Long?>,
+    val seriesKey: MutableState<String?>,
     val showVideoActions: MutableState<Boolean>,
     val allowRating: MutableState<Boolean>
 ) {
@@ -29,6 +30,7 @@ internal class RecordEditorUiState(
         reviewId.value = null
         videoId.value = video?.id
         standaloneGroupId.value = null
+        seriesKey.value = null
         content.value = ""
         rating.value = video?.rating ?: 0f
         title.value = ""
@@ -40,6 +42,7 @@ internal class RecordEditorUiState(
         reviewId.value = entry.id
         videoId.value = entry.videoId
         standaloneGroupId.value = entry.standaloneGroupId
+        seriesKey.value = entry.seriesKey
         content.value = entry.content
         rating.value = entry.rating
         title.value = entry.title
@@ -52,6 +55,7 @@ internal class RecordEditorUiState(
         reviewId.value = null
         videoId.value = null
         standaloneGroupId.value = parent.id
+        seriesKey.value = null
         content.value = ""
         rating.value = 0f
         title.value = parent.title
@@ -71,6 +75,7 @@ internal fun rememberRecordEditorUiState(): RecordEditorUiState = remember {
         reviewId = mutableStateOf<Long?>(null),
         videoId = mutableStateOf<Long?>(null),
         standaloneGroupId = mutableStateOf<Long?>(null),
+        seriesKey = mutableStateOf<String?>(null),
         showVideoActions = mutableStateOf(true),
         allowRating = mutableStateOf(true)
     )
