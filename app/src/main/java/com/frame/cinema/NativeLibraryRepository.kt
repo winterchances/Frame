@@ -603,7 +603,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun importUris(
         uris: List<Uri>,
-        onMetadataReady: (Long) -> Unit = {},
+        onMetadataReady: (List<Long>) -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap()
     ): NativeLibraryImportResult = importLock.withLock {
         val knownVideos = dataMutationLock.write {
@@ -619,12 +619,14 @@ class NativeLibraryRepository(context: Context) {
 
     private fun importUrisInternal(
         uris: List<Uri>,
-        onMetadataReady: (Long) -> Unit,
+        onMetadataReady: (List<Long>) -> Unit,
         folderSources: Map<String, VideoFolderSource>,
         knownVideos: MutableList<VideoItem>
     ): NativeLibraryImportResult {
         var added = 0
         val changedVideos = mutableListOf<VideoItem>()
+        val metadataReadyIds = mutableListOf<Long>()
+        val scheduledThumbnailIds = mutableListOf<Long>()
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
             val existing = findExistingVideoForImport(knownVideos, uri, app.contentResolver)
@@ -713,6 +715,7 @@ class NativeLibraryRepository(context: Context) {
             changedVideos += item
             added++
             pendingThumbnailVideoIds.add(id)
+            scheduledThumbnailIds += id
             thumbnailExecutor.execute {
                 var metadataWasStored = false
                 var metadata: VideoMediaDetails? = null
@@ -739,9 +742,17 @@ class NativeLibraryRepository(context: Context) {
                     pendingThumbnailVideoIds.remove(id)
                     if (!metadataWasStored) ThumbnailStore.delete(app, metadata?.thumbnailPath)
                 }
-                if (metadataWasStored) {
+                if (metadataWasStored) metadataReadyIds += id
+            }
+        }
+        // All thumbnail jobs for this import are queued on the same single-thread executor.
+        // Notify the UI once after the batch finishes, not once per imported video.
+        if (scheduledThumbnailIds.isNotEmpty()) {
+            thumbnailExecutor.execute {
+                val readyIds = metadataReadyIds.toList()
+                if (readyIds.isNotEmpty()) {
                     Handler(Looper.getMainLooper()).post {
-                        if (!closed) onMetadataReady(id)
+                        if (!closed) onMetadataReady(readyIds)
                     }
                 }
             }
@@ -751,7 +762,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun importFolder(
         treeUri: Uri,
-        onMetadataReady: (Long) -> Unit = {}
+        onMetadataReady: (List<Long>) -> Unit = {}
     ): NativeLibraryImportResult {
         val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val readWritePersisted = runCatching {

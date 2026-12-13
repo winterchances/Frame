@@ -984,6 +984,17 @@ private fun FrameNativeApp(
         }
     }
 
+    fun refreshVideos(videoIds: List<Long>) {
+        if (videoIds.isEmpty()) return
+        val ids = videoIds.toSet()
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                repository.videos().filter { it.id in ids }
+            }
+            applyCachedVideoUpdates(updated)
+        }
+    }
+
     fun refreshReview(reviewId: Long) {
         scope.launch {
             val latestReview = withContext(Dispatchers.IO) { repository.reviewById(reviewId) } ?: return@launch
@@ -1206,7 +1217,7 @@ private fun FrameNativeApp(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    repository.importUris(uris, onMetadataReady = { videoId -> refreshVideo(videoId) })
+                    repository.importUris(uris, onMetadataReady = { videoIds -> refreshVideos(videoIds) })
                 }
             }
             result.onSuccess { imported ->
@@ -1224,7 +1235,7 @@ private fun FrameNativeApp(
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
-                    repository.importUris(uris, onMetadataReady = { videoId -> refreshVideo(videoId) })
+                    repository.importUris(uris, onMetadataReady = { videoIds -> refreshVideos(videoIds) })
                 }
             }
             result.onSuccess { imported ->
@@ -1243,7 +1254,7 @@ private fun FrameNativeApp(
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
-                        repository.importFolder(uri) { videoId -> refreshVideo(videoId) }
+                        repository.importFolder(uri) { videoIds -> refreshVideos(videoIds) }
                     }
                 }
                 result.onSuccess { imported ->
@@ -2217,7 +2228,533 @@ private fun FrameNativeApp(
         // The shared sheet uses its measured full height for a complete entrance/exit.
         // The complete background layer (page, bottom navigation and adjacent FAB) scales together.
 
-        if (playing == null) {
+        
+        }
+
+        if (playing == null && contextMenuVideo != null && contextMenuBounds != null && contextMenuStartBounds != null) {
+            val video = contextMenuVideo!!
+            val targetBounds = contextMenuBounds!!
+            val startBounds = contextMenuStartBounds!!
+            val p = contextMenuReturnProgress
+            val bounds = Rect(
+                startBounds.left + (targetBounds.left - startBounds.left) * p,
+                startBounds.top + (targetBounds.top - startBounds.top) * p,
+                startBounds.right + (targetBounds.right - startBounds.right) * p,
+                startBounds.bottom + (targetBounds.bottom - startBounds.bottom) * p
+            )
+            BoxWithConstraints(
+                Modifier.fillMaxSize()
+                    .onGloballyPositioned { contextMenuOverlayOrigin = it.positionInRoot() }
+                    .zIndex(20f)
+            ) {
+                val density = LocalDensity.current
+                val cardLeft = with(density) { bounds.left.toDp() }
+                val cardTop = with(density) { bounds.top.toDp() }
+                val cardWidth = with(density) { bounds.width.toDp() }
+                val recordVideoClipBottom = contextMenuRecordVideoBounds?.let { it.bottom - startBounds.top }
+                val menuAnchorLeft = with(density) { startBounds.left.toDp() }
+                val menuAnchorTop = with(density) { startBounds.top.toDp() }
+                val menuAnchorWidth = with(density) { startBounds.width.toDp() }
+                val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
+                val menuWidth = minOf(184.dp, maxWidth - 32.dp)
+                val menuHeight = when {
+                    contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
+                    contextMenuFromRecords -> 38.dp * 5 + 12.dp
+                    contextMenuFromSeriesCard -> 38.dp * 5 + 12.dp
+                    else -> 38.dp * 9 + 9.dp
+                }
+                val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
+                    .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
+                val safeTop = 60.dp
+                val safeBottom = 80.dp
+                val spaceAbove = (menuAnchorTop - safeTop - 8.dp).coerceAtLeast(0.dp)
+                val spaceBelow = (maxHeight - safeBottom - menuAnchorBottom - 8.dp).coerceAtLeast(0.dp)
+                val placeBelow = when {
+                    spaceBelow >= menuHeight -> true
+                    spaceAbove >= menuHeight -> false
+                    else -> spaceBelow >= spaceAbove
+                }
+                val menuY = if (placeBelow) {
+                    menuAnchorBottom + 8.dp
+                } else {
+                    menuAnchorTop - menuHeight - 8.dp
+                }
+                val libraryMenuPosition = if (!contextMenuFromRecords) {
+                    calculateLibraryContextMenuPosition(
+                        anchorLeft = menuAnchorLeft,
+                        anchorTop = menuAnchorTop,
+                        anchorRight = menuAnchorLeft + menuAnchorWidth,
+                        anchorBottom = menuAnchorBottom,
+                        menuWidth = menuWidth,
+                        menuHeight = menuHeight,
+                        viewportWidth = maxWidth,
+                        viewportHeight = maxHeight
+                    )
+                } else {
+                    null
+                }
+                val displayedMenuX = libraryMenuPosition?.x ?: menuX
+                val displayedMenuY = libraryMenuPosition?.y ?: menuY
+                Box(
+                    Modifier.fillMaxSize()
+                        .drawWithContent {
+                            drawContent()
+                            val scrimColor = Color.Black.copy(alpha = .28f * if (contextMenuFromSeriesDrawer) 1f else contextMenuProgress)
+                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer || contextMenuFromSeriesCard) {
+                                val localLeft = bounds.left - contextMenuOverlayOrigin.x
+                                val localTop = bounds.top - contextMenuOverlayOrigin.y
+                                val localRight = bounds.right - contextMenuOverlayOrigin.x
+                                val localBottom = bounds.bottom - contextMenuOverlayOrigin.y
+                                val highlightPath = androidx.compose.ui.graphics.Path().apply {
+                                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
+                                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                                    addRoundRect(
+                                        androidx.compose.ui.geometry.RoundRect(
+                                            left = localLeft.coerceIn(0f, size.width),
+                                            top = localTop.coerceIn(0f, size.height),
+                                            right = localRight.coerceIn(0f, size.width),
+                                            bottom = localBottom.coerceIn(0f, size.height),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                                                if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx(),
+                                                if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx()
+                                            )
+                                        )
+                                    )
+                                }
+                                drawPath(highlightPath, scrimColor)
+                            } else {
+                                drawRect(scrimColor)
+                            }
+                        }
+                        .noRippleClickable { contextMenuOpen = false }
+                )
+                if (!contextMenuFromRecords && !contextMenuFromSearchResults && !contextMenuFromSeriesDrawer && !contextMenuFromSeriesCard) {
+                    Box(
+                        Modifier.offset(x = cardLeft, y = cardTop)
+                            .width(cardWidth)
+                            .graphicsLayer {
+                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
+                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                fun clearRootRect(rect: Rect) {
+                                    val left = maxOf(rect.left, bounds.left)
+                                    val top = maxOf(rect.top, bounds.top)
+                                    val right = minOf(rect.right, bounds.right)
+                                    val bottom = minOf(rect.bottom, bounds.bottom)
+                                    if (right > left && bottom > top) {
+                                        drawRect(
+                                            color = Color.Transparent,
+                                            topLeft = Offset(left - bounds.left, top - bounds.top),
+                                            size = Size(right - left, bottom - top),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                }
+                                fun clearRootRoundRect(rect: Rect, radius: Float) {
+                                    drawRoundRect(
+                                        color = Color.Transparent,
+                                        topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
+                                        size = Size(rect.width, rect.height),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                    )
+                                }
+                                fun clearRootCircle(rect: Rect) {
+                                    drawCircle(
+                                        color = Color.Transparent,
+                                        radius = minOf(rect.width, rect.height) / 2f,
+                                        center = Offset(
+                                            rect.center.x - bounds.left,
+                                            rect.center.y - bounds.top
+                                        ),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                    )
+                                }
+                                val viewport = contextMenuViewportBounds
+                                if (viewport != null) {
+                                    if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
+                                    if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
+                                    if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
+                                    if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
+                                }
+                                contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
+                                contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
+                                contextMenuFabBounds?.let { clearRootCircle(it) }
+                            },
+                        content = { PosterCardVisual(video, compact) }
+                    )
+                } else if (contextMenuFromSeriesCard) {
+                    val series = contextMenuSeries
+                    if (series != null) {
+                        Box(
+                            Modifier.offset(x = cardLeft, y = cardTop)
+                                .width(cardWidth)
+                                .graphicsLayer {
+                                    alpha = if (contextMenuOpen) contextMenuProgress else 1f
+                                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    fun clearRootRect(rect: Rect) {
+                                        val left = maxOf(rect.left, bounds.left)
+                                        val top = maxOf(rect.top, bounds.top)
+                                        val right = minOf(rect.right, bounds.right)
+                                        val bottom = minOf(rect.bottom, bounds.bottom)
+                                        if (right > left && bottom > top) {
+                                            drawRect(
+                                                color = Color.Transparent,
+                                                topLeft = Offset(left - bounds.left, top - bounds.top),
+                                                size = Size(right - left, bottom - top),
+                                                blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                            )
+                                        }
+                                    }
+                                    fun clearRootRoundRect(rect: Rect, radius: Float) {
+                                        drawRoundRect(
+                                            color = Color.Transparent,
+                                            topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
+                                            size = Size(rect.width, rect.height),
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                    fun clearRootCircle(rect: Rect) {
+                                        drawCircle(
+                                            color = Color.Transparent,
+                                            radius = minOf(rect.width, rect.height) / 2f,
+                                            center = Offset(
+                                                rect.center.x - bounds.left,
+                                                rect.center.y - bounds.top
+                                            ),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                    contextMenuViewportBounds?.let { viewport ->
+                                        if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
+                                        if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
+                                        if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
+                                        if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
+                                    }
+                                    contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
+                                    contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
+                                    contextMenuFabBounds?.let { clearRootCircle(it) }
+                                }
+                        ) {
+                            LibrarySeriesPosterCardVisual(
+                                series = series,
+                                compact = compact
+                            )
+                        }
+                    }
+                } else if (contextMenuFromRecords && !contextMenuFromSearchResults) {
+                    Box(
+                        Modifier.offset(x = cardLeft, y = cardTop)
+                            .width(cardWidth)
+                            .graphicsLayer {
+                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
+                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                fun clearRootRect(rect: Rect) {
+                                    val left = maxOf(rect.left, bounds.left)
+                                    val top = maxOf(rect.top, bounds.top)
+                                    val right = minOf(rect.right, bounds.right)
+                                    val bottom = minOf(rect.bottom, bounds.bottom)
+                                    if (right > left && bottom > top) {
+                                        drawRect(
+                                            color = Color.Transparent,
+                                            topLeft = Offset(left - bounds.left, top - bounds.top),
+                                            size = Size(right - left, bottom - top),
+                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                        )
+                                    }
+                                }
+                                fun clearRootRoundRect(rect: Rect, radius: Float) {
+                                    drawRoundRect(
+                                        color = Color.Transparent,
+                                        topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
+                                        size = Size(rect.width, rect.height),
+                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                    )
+                                }
+                                fun clearRootCircle(rect: Rect) {
+                                    drawCircle(
+                                        color = Color.Transparent,
+                                        radius = minOf(rect.width, rect.height) / 2f,
+                                        center = Offset(rect.center.x - bounds.left, rect.center.y - bounds.top),
+                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
+                                    )
+                                }
+                                contextMenuViewportBounds?.let { viewport ->
+                                    if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
+                                    if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
+                                    if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
+                                    if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
+                                }
+                                contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
+                                contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
+                                contextMenuFabBounds?.let { clearRootCircle(it) }
+                            }
+                            .then(
+                                if (contextMenuRecordVideoBounds != null && contextMenuStandaloneEntry == null) {
+                                    Modifier.drawWithContent {
+                                        val clipBottom = (recordVideoClipBottom ?: size.height).coerceIn(0f, size.height)
+                                        val cardHorizontalInset = 20.dp.toPx()
+                                        val clipShape = androidx.compose.ui.graphics.Path().apply {
+                                            addRoundRect(
+                                                androidx.compose.ui.geometry.RoundRect(
+                                                    cardHorizontalInset,
+                                                    0f,
+                                                    size.width - cardHorizontalInset,
+                                                    clipBottom,
+                                                    androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx())
+                                                )
+                                            )
+                                        }
+                                        clipPath(clipShape) { this@drawWithContent.drawContent() }
+                                    }
+                                } else Modifier
+                            )
+                            .zIndex(1f)
+                    ) {
+                        val standaloneEntry = contextMenuStandaloneEntry
+                        if (standaloneEntry != null) {
+                            StandaloneRecordCardContextPreview(
+                                entry = standaloneEntry,
+                                childEntries = reviewEntries.filter { it.standaloneGroupId == standaloneEntry.id }.sortedByDescending { it.createdAt },
+                                hasMovieReview = movieReviewEntries.any { it.standaloneReviewId == standaloneEntry.id },
+                                expanded = contextMenuRecordExpanded,
+                                targetReviewId = targetReviewId
+                            )
+                        } else {
+                            RecordCardContextPreview(
+                                video = video,
+                                entries = reviewEntries.filter { it.videoId == video.id }.sortedByDescending { it.createdAt },
+                                movieReviewCount = movieReviewEntries.count { it.videoId == video.id },
+                                expanded = contextMenuRecordExpanded,
+                                targetReviewId = targetReviewId
+                            )
+                        }
+                    }
+                }
+                val menuShadowOutset = 24.dp
+                Box(
+                    Modifier.offset(
+                        x = displayedMenuX - menuShadowOutset,
+                        y = displayedMenuY - menuShadowOutset
+                    )
+                        .width(menuWidth + menuShadowOutset * 2)
+                        .graphicsLayer {
+                            val p = contextMenuProgress
+                            alpha = p
+                            scaleX = .9f + .1f * p
+                            scaleY = .9f + .1f * p
+                            transformOrigin = TransformOrigin(
+                                .5f,
+                                menuShadowOutset.toPx() / size.height.coerceAtLeast(1f)
+                            )
+                        }
+                        .zIndex(2f)
+                ) {
+                    Column(
+                        Modifier.padding(menuShadowOutset)
+                            .width(menuWidth)
+                            .shadow(16.dp, RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(vertical = 4.dp)
+                    ) {
+                    if (contextMenuFromRecords) {
+                        val entry = contextMenuStandaloneEntry
+                        RecordContextMenuActions(
+                            onChangeCover = {
+                                if (entry != null) pendingStandaloneCoverId = entry.id else selected = video
+                                contextMenuOpen = false
+                                coverPicker.launch("image/*")
+                            },
+                            onRename = {
+                                if (entry != null) {
+                                    pendingStandaloneRenameId = entry.id
+                                    editName = entry.title
+                                } else {
+                                    pendingStandaloneRenameId = null
+                                    selected = video
+                                    editName = displayVideoName(video.name)
+                                }
+                                parentSheet = SheetType.NONE
+                                contextMenuOpen = false
+                                sheet = SheetType.RENAME
+                            },
+                            onViewDetails = {
+                                if (entry != null) openStandaloneRecordDetails(entry)
+                                else openVideoDetails(video, contextMenuGroupVideos)
+                            },
+                            onHide = {
+                                if (entry != null) {
+                                    pendingStandaloneRecordId = entry.id
+                                    contextMenuOpen = false
+                                    sheet = SheetType.HIDE_STANDALONE_RECORD
+                                } else {
+                                    pendingRecordCardHideId = video.id
+                                    pendingRecordCardWorkVideoIds = contextMenuGroupVideos.map { it.id }
+                                    contextMenuOpen = false
+                                    sheet = SheetType.HIDE_RECORD_CARD
+                                }
+                            },
+                            onDelete = {
+                                if (entry != null) {
+                                    pendingStandaloneRecordId = entry.id
+                                    contextMenuOpen = false
+                                    sheet = SheetType.DELETE_STANDALONE_RECORD
+                                } else {
+                                    pendingRecordCardHideId = video.id
+                                    pendingRecordCardWorkVideoIds = contextMenuGroupVideos.map { it.id }
+                                    contextMenuOpen = false
+                                    sheet = SheetType.DELETE_RECORD_DATA
+                                }
+                            }
+                        )
+                    } else if (contextMenuFromSeriesCard) {
+                        val series = contextMenuSeries
+                        val groupVideos = contextMenuGroupVideos
+                        val allFavorited = groupVideos.isNotEmpty() && groupVideos.all { it.isFav }
+                        ContextMenuAction(
+                            if (allFavorited) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                            if (allFavorited) "取消收藏" else "加入收藏",
+                            compact = true
+                        ) {
+                            val targetFavorite = !allFavorited
+                            val targetIds = groupVideos.map { it.id }
+                            contextMenuOpen = false
+                            scope.launch {
+                                val updated = withContext(Dispatchers.IO) {
+                                    targetIds.mapNotNull { id ->
+                                        val latest = repository.videoById(id) ?: return@mapNotNull null
+                                        latest.copy(isFav = targetFavorite).also(repository::update)
+                                    }
+                                }
+                                applyCachedVideoUpdates(updated)
+                            }
+                        }
+                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) {
+                            pendingMoveVideoIds = groupVideos.map { it.id }
+                            selected = video
+                            sheetFromSeriesDrawer = false
+                            parentSheet = SheetType.NONE
+                            sheetKeyboardUp = false
+                            searchKeyboardController?.hide()
+                            contextMenuOpen = false
+                            sheet = SheetType.MOVE
+                        }
+                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) {
+                            contextMenuOpen = false
+                            series?.let(::startNewSeriesReview)
+                        }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) {
+                            pendingCoverVideoIds = groupVideos.map { it.id }
+                            selected = video
+                            contextMenuOpen = false
+                            coverPicker.launch("image/*")
+                        }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
+                            if (series != null) openVideoDetails(video, groupVideos)
+                        }
+                    } else {
+                        ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refreshVideo(video.id); contextMenuOpen = false }
+                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { pendingMoveVideoIds = emptyList(); sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; selected = video; parentSheet = SheetType.NONE; sheetKeyboardUp = false; searchKeyboardController?.hide(); contextMenuOpen = false; sheet = SheetType.MOVE }
+                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
+                        ContextMenuAction(Icons.Outlined.SwapHoriz, "替换视频文件", compact = true) {
+                            pendingReplaceVideoId = video.id
+                            selected = video
+                            contextMenuOpen = false
+                            replaceVideoPicker.launch(arrayOf("video/*"))
+                        }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
+                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
+                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
+                            val removedId = video.id
+                            videos = videos.filterNot { it.id == removedId }
+                            if (recordsDataLoaded) {
+                                recordVideos = recordVideos.map { item ->
+                                    if (item.id == removedId) item.copy(isInLibrary = false) else item
+                                }
+                            }
+                            contextMenuOpen = false
+                            scope.launch {
+                                withContext(Dispatchers.IO) { repository.removeFromLibrary(removedId) }
+                            }
+                        }
+                        ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
+                            pendingLocalVideoDeleteId = video.id
+                            sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
+                            contextMenuOpen = false
+                            sheet = SheetType.DELETE_LOCAL_VIDEO
+                        }
+                    }
+                    }
+                }
+            }
+        }
+        if (playing == null && (showClearDataDialog || clearDialogProgress > 0f)) {
+            Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black.copy(alpha = .28f * clearDialogProgress)).noRippleClickable { showClearDataDialog = false }, contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(visible = showClearDataDialog,
+                    enter = androidx.compose.animation.scaleIn(initialScale = .8f, animationSpec = tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) + fadeIn(tween(340)),
+                    exit = androidx.compose.animation.scaleOut(targetScale = .9f, animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(240))) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable { }.padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (clearCacheConfirmation) "清理缓存？" else "清空全部数据？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
+                        Text(if (clearCacheConfirmation) "只会删除未被引用的封面文件和应用临时缓存，不会删除正在使用的封面、随记、影评、播放进度或影片详情。" else "此操作会删除片库条目、分类、封面和本地记录，且无法撤销。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showClearDataDialog = false }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
+                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(if (clearCacheConfirmation) ActiveAccent else LocalFramePalette.current.danger).noRippleClickable {
+                                showClearDataDialog = false
+                                if (clearCacheConfirmation) {
+                                    repository.clearUnusedCache { result ->
+                                        val size = android.text.format.Formatter.formatShortFileSize(context, result.freedBytes)
+                                        notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
+                                    }
+                                } else {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { repository.clearAll() }
+                                        recordCardVisibilityState.clear()
+                                        refresh()
+                                    }
+                                }
+                            }, contentAlignment = Alignment.Center) { Text(if (clearCacheConfirmation) "确认清理" else "确认清空", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                }
+            }
+        }
+        if (playing == null && (showImportDataDialog || importDialogProgress > 0f)) {
+            Box(Modifier.fillMaxSize().zIndex(7f).background(Color.Black.copy(alpha = .28f * importDialogProgress)).noRippleClickable { showImportDataDialog = false; pendingImportUri = null }, contentAlignment = Alignment.Center) {
+                androidx.compose.animation.AnimatedVisibility(visible = showImportDataDialog,
+                    enter = androidx.compose.animation.scaleIn(initialScale = .8f, animationSpec = tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) + fadeIn(tween(340)),
+                    exit = androidx.compose.animation.scaleOut(targetScale = .9f, animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(240))) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable { }.padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("导入并覆盖数据？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
+                        Text("导入会覆盖当前片库中的全部数据，且无法撤销。确定继续吗？", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showImportDataDialog = false; pendingImportUri = null }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
+                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(ActiveAccent).noRippleClickable {
+                                val uri = pendingImportUri
+                                showImportDataDialog = false
+                                pendingImportUri = null
+                                if (uri != null) importBackup(uri)
+                            }, contentAlignment = Alignment.Center) { Text("确认导入", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                }
+            }
+        }
+if (playing == null) {
         Box(Modifier.fillMaxSize().zIndex(if (sheetFromSeriesDrawer) 20f else 4f)) {
             AnimatedVisibility(
                 visibleState = sheetVisibility,
@@ -3592,534 +4129,8 @@ private fun FrameNativeApp(
             }
             }
         }
-        }
 
-        if (playing == null && contextMenuVideo != null && contextMenuBounds != null && contextMenuStartBounds != null) {
-            val video = contextMenuVideo!!
-            val targetBounds = contextMenuBounds!!
-            val startBounds = contextMenuStartBounds!!
-            val p = contextMenuReturnProgress
-            val bounds = Rect(
-                startBounds.left + (targetBounds.left - startBounds.left) * p,
-                startBounds.top + (targetBounds.top - startBounds.top) * p,
-                startBounds.right + (targetBounds.right - startBounds.right) * p,
-                startBounds.bottom + (targetBounds.bottom - startBounds.bottom) * p
-            )
-            BoxWithConstraints(
-                Modifier.fillMaxSize()
-                    .onGloballyPositioned { contextMenuOverlayOrigin = it.positionInRoot() }
-                    .zIndex(20f)
-            ) {
-                val density = LocalDensity.current
-                val cardLeft = with(density) { bounds.left.toDp() }
-                val cardTop = with(density) { bounds.top.toDp() }
-                val cardWidth = with(density) { bounds.width.toDp() }
-                val recordVideoClipBottom = contextMenuRecordVideoBounds?.let { it.bottom - startBounds.top }
-                val menuAnchorLeft = with(density) { startBounds.left.toDp() }
-                val menuAnchorTop = with(density) { startBounds.top.toDp() }
-                val menuAnchorWidth = with(density) { startBounds.width.toDp() }
-                val menuAnchorBottom = with(density) { startBounds.bottom.toDp() }
-                val menuWidth = minOf(184.dp, maxWidth - 32.dp)
-                val menuHeight = when {
-                    contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
-                    contextMenuFromRecords -> 38.dp * 5 + 12.dp
-                    contextMenuFromSeriesCard -> 38.dp * 5 + 12.dp
-                    else -> 38.dp * 9 + 9.dp
-                }
-                val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
-                    .coerceIn(16.dp, (maxWidth - menuWidth - 16.dp).coerceAtLeast(16.dp))
-                val safeTop = 60.dp
-                val safeBottom = 80.dp
-                val spaceAbove = (menuAnchorTop - safeTop - 8.dp).coerceAtLeast(0.dp)
-                val spaceBelow = (maxHeight - safeBottom - menuAnchorBottom - 8.dp).coerceAtLeast(0.dp)
-                val placeBelow = when {
-                    spaceBelow >= menuHeight -> true
-                    spaceAbove >= menuHeight -> false
-                    else -> spaceBelow >= spaceAbove
-                }
-                val menuY = if (placeBelow) {
-                    menuAnchorBottom + 8.dp
-                } else {
-                    menuAnchorTop - menuHeight - 8.dp
-                }
-                val libraryMenuPosition = if (!contextMenuFromRecords) {
-                    calculateLibraryContextMenuPosition(
-                        anchorLeft = menuAnchorLeft,
-                        anchorTop = menuAnchorTop,
-                        anchorRight = menuAnchorLeft + menuAnchorWidth,
-                        anchorBottom = menuAnchorBottom,
-                        menuWidth = menuWidth,
-                        menuHeight = menuHeight,
-                        viewportWidth = maxWidth,
-                        viewportHeight = maxHeight
-                    )
-                } else {
-                    null
-                }
-                val displayedMenuX = libraryMenuPosition?.x ?: menuX
-                val displayedMenuY = libraryMenuPosition?.y ?: menuY
-                Box(
-                    Modifier.fillMaxSize()
-                        .drawWithContent {
-                            drawContent()
-                            val scrimColor = Color.Black.copy(alpha = .28f * if (contextMenuFromSeriesDrawer) 1f else contextMenuProgress)
-                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer || contextMenuFromSeriesCard) {
-                                val localLeft = bounds.left - contextMenuOverlayOrigin.x
-                                val localTop = bounds.top - contextMenuOverlayOrigin.y
-                                val localRight = bounds.right - contextMenuOverlayOrigin.x
-                                val localBottom = bounds.bottom - contextMenuOverlayOrigin.y
-                                val highlightPath = androidx.compose.ui.graphics.Path().apply {
-                                    fillType = androidx.compose.ui.graphics.PathFillType.EvenOdd
-                                    addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-                                    addRoundRect(
-                                        androidx.compose.ui.geometry.RoundRect(
-                                            left = localLeft.coerceIn(0f, size.width),
-                                            top = localTop.coerceIn(0f, size.height),
-                                            right = localRight.coerceIn(0f, size.width),
-                                            bottom = localBottom.coerceIn(0f, size.height),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                                                if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx(),
-                                                if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx()
-                                            )
-                                        )
-                                    )
-                                }
-                                drawPath(highlightPath, scrimColor)
-                            } else {
-                                drawRect(scrimColor)
-                            }
-                        }
-                        .noRippleClickable { contextMenuOpen = false }
-                )
-                if (!contextMenuFromRecords && !contextMenuFromSearchResults && !contextMenuFromSeriesDrawer && !contextMenuFromSeriesCard) {
-                    Box(
-                        Modifier.offset(x = cardLeft, y = cardTop)
-                            .width(cardWidth)
-                            .graphicsLayer {
-                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
-                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                fun clearRootRect(rect: Rect) {
-                                    val left = maxOf(rect.left, bounds.left)
-                                    val top = maxOf(rect.top, bounds.top)
-                                    val right = minOf(rect.right, bounds.right)
-                                    val bottom = minOf(rect.bottom, bounds.bottom)
-                                    if (right > left && bottom > top) {
-                                        drawRect(
-                                            color = Color.Transparent,
-                                            topLeft = Offset(left - bounds.left, top - bounds.top),
-                                            size = Size(right - left, bottom - top),
-                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                        )
-                                    }
-                                }
-                                fun clearRootRoundRect(rect: Rect, radius: Float) {
-                                    drawRoundRect(
-                                        color = Color.Transparent,
-                                        topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
-                                        size = Size(rect.width, rect.height),
-                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                    )
-                                }
-                                fun clearRootCircle(rect: Rect) {
-                                    drawCircle(
-                                        color = Color.Transparent,
-                                        radius = minOf(rect.width, rect.height) / 2f,
-                                        center = Offset(
-                                            rect.center.x - bounds.left,
-                                            rect.center.y - bounds.top
-                                        ),
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                    )
-                                }
-                                val viewport = contextMenuViewportBounds
-                                if (viewport != null) {
-                                    if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
-                                    if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
-                                    if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
-                                    if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
-                                }
-                                contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
-                                contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
-                                contextMenuFabBounds?.let { clearRootCircle(it) }
-                            },
-                        content = { PosterCardVisual(video, compact) }
-                    )
-                } else if (contextMenuFromSeriesCard) {
-                    val series = contextMenuSeries
-                    if (series != null) {
-                        Box(
-                            Modifier.offset(x = cardLeft, y = cardTop)
-                                .width(cardWidth)
-                                .graphicsLayer {
-                                    alpha = if (contextMenuOpen) contextMenuProgress else 1f
-                                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    fun clearRootRect(rect: Rect) {
-                                        val left = maxOf(rect.left, bounds.left)
-                                        val top = maxOf(rect.top, bounds.top)
-                                        val right = minOf(rect.right, bounds.right)
-                                        val bottom = minOf(rect.bottom, bounds.bottom)
-                                        if (right > left && bottom > top) {
-                                            drawRect(
-                                                color = Color.Transparent,
-                                                topLeft = Offset(left - bounds.left, top - bounds.top),
-                                                size = Size(right - left, bottom - top),
-                                                blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                            )
-                                        }
-                                    }
-                                    fun clearRootRoundRect(rect: Rect, radius: Float) {
-                                        drawRoundRect(
-                                            color = Color.Transparent,
-                                            topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
-                                            size = Size(rect.width, rect.height),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                        )
-                                    }
-                                    fun clearRootCircle(rect: Rect) {
-                                        drawCircle(
-                                            color = Color.Transparent,
-                                            radius = minOf(rect.width, rect.height) / 2f,
-                                            center = Offset(
-                                                rect.center.x - bounds.left,
-                                                rect.center.y - bounds.top
-                                            ),
-                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                        )
-                                    }
-                                    contextMenuViewportBounds?.let { viewport ->
-                                        if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
-                                        if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
-                                        if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
-                                        if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
-                                    }
-                                    contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
-                                    contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
-                                    contextMenuFabBounds?.let { clearRootCircle(it) }
-                                }
-                        ) {
-                            LibrarySeriesPosterCard(
-                                series = series,
-                                compact = compact,
-                                onClick = {},
-                                onLongClick = {}
-                            )
-                        }
-                    }
-                } else if (contextMenuFromRecords && !contextMenuFromSearchResults) {
-                    Box(
-                        Modifier.offset(x = cardLeft, y = cardTop)
-                            .width(cardWidth)
-                            .graphicsLayer {
-                                alpha = if (contextMenuOpen) contextMenuProgress else 1f
-                                compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                            }
-                            .drawWithContent {
-                                drawContent()
-                                fun clearRootRect(rect: Rect) {
-                                    val left = maxOf(rect.left, bounds.left)
-                                    val top = maxOf(rect.top, bounds.top)
-                                    val right = minOf(rect.right, bounds.right)
-                                    val bottom = minOf(rect.bottom, bounds.bottom)
-                                    if (right > left && bottom > top) {
-                                        drawRect(
-                                            color = Color.Transparent,
-                                            topLeft = Offset(left - bounds.left, top - bounds.top),
-                                            size = Size(right - left, bottom - top),
-                                            blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                        )
-                                    }
-                                }
-                                fun clearRootRoundRect(rect: Rect, radius: Float) {
-                                    drawRoundRect(
-                                        color = Color.Transparent,
-                                        topLeft = Offset(rect.left - bounds.left, rect.top - bounds.top),
-                                        size = Size(rect.width, rect.height),
-                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(radius, radius),
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                    )
-                                }
-                                fun clearRootCircle(rect: Rect) {
-                                    drawCircle(
-                                        color = Color.Transparent,
-                                        radius = minOf(rect.width, rect.height) / 2f,
-                                        center = Offset(rect.center.x - bounds.left, rect.center.y - bounds.top),
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.Clear
-                                    )
-                                }
-                                contextMenuViewportBounds?.let { viewport ->
-                                    if (bounds.top < viewport.top) clearRootRect(Rect(bounds.left, bounds.top, bounds.right, viewport.top))
-                                    if (bounds.bottom > viewport.bottom) clearRootRect(Rect(bounds.left, viewport.bottom, bounds.right, bounds.bottom))
-                                    if (bounds.left < viewport.left) clearRootRect(Rect(bounds.left, bounds.top, viewport.left, bounds.bottom))
-                                    if (bounds.right > viewport.right) clearRootRect(Rect(viewport.right, bounds.top, bounds.right, bounds.bottom))
-                                }
-                                contextMenuStickyHeaderBounds?.let { clearRootRect(it) }
-                                contextMenuNavigationBounds?.let { clearRootRoundRect(it, 28.dp.toPx()) }
-                                contextMenuFabBounds?.let { clearRootCircle(it) }
-                            }
-                            .then(
-                                if (contextMenuRecordVideoBounds != null && contextMenuStandaloneEntry == null) {
-                                    Modifier.drawWithContent {
-                                        val clipBottom = (recordVideoClipBottom ?: size.height).coerceIn(0f, size.height)
-                                        val cardHorizontalInset = 20.dp.toPx()
-                                        val clipShape = androidx.compose.ui.graphics.Path().apply {
-                                            addRoundRect(
-                                                androidx.compose.ui.geometry.RoundRect(
-                                                    cardHorizontalInset,
-                                                    0f,
-                                                    size.width - cardHorizontalInset,
-                                                    clipBottom,
-                                                    androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx())
-                                                )
-                                            )
-                                        }
-                                        clipPath(clipShape) { this@drawWithContent.drawContent() }
-                                    }
-                                } else Modifier
-                            )
-                            .zIndex(1f)
-                    ) {
-                        val standaloneEntry = contextMenuStandaloneEntry
-                        if (standaloneEntry != null) {
-                            StandaloneRecordCardContextPreview(
-                                entry = standaloneEntry,
-                                childEntries = reviewEntries.filter { it.standaloneGroupId == standaloneEntry.id }.sortedByDescending { it.createdAt },
-                                hasMovieReview = movieReviewEntries.any { it.standaloneReviewId == standaloneEntry.id },
-                                expanded = contextMenuRecordExpanded,
-                                targetReviewId = targetReviewId
-                            )
-                        } else {
-                            RecordCardContextPreview(
-                                video = video,
-                                entries = reviewEntries.filter { it.videoId == video.id }.sortedByDescending { it.createdAt },
-                                movieReviewCount = movieReviewEntries.count { it.videoId == video.id },
-                                expanded = contextMenuRecordExpanded,
-                                targetReviewId = targetReviewId
-                            )
-                        }
-                    }
-                }
-                val menuShadowOutset = 24.dp
-                Box(
-                    Modifier.offset(
-                        x = displayedMenuX - menuShadowOutset,
-                        y = displayedMenuY - menuShadowOutset
-                    )
-                        .width(menuWidth + menuShadowOutset * 2)
-                        .graphicsLayer {
-                            val p = contextMenuProgress
-                            alpha = p
-                            scaleX = .9f + .1f * p
-                            scaleY = .9f + .1f * p
-                            transformOrigin = TransformOrigin(
-                                .5f,
-                                menuShadowOutset.toPx() / size.height.coerceAtLeast(1f)
-                            )
-                        }
-                        .zIndex(2f)
-                ) {
-                    Column(
-                        Modifier.padding(menuShadowOutset)
-                            .width(menuWidth)
-                            .shadow(16.dp, RoundedCornerShape(18.dp))
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.surface)
-                            .padding(vertical = 4.dp)
-                    ) {
-                    if (contextMenuFromRecords) {
-                        val entry = contextMenuStandaloneEntry
-                        RecordContextMenuActions(
-                            onChangeCover = {
-                                if (entry != null) pendingStandaloneCoverId = entry.id else selected = video
-                                contextMenuOpen = false
-                                coverPicker.launch("image/*")
-                            },
-                            onRename = {
-                                if (entry != null) {
-                                    pendingStandaloneRenameId = entry.id
-                                    editName = entry.title
-                                } else {
-                                    pendingStandaloneRenameId = null
-                                    selected = video
-                                    editName = displayVideoName(video.name)
-                                }
-                                parentSheet = SheetType.NONE
-                                contextMenuOpen = false
-                                sheet = SheetType.RENAME
-                            },
-                            onViewDetails = {
-                                if (entry != null) openStandaloneRecordDetails(entry)
-                                else openVideoDetails(video, contextMenuGroupVideos)
-                            },
-                            onHide = {
-                                if (entry != null) {
-                                    pendingStandaloneRecordId = entry.id
-                                    contextMenuOpen = false
-                                    sheet = SheetType.HIDE_STANDALONE_RECORD
-                                } else {
-                                    pendingRecordCardHideId = video.id
-                                    pendingRecordCardWorkVideoIds = contextMenuGroupVideos.map { it.id }
-                                    contextMenuOpen = false
-                                    sheet = SheetType.HIDE_RECORD_CARD
-                                }
-                            },
-                            onDelete = {
-                                if (entry != null) {
-                                    pendingStandaloneRecordId = entry.id
-                                    contextMenuOpen = false
-                                    sheet = SheetType.DELETE_STANDALONE_RECORD
-                                } else {
-                                    pendingRecordCardHideId = video.id
-                                    pendingRecordCardWorkVideoIds = contextMenuGroupVideos.map { it.id }
-                                    contextMenuOpen = false
-                                    sheet = SheetType.DELETE_RECORD_DATA
-                                }
-                            }
-                        )
-                    } else if (contextMenuFromSeriesCard) {
-                        val series = contextMenuSeries
-                        val groupVideos = contextMenuGroupVideos
-                        val allFavorited = groupVideos.isNotEmpty() && groupVideos.all { it.isFav }
-                        ContextMenuAction(
-                            if (allFavorited) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                            if (allFavorited) "取消收藏" else "加入收藏",
-                            compact = true
-                        ) {
-                            val targetFavorite = !allFavorited
-                            val targetIds = groupVideos.map { it.id }
-                            contextMenuOpen = false
-                            scope.launch {
-                                val updated = withContext(Dispatchers.IO) {
-                                    targetIds.mapNotNull { id ->
-                                        val latest = repository.videoById(id) ?: return@mapNotNull null
-                                        latest.copy(isFav = targetFavorite).also(repository::update)
-                                    }
-                                }
-                                applyCachedVideoUpdates(updated)
-                            }
-                        }
-                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) {
-                            pendingMoveVideoIds = groupVideos.map { it.id }
-                            selected = video
-                            sheetFromSeriesDrawer = false
-                            parentSheet = SheetType.NONE
-                            sheetKeyboardUp = false
-                            searchKeyboardController?.hide()
-                            contextMenuOpen = false
-                            sheet = SheetType.MOVE
-                        }
-                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) {
-                            contextMenuOpen = false
-                            series?.let(::startNewSeriesReview)
-                        }
-                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) {
-                            pendingCoverVideoIds = groupVideos.map { it.id }
-                            selected = video
-                            contextMenuOpen = false
-                            coverPicker.launch("image/*")
-                        }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
-                            if (series != null) openVideoDetails(video, groupVideos)
-                        }
-                    } else {
-                        ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refreshVideo(video.id); contextMenuOpen = false }
-                        ContextMenuAction(Icons.Outlined.FolderOpen, "移动到分类", compact = true) { pendingMoveVideoIds = emptyList(); sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; selected = video; parentSheet = SheetType.NONE; sheetKeyboardUp = false; searchKeyboardController?.hide(); contextMenuOpen = false; sheet = SheetType.MOVE }
-                        ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) { contextMenuOpen = false; startNewReview(video, showVideoActions = false, allowRating = false) }
-                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.Image, "更换封面", compact = true) { selected = video; contextMenuOpen = false; coverPicker.launch("image/*") }
-                        ContextMenuAction(Icons.Outlined.SwapHoriz, "替换视频文件", compact = true) {
-                            pendingReplaceVideoId = video.id
-                            selected = video
-                            contextMenuOpen = false
-                            replaceVideoPicker.launch(arrayOf("video/*"))
-                        }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
-                        HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
-                        ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
-                            val removedId = video.id
-                            videos = videos.filterNot { it.id == removedId }
-                            if (recordsDataLoaded) {
-                                recordVideos = recordVideos.map { item ->
-                                    if (item.id == removedId) item.copy(isInLibrary = false) else item
-                                }
-                            }
-                            contextMenuOpen = false
-                            scope.launch {
-                                withContext(Dispatchers.IO) { repository.removeFromLibrary(removedId) }
-                            }
-                        }
-                        ContextMenuAction(Icons.Outlined.DeleteForever, "删除本地视频", danger = true, compact = true) {
-                            pendingLocalVideoDeleteId = video.id
-                            sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
-                            contextMenuOpen = false
-                            sheet = SheetType.DELETE_LOCAL_VIDEO
-                        }
-                    }
-                    }
-                }
-            }
-        }
-        if (playing == null && (showClearDataDialog || clearDialogProgress > 0f)) {
-            Box(Modifier.fillMaxSize().zIndex(5f).background(Color.Black.copy(alpha = .28f * clearDialogProgress)).noRippleClickable { showClearDataDialog = false }, contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedVisibility(visible = showClearDataDialog,
-                    enter = androidx.compose.animation.scaleIn(initialScale = .8f, animationSpec = tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) + fadeIn(tween(340)),
-                    exit = androidx.compose.animation.scaleOut(targetScale = .9f, animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(240))) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable { }.padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(if (clearCacheConfirmation) "清理缓存？" else "清空全部数据？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
-                        Text(if (clearCacheConfirmation) "只会删除未被引用的封面文件和应用临时缓存，不会删除正在使用的封面、随记、影评、播放进度或影片详情。" else "此操作会删除片库条目、分类、封面和本地记录，且无法撤销。", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showClearDataDialog = false }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(if (clearCacheConfirmation) ActiveAccent else LocalFramePalette.current.danger).noRippleClickable {
-                                showClearDataDialog = false
-                                if (clearCacheConfirmation) {
-                                    repository.clearUnusedCache { result ->
-                                        val size = android.text.format.Formatter.formatShortFileSize(context, result.freedBytes)
-                                        notify(if (result.deletedFiles == 0) "没有需要清理的缓存" else "已清理 ${result.deletedFiles} 个文件，释放 $size")
-                                    }
-                                } else {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) { repository.clearAll() }
-                                        recordCardVisibilityState.clear()
-                                        refresh()
-                                    }
-                                }
-                            }, contentAlignment = Alignment.Center) { Text(if (clearCacheConfirmation) "确认清理" else "确认清空", color = Color.White, fontWeight = FontWeight.SemiBold) }
-                        }
-                    }
-                }
-            }
-        }
-        if (playing == null && (showImportDataDialog || importDialogProgress > 0f)) {
-            Box(Modifier.fillMaxSize().zIndex(7f).background(Color.Black.copy(alpha = .28f * importDialogProgress)).noRippleClickable { showImportDataDialog = false; pendingImportUri = null }, contentAlignment = Alignment.Center) {
-                androidx.compose.animation.AnimatedVisibility(visible = showImportDataDialog,
-                    enter = androidx.compose.animation.scaleIn(initialScale = .8f, animationSpec = tween(340, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f))) + fadeIn(tween(340)),
-                    exit = androidx.compose.animation.scaleOut(targetScale = .9f, animationSpec = tween(240, easing = androidx.compose.animation.core.CubicBezierEasing(.4f, 0f, 1f, 1f))) + fadeOut(tween(240))) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).shadow(18.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable { }.padding(start = 22.dp, end = 22.dp, top = 26.dp, bottom = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("导入并覆盖数据？", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MainText)
-                        Text("导入会覆盖当前片库中的全部数据，且无法撤销。确定继续吗？", fontSize = 14.sp, lineHeight = 21.sp, color = MutedText, modifier = Modifier.padding(top = 26.dp, bottom = 22.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(LocalFramePalette.current.secondarySurface).noRippleClickable { showImportDataDialog = false; pendingImportUri = null }, contentAlignment = Alignment.Center) { Text("取消", color = MainText, fontWeight = FontWeight.Medium) }
-                            Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(14.dp)).background(ActiveAccent).noRippleClickable {
-                                val uri = pendingImportUri
-                                showImportDataDialog = false
-                                pendingImportUri = null
-                                if (uri != null) importBackup(uri)
-                            }, contentAlignment = Alignment.Center) { Text("确认导入", color = Color.White, fontWeight = FontWeight.SemiBold) }
-                        }
-                    }
-                }
-            }
-        }
-    if (playing == null) {
+            if (playing == null) {
     Box(Modifier.fillMaxSize().zIndex(if (sheet == SheetType.DELETE_CATEGORY || sheet == SheetType.NEW_CATEGORY) 2f else 10f)) {
             LibraryCategoryDrawer(
                 visible = showCategoryDrawer,

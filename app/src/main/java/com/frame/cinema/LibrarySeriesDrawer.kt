@@ -49,6 +49,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
+@Composable
+internal fun LibrarySeriesPosterCardVisual(
+    series: LibraryDisplayItem.Series,
+    compact: Boolean
+) {
+    Column(Modifier.fillMaxWidth()) {
+        LibrarySeriesPosterCardContent(series, compact)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibrarySeriesPosterCard(
@@ -57,7 +67,6 @@ internal fun LibrarySeriesPosterCard(
     onClick: () -> Unit,
     onLongClick: (Rect) -> Unit
 ) {
-    val representative = series.videos.firstOrNull() ?: return
     val haptic = LocalHapticFeedback.current
     val seriesCardBounds = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Rect?>(null) }
     Column(
@@ -73,42 +82,51 @@ internal fun LibrarySeriesPosterCard(
                 interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
             )
     ) {
-        Box(
-            Modifier.fillMaxWidth()
-                .aspectRatio(1f / 1.4f)
-                .shadow(
-                    4.dp,
-                    RoundedCornerShape(if (compact) 12.dp else 16.dp),
-                    ambientColor = Color.Black.copy(alpha = .03f),
-                    spotColor = Color.Black.copy(alpha = .03f)
-                )
-                .clip(RoundedCornerShape(if (compact) 12.dp else 16.dp))
-                .background(PosterBrush(representative.bgIndex))
-        ) {
-            Thumbnail(representative, Modifier.fillMaxSize(), showEpisodeBadge = false)
-            Text(
-                text = "${series.videos.size} 个视频",
-                modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.Black.copy(alpha = .62f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
+        LibrarySeriesPosterCardContent(series, compact)
+    }
+}
+
+@Composable
+private fun LibrarySeriesPosterCardContent(
+    series: LibraryDisplayItem.Series,
+    compact: Boolean
+) {
+    val representative = series.videos.firstOrNull() ?: return
+    Box(
+        Modifier.fillMaxWidth()
+            .aspectRatio(1f / 1.4f)
+            .shadow(
+                4.dp,
+                RoundedCornerShape(if (compact) 12.dp else 16.dp),
+                ambientColor = Color.Black.copy(alpha = .03f),
+                spotColor = Color.Black.copy(alpha = .03f)
             )
-        }
-        VideoCardTitleWithEnglishFallback(
-            series.title,
-            fontSize = 13.sp,
-            color = MainText,
-            englishColor = MutedText,
-            fontWeight = FontWeight.Medium,
-            maxLines = if (compact) 2 else 1,
-            showEnglish = !compact,
-            combineEnglish = compact,
-            modifier = Modifier.padding(top = 8.dp)
+            .clip(RoundedCornerShape(if (compact) 12.dp else 16.dp))
+            .background(PosterBrush(representative.bgIndex))
+    ) {
+        Thumbnail(representative, Modifier.fillMaxSize(), showEpisodeBadge = false)
+        Text(
+            text = "${series.videos.size} 个视频",
+            modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.Black.copy(alpha = .62f))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            color = Color.White,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium
         )
     }
+    VideoCardTitleWithEnglishFallback(
+        series.title,
+        fontSize = 13.sp,
+        color = MainText,
+        englishColor = MutedText,
+        fontWeight = FontWeight.Medium,
+        maxLines = if (compact) 2 else 1,
+        showEnglish = !compact,
+        combineEnglish = compact,
+        modifier = Modifier.padding(top = 8.dp)
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
