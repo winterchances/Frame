@@ -733,6 +733,15 @@ class NativeLibraryRepository(context: Context) {
         val scheduledThumbnailIds = mutableListOf<Long>()
         val identityIndex = VideoImportIdentityIndex(app.contentResolver, knownVideos)
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
+        // New episodes imported into an existing work directory should retain
+        // that directory's established library category. Ignore removed/deleted
+        // library entries and require an unambiguous category among its members.
+        val existingFolderCategories = knownVideos.asSequence()
+            .filter { it.isInLibrary != false && !it.fileDeleted }
+            .mapNotNull { video ->
+                store.videoFolderSource(video.id)?.let { source -> source to video.category }
+            }
+            .toList()
         uris.forEach { uri ->
             val existing = identityIndex.find(uri)
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
@@ -793,6 +802,10 @@ class NativeLibraryRepository(context: Context) {
             }.first { it != 0L && it !in usedIds }
             usedIds += id
             val now = System.currentTimeMillis()
+            val source = folderSources[uri.toString()]
+            val inheritedCategory = source?.let {
+                inheritedCategoryForFolderSource(it, existingFolderCategories)
+            }
             val item = VideoItem(
                 id = id,
                 uri = uri.toString(),
@@ -800,6 +813,7 @@ class NativeLibraryRepository(context: Context) {
                 size = querySize(uri),
                 date = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date(now)),
                 addedAt = now,
+                category = inheritedCategory ?: "全部分类",
                 bgIndex = ((id % 4) + 1).toInt(),
                 originalFileName = originalFileName,
                 filenameMetadataJson = parsedFilename?.let { com.google.gson.Gson().toJson(it.metadata) },
