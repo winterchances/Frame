@@ -2323,7 +2323,7 @@ private fun FrameNativeApp(
                         .drawWithContent {
                             drawContent()
                             val scrimColor = Color.Black.copy(alpha = .28f * if (contextMenuFromSeriesDrawer) 1f else contextMenuProgress)
-                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer || contextMenuFromSeriesCard) {
+                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer) {
                                 val localLeft = bounds.left - contextMenuOverlayOrigin.x
                                 val localTop = bounds.top - contextMenuOverlayOrigin.y
                                 val localRight = bounds.right - contextMenuOverlayOrigin.x
