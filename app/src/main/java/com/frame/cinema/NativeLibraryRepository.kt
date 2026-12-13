@@ -179,28 +179,30 @@ private class VideoImportIdentityIndex(
     }
 
     fun find(uri: Uri): VideoItem? {
-        byUri[uri.toString()]?.let { exact ->
-            preferredImportMatch(exact)?.let { return it }
-        }
+        val matches = mutableListOf<VideoItem>()
+        byUri[uri.toString()]?.let(matches::addAll)
+
         val incomingDocumentKey = documentIdentityKey(uri)
         if (incomingDocumentKey != null) {
-            byDocumentKey[incomingDocumentKey]?.let { sameDocument ->
-                preferredImportMatch(sameDocument)?.let { return it }
-            }
+            byDocumentKey[incomingDocumentKey]?.let(matches::addAll)
         }
 
-        val incomingFileIdentity = openFileIdentity(resolver, uri) ?: return null
-        val fileMatches = byFileIdentity[incomingFileIdentity].orEmpty().filter { candidate ->
-            val existingKey = documentKeysByUri[candidate.uri]
-            // Preserve the old rule: two different document IDs from the same
-            // provider are distinct even if the provider exposes a shared inode.
-            !(incomingDocumentKey != null &&
-                existingKey != null &&
-                incomingDocumentKey.scheme == existingKey.scheme &&
-                incomingDocumentKey.authority == existingKey.authority &&
-                incomingDocumentKey.documentId != existingKey.documentId)
+        val incomingFileIdentity = openFileIdentity(resolver, uri)
+        if (incomingFileIdentity != null) {
+            byFileIdentity[incomingFileIdentity].orEmpty().forEach { candidate ->
+                val existingKey = documentKeysByUri[candidate.uri]
+                // Preserve the old rule: two different document IDs from the same
+                // provider are distinct even if the provider exposes a shared inode.
+                val isDifferentDocumentInSameProvider =
+                    incomingDocumentKey != null &&
+                    existingKey != null &&
+                    incomingDocumentKey.scheme == existingKey.scheme &&
+                    incomingDocumentKey.authority == existingKey.authority &&
+                    incomingDocumentKey.documentId != existingKey.documentId
+                if (!isDifferentDocumentInSameProvider) matches += candidate
+            }
         }
-        return preferredImportMatch(fileMatches)
+        return preferredImportMatch(matches.distinctBy { it.id })
     }
 }
 
