@@ -72,8 +72,8 @@ internal fun groupLibraryDisplayItems(
         val directoryTitle = pathSegments.lastOrNull()?.trim().orEmpty()
         if (directoryTitle.isEmpty()) return@mapNotNull null
 
-        // A shallow directory can be a production/container folder. If its
-        // filenames explicitly identify multiple works, do not merge them.
+        // Explicit episode filenames from different works prevent grouping.
+        // Unnumbered extras are ignored here so their own names cannot split a work.
         val parsedWorkTitles = entries.mapNotNull { video ->
             val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
             VideoFilenameParser.parse(sourceName)
