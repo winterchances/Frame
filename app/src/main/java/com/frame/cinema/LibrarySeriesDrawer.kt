@@ -102,6 +102,7 @@ internal fun LibrarySeriesPosterCard(
 @Composable
 internal fun LibrarySeriesDrawer(
     series: LibraryDisplayItem.Series?,
+    contextMenuVideoId: Long?,
     onDismiss: () -> Unit,
     onPlay: (VideoItem) -> Unit,
     onLongVideo: (VideoItem, Rect) -> Unit
@@ -178,7 +179,7 @@ internal fun LibrarySeriesDrawer(
                         ) {
                             items(currentSeries.videos, key = { it.id }) { video ->
                                 val bounds = androidx.compose.runtime.remember { arrayOf(Rect.Zero) }
-                                val isContextSelected = contextMenuFromSeriesDrawerPlaceholder
+                                val isContextSelected = contextMenuVideoId == video.id
                                 Row(
                                     Modifier.fillMaxWidth()
                                         .clip(RoundedCornerShape(12.dp))
