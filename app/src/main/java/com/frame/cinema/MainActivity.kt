@@ -1611,6 +1611,9 @@ private fun FrameNativeApp(
                                 onVideo = { selected = it; playVideo(it) }
                             )
                             MainPage.LIBRARY -> CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
+                                val libraryFolderSources = remember(videos) {
+                                    repository.backupFolderSources().associate { it.videoId to it.source }
+                                }
                                 LibraryPage(
                                 hazeState = hazeState,
                                 selectedVideoIdsState = librarySelectedVideoIds,
@@ -1618,6 +1621,7 @@ private fun FrameNativeApp(
                                 stickyCategoryScrollState = libraryStickyCategoryScrollState,
                                 floatingCategoryScrollState = libraryFloatingCategoryScrollState,
                                 videos = sortedLibraryVideos,
+                                folderSources = libraryFolderSources,
                                 categories = categories,
                                 status = status,
                                 category = category,
