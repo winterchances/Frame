@@ -30,35 +30,23 @@ internal class LibrarySeriesGroupingCache(
     private var previousInput: List<Input>? = null
     private var templates: List<Template> = emptyList()
 
-    @Synchronized
-    fun group(
+    private fun inputFor(
         videos: List<VideoItem>,
         folderSources: Map<Long, VideoFolderSource>
-    ): List<LibraryDisplayItem> {
-        val input = videos.map { video ->
-            Input(
-                id = video.id,
-                name = video.name,
-                originalFileName = video.originalFileName,
-                filenameMetadataJson = video.filenameMetadataJson,
-                nameManuallyEdited = video.nameManuallyEdited,
-                folderSource = folderSources[video.id]
-            )
-        }
-        if (previousInput != input) {
-            templates = grouping(videos, folderSources).map { item ->
-                when (item) {
-                    is LibraryDisplayItem.Single -> Template.Single(item.video.id)
-                    is LibraryDisplayItem.Series -> Template.Series(
-                        title = item.title,
-                        identityKey = item.identityKey,
-                        videoIds = item.allVideos.map(VideoItem::id)
-                    )
-                }
-            }
-            previousInput = input
-        }
+    ): List<Input> = videos.map { video ->
+        Input(
+            id = video.id,
+            name = video.name,
+            originalFileName = video.originalFileName,
+            filenameMetadataJson = video.filenameMetadataJson,
+            nameManuallyEdited = video.nameManuallyEdited,
+            folderSource = folderSources[video.id]
+        )
+    }
 
+    private fun rebind(
+        videos: List<VideoItem>
+    ): List<LibraryDisplayItem> {
         val latestById = videos.associateBy(VideoItem::id)
         return templates.mapNotNull { template ->
             when (template) {
@@ -77,4 +65,41 @@ internal class LibrarySeriesGroupingCache(
             }
         }
     }
+
+    /** Returns an already-computed grouping only when grouping inputs still match. */
+    @Synchronized
+    fun cachedGroup(
+        videos: List<VideoItem>,
+        folderSources: Map<Long, VideoFolderSource>
+    ): List<LibraryDisplayItem>? {
+        if (previousInput != inputFor(videos, folderSources)) return null
+        return rebind(videos)
+    }
+
+    @Synchronized
+    fun group(
+        videos: List<VideoItem>,
+        folderSources: Map<Long, VideoFolderSource>
+    ): List<LibraryDisplayItem> {
+        val input = inputFor(videos, folderSources)
+        if (previousInput != input) {
+            templates = grouping(videos, folderSources).map { item ->
+                when (item) {
+                    is LibraryDisplayItem.Single -> Template.Single(item.video.id)
+                    is LibraryDisplayItem.Series -> Template.Series(
+                        title = item.title,
+                        identityKey = item.identityKey,
+                        videoIds = item.allVideos.map(VideoItem::id)
+                    )
+                }
+            }
+            previousInput = input
+        }
+
+        return rebind(videos)
+    }
+}
+
+internal object LibrarySeriesGroupingCaches {
+    val library = LibrarySeriesGroupingCache()
 }
