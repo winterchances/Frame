@@ -570,6 +570,10 @@ private fun FrameNativeApp(
     var page by rememberSaveable { mutableStateOf(MainPage.HOME) }
     var showCategoryDrawer by remember { mutableStateOf(false) }
     var selectedLibrarySeries by remember { mutableStateOf<LibraryDisplayItem.Series?>(null) }
+    var contextMenuSeries by remember { mutableStateOf<LibraryDisplayItem.Series?>(null) }
+    var sheetFromSeriesDrawer by remember { mutableStateOf(false) }
+    var pendingMoveVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var pendingCoverVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     LaunchedEffect(page) {
         if (page != MainPage.LIBRARY) selectedLibrarySeries = null
     }
@@ -608,6 +612,7 @@ private fun FrameNativeApp(
     var contextMenuFromRecords by remember { mutableStateOf(false) }
     var contextMenuFromSearchResults by remember { mutableStateOf(false) }
     var contextMenuFromSeriesDrawer by remember { mutableStateOf(false) }
+    var contextMenuFromSeriesCard by remember { mutableStateOf(false) }
     var contextMenuRecordExpanded by recordContextMenuUiState.expanded
     var contextMenuRecordVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
@@ -757,6 +762,7 @@ private fun FrameNativeApp(
     var editReviewId by recordEditorUiState.reviewId
     var editReviewVideoId by recordEditorUiState.videoId
     var editStandaloneGroupId by recordEditorUiState.standaloneGroupId
+    var editSeriesKey by recordEditorUiState.seriesKey
     var showReviewVideoActions by recordEditorUiState.showVideoActions
     var allowReviewRating by recordEditorUiState.allowRating
     var newCategoryName by remember { mutableStateOf("") }
@@ -889,6 +895,8 @@ private fun FrameNativeApp(
             contextMenuFromRecords = false
             contextMenuFromSearchResults = false
             contextMenuFromSeriesDrawer = false
+            contextMenuFromSeriesCard = false
+            contextMenuSeries = null
             contextMenuBounds = null
             contextMenuStartBounds = null
             contextMenuViewportBounds = null
@@ -905,6 +913,8 @@ private fun FrameNativeApp(
             contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
             contextMenuFromSeriesDrawer = false
+            contextMenuFromSeriesCard = false
+            contextMenuSeries = null
             contextMenuBounds = null
             contextMenuStartBounds = null
             contextMenuViewportBounds = null
@@ -912,6 +922,9 @@ private fun FrameNativeApp(
             contextMenuNavigationBounds = null
             contextMenuFabBounds = null
         }
+    }
+    LaunchedEffect(sheet) {
+        if (sheet == SheetType.NONE) sheetFromSeriesDrawer = false
     }
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
@@ -1060,10 +1073,21 @@ private fun FrameNativeApp(
         movieReviewUiState.close()
     }
     fun startNewReview(video: VideoItem? = null, showVideoActions: Boolean = true, allowRating: Boolean = true) {
+        sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         recordEditorUiState.startNew(video, showVideoActions, allowRating)
         selected = video
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
+    }
+    fun startNewSeriesReview(series: LibraryDisplayItem.Series) {
+        val existing = reviewEntries.firstOrNull { it.seriesKey == series.identityKey && it.videoId == null && it.standaloneGroupId == null }
+        if (existing != null) {
+            openReviewEditor(existing)
+        } else {
+            startNewReview(null, showVideoActions = false, allowRating = false)
+            editReviewTitle = series.title
+            editSeriesKey = series.identityKey
+        }
     }
     fun openReviewEditor(entry: ReviewEntry) {
         recordEditorUiState.edit(entry)
@@ -1079,6 +1103,7 @@ private fun FrameNativeApp(
         sheet = SheetType.NOTE
     }
     fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
+        sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
         videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
         videoDetailsTarget = video
@@ -1493,6 +1518,7 @@ private fun FrameNativeApp(
         when {
             playing != null -> closePlayer()
             contextMenuOpen -> { contextMenuOpen = false }
+            sheetFromSeriesDrawer && sheet != SheetType.NONE -> sheet = SheetType.NONE
             selectedLibrarySeries != null -> selectedLibrarySeries = null
             showNestedCategorySheet -> sheet = SheetType.NONE
             showCategoryDrawer -> { showCategoryDrawer = false; categoryEditMode = false }
@@ -1542,7 +1568,7 @@ private fun FrameNativeApp(
         Box(Modifier.fillMaxSize().background(PageBg)) {
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
-                    val keepBackgroundScale = displayedSheet == SheetType.VIDEO_DETAILS ||
+                    val keepBackgroundScale = sheetFromSeriesDrawer || displayedSheet == SheetType.VIDEO_DETAILS ||
                         (displayedSheet == SheetType.NEW_CATEGORY && showCategoryDrawer)
                     scaleX = if (keepBackgroundScale) 1f else 1f - .02f * sheetProgress
                     scaleY = if (keepBackgroundScale) 1f else 1f - .02f * sheetProgress
@@ -1637,7 +1663,25 @@ private fun FrameNativeApp(
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
                                 onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuFromSeriesDrawer = false
+                                onLongSeries = { series, bounds ->
+                                    val representative = series.videos.firstOrNull() ?: return@LibraryPage
+                                    selected = representative
+                                    pendingStandaloneRenameId = null
+                                    contextMenuStandaloneEntry = null
+                                    contextMenuFromRecords = false
+                                    contextMenuFromSearchResults = false
+                                    contextMenuFromSeriesDrawer = false
+                                    contextMenuFromSeriesCard = true
+                                    contextMenuSeries = series
+                                    contextMenuGroupVideos = series.videos
+                                    contextMenuRecordVideoBounds = null
+                                    contextMenuVideo = representative
+                                    contextMenuBounds = bounds
+                                    contextMenuStartBounds = bounds
+                                    contextMenuOpen = true
+                                    showFab = false
+                                },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuFromSeriesDrawer = false; contextMenuFromSeriesCard = false; contextMenuSeries = null
                     contextMenuOpen = true; showFab = false },
                                 onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
@@ -2172,7 +2216,7 @@ private fun FrameNativeApp(
                         ) { sheet = SheetType.NONE }
                 )
             }
-            Box(Modifier.fillMaxSize().zIndex(3f)) {
+            Box(Modifier.fillMaxSize().zIndex(if (sheetFromSeriesDrawer) 12f else 3f)) {
                 AnimatedVisibility(
                     visibleState = sheetVisibility,
                     enter = androidx.compose.animation.EnterTransition.None,
@@ -2183,13 +2227,17 @@ private fun FrameNativeApp(
                     Column(
                     Modifier.align(if (displayedSheet == SheetType.VIDEO_DETAILS) Alignment.Center else Alignment.BottomCenter)
                         .animateEnterExit(
-                            enter = if (displayedSheet == SheetType.VIDEO_DETAILS) {
+                            enter = if (displayedSheet == SheetType.VIDEO_DETAILS && !sheetFromSeriesDrawer) {
                                 scaleIn(tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = .96f) + fadeIn(tween(260))
+                            } else if (displayedSheet == SheetType.VIDEO_DETAILS) {
+                                fadeIn(tween(180))
                             } else {
                                 slideInVertically(animationSpec = tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { fullHeight -> fullHeight } + fadeIn(tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                             },
-                            exit = if (displayedSheet == SheetType.VIDEO_DETAILS) {
+                            exit = if (displayedSheet == SheetType.VIDEO_DETAILS && !sheetFromSeriesDrawer) {
                                 scaleOut(tween(180, easing = androidx.compose.animation.core.FastOutLinearInEasing), targetScale = .98f) + fadeOut(tween(180))
+                            } else if (displayedSheet == SheetType.VIDEO_DETAILS) {
+                                fadeOut(tween(140))
                             } else {
                                 slideOutVertically(animationSpec = tween(250, easing = androidx.compose.animation.core.FastOutLinearInEasing)) { fullHeight -> fullHeight }
                             }
@@ -2679,10 +2727,17 @@ private fun FrameNativeApp(
                             ) {
                                 moveCategories.forEachIndexed { index, cat ->
                                     SheetAction(cat, bottomPadding = if (index == moveCategories.lastIndex) 0.dp else 12.dp) {
-                                        selected?.let {
-                                            repository.moveCategory(it.id, cat)
-                                            refreshVideo(it.id)
+                                        val targetIds = pendingMoveVideoIds.ifEmpty { listOfNotNull(selected?.id) }
+                                        scope.launch {
+                                            val updated = withContext(Dispatchers.IO) {
+                                                targetIds.distinct().mapNotNull { id ->
+                                                    val current = repository.videoById(id) ?: return@mapNotNull null
+                                                    current.copy(category = cat).also(repository::update)
+                                                }
+                                            }
+                                            applyCachedVideoUpdates(updated)
                                         }
+                                        pendingMoveVideoIds = emptyList()
                                         sheet = SheetType.NONE
                                     }
                                 }
@@ -3439,8 +3494,9 @@ private fun FrameNativeApp(
                                                     if (entry.id == standaloneId) entry.copy(detailsJson = json) else entry
                                                 }
                                             } else {
-                                                repository.update(detailVideo.copy(detailsJson = json))
-                                                refreshVideo(detailVideo.id)
+                                                val updatedDetails = detailGroup.map { it.copy(detailsJson = json) }
+                                                updatedDetails.forEach(repository::update)
+                                                applyCachedVideoUpdates(updatedDetails)
                                             }
                                             videoDetailsTarget = detailVideo.copy(detailsJson = json)
                                             videoDetailsTagInput = ""
@@ -3535,6 +3591,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
                     contextMenuFromRecords -> 38.dp * 5 + 12.dp
+                    contextMenuFromSeriesCard -> 38.dp * 5 + 12.dp
                     else -> 38.dp * 9 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
@@ -3574,7 +3631,7 @@ private fun FrameNativeApp(
                         .drawWithContent {
                             drawContent()
                             val scrimColor = Color.Black.copy(alpha = .28f * if (contextMenuFromSeriesDrawer) 1f else contextMenuProgress)
-                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer) {
+                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer || contextMenuFromSeriesCard) {
                                 val localLeft = bounds.left - contextMenuOverlayOrigin.x
                                 val localTop = bounds.top - contextMenuOverlayOrigin.y
                                 val localRight = bounds.right - contextMenuOverlayOrigin.x
@@ -3599,7 +3656,7 @@ private fun FrameNativeApp(
                         }
                         .noRippleClickable { contextMenuOpen = false }
                 )
-                if (!contextMenuFromRecords && !contextMenuFromSearchResults && !contextMenuFromSeriesDrawer) {
+                if (!contextMenuFromRecords && !contextMenuFromSearchResults && !contextMenuFromSeriesDrawer && !contextMenuFromSeriesCard) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
