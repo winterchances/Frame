@@ -163,6 +163,24 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun episodeDrawerTitlePreservesDescriptiveSuffixAndRemovesExtension() {
+        val video = videoWithMetadata("""{"episodeStart":1,"episodeEnd":1}""").copy(
+            name = "剧A",
+            originalFileName = "剧A EP01加长版.mp4"
+        )
+        assertEquals("EP1 加长版", episodeDrawerTitle(video))
+    }
+
+    @Test
+    fun episodeDrawerTitleFallbackRemovesVideoExtension() {
+        val video = videoWithMetadata(null).copy(
+            name = "单集视频.mkv",
+            originalFileName = null
+        )
+        assertEquals("单集视频", episodeDrawerTitle(video))
+    }
+
+    @Test
     fun episodeMetadataCacheInvalidatesWhenSourceFieldsChange() {
         val withoutEpisode = videoWithMetadata(null).copy(
             name = "测试作品",
