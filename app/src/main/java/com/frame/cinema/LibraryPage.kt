@@ -191,7 +191,7 @@ internal fun LibraryPage(
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
     onStatus: (String) -> Unit, onCategory: (String) -> Unit,
-    categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onOpenSeries: (LibraryDisplayItem.Series) -> Unit, onLongVideo: (VideoItem, Rect, List<VideoItem>) -> Unit, onPlay: (VideoItem) -> Unit,
+    categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onOpenSeries: (LibraryDisplayItem.Series) -> Unit, onLongSeries: (LibraryDisplayItem.Series, Rect) -> Unit, onLongVideo: (VideoItem, Rect, List<VideoItem>) -> Unit, onPlay: (VideoItem) -> Unit,
     contextMenuVideo: VideoItem?, contextMenuReturnProgress: Float, onContextMenuBoundsChanged: (Rect) -> Unit,
     onViewportBoundsChanged: (Rect) -> Unit, onStickyHeaderBoundsChanged: (Rect) -> Unit,
     multiSelectMode: Boolean, onMultiSelectModeChange: (Boolean) -> Unit
@@ -356,7 +356,8 @@ internal fun LibraryPage(
                             LibrarySeriesPosterCard(
                                 series = displayItem,
                                 compact = compact,
-                                onClick = { onOpenSeries(displayItem) }
+                                onClick = { onOpenSeries(displayItem) },
+                                onLongClick = { bounds -> onLongSeries(displayItem, bounds) }
                             )
                         }
                     }
