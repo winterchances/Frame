@@ -1695,6 +1695,7 @@ private fun FrameNativeApp(
                                 videos = sortedLibraryVideos,
                                 videosLoaded = libraryVideosLoaded,
                                 folderSources = libraryFolderSources,
+                                folderSourcesLoaded = libraryFolderSourcesLoaded,
                                 categories = categories,
                                 status = status,
                                 category = category,
