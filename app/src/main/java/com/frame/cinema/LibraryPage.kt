@@ -224,16 +224,14 @@ internal fun LibraryPage(
             )
         }
     }
-    val displayItems by produceState(
-        initialValue = emptyList<LibraryDisplayItem>(),
+    val filtered by produceState(
+        initialValue = emptyList<VideoItem>(),
         videos,
         status,
-        category,
-        multiSelectMode,
-        folderSources
+        category
     ) {
         value = withContext(Dispatchers.Default) {
-            val filtered = videos.filter {
+            videos.filter {
                 (status == "全部" ||
                     (status == "未看" && it.status == "all" && it.progress <= 0f) ||
                     (status == "在看" && (it.status == "playing" || it.progress in .01f..99.99f)) ||
@@ -244,6 +242,16 @@ internal fun LibraryPage(
                         (category != "全部" && category != "全部分类" &&
                             category != "我的最爱" && it.category == category))
             }
+        }
+    }
+    val displayItems by produceState(
+        initialValue = emptyList<LibraryDisplayItem>(),
+        videos,
+        filtered,
+        multiSelectMode,
+        folderSources
+    ) {
+        value = withContext(Dispatchers.Default) {
             if (multiSelectMode) {
                 filtered.map { LibraryDisplayItem.Single(it) }
             } else {
