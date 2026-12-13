@@ -224,32 +224,35 @@ internal fun LibraryPage(
             )
         }
     }
-    val libraryContent by produceState(
-        initialValue = Triple(false, emptyList<VideoItem>(), emptyList<LibraryDisplayItem>()),
+    // Filter immediately so source video cards are visible without waiting for grouping.
+    val filtered = remember(videos, status, category) {
+        videos.filter {
+            (status == "全部" ||
+                (status == "未看" && it.status == "all" && it.progress <= 0f) ||
+                (status == "在看" && (it.status == "playing" || it.progress in .01f..99.99f)) ||
+                (status == "已看" && (it.status == "watched" || it.progress >= 100f))) &&
+                (category == "全部" ||
+                    (category == "全部分类" && it.category == "全部分类") ||
+                    (category == "我的最爱" && it.isFav) ||
+                    (category != "全部" && category != "全部分类" &&
+                        category != "我的最爱" && it.category == category))
+        }
+    }
+    // Start with independent video cards, then replace them only after grouping succeeds.
+    val displayItems by produceState(
+        initialValue = filtered.map { LibraryDisplayItem.Single(it) },
         videos,
-        status,
-        category,
+        filtered,
         multiSelectMode,
         folderSources
     ) {
-        // Keep "not computed yet" distinct from a genuinely empty filtered result.
-        value = Triple(false, emptyList(), emptyList())
-        val computed = withContext(Dispatchers.Default) {
-            val filteredVideos = videos.filter {
-                (status == "全部" ||
-                    (status == "未看" && it.status == "all" && it.progress <= 0f) ||
-                    (status == "在看" && (it.status == "playing" || it.progress in .01f..99.99f)) ||
-                    (status == "已看" && (it.status == "watched" || it.progress >= 100f))) &&
-                    (category == "全部" ||
-                        (category == "全部分类" && it.category == "全部分类") ||
-                        (category == "我的最爱" && it.isFav) ||
-                        (category != "全部" && category != "全部分类" &&
-                            category != "我的最爱" && it.category == category))
-            }
-            val items = if (multiSelectMode) {
-                filteredVideos.map { LibraryDisplayItem.Single(it) }
-            } else {
-                val visibleVideoIds = filteredVideos.mapTo(mutableSetOf()) { it.id }
+        val fallbackItems = filtered.map { LibraryDisplayItem.Single(it) }
+        value = fallbackItems
+        if (multiSelectMode || filtered.isEmpty()) return@produceState
+
+        value = try {
+            withContext(Dispatchers.Default) {
+                val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
                 groupLibraryDisplayItems(videos, folderSources).mapNotNull { item ->
                     when (item) {
                         is LibraryDisplayItem.Single ->
@@ -261,13 +264,11 @@ internal fun LibraryPage(
                     }
                 }
             }
-            filteredVideos to items
+        } catch (error: Exception) {
+            Log.e("FrameLibrary", "Series grouping failed; keeping individual video cards", error)
+            fallbackItems
         }
-        value = Triple(true, computed.first, computed.second)
     }
-    val contentReady = libraryContent.first
-    val filtered = libraryContent.second
-    val displayItems = libraryContent.third
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
     PrefetchLazyGridThumbnails(listState, displayItems) { itemIndex ->
