@@ -186,7 +186,7 @@ internal fun LibraryPage(
     listState: androidx.compose.foundation.lazy.grid.LazyGridState,
     stickyCategoryScrollState: androidx.compose.foundation.ScrollState,
     floatingCategoryScrollState: androidx.compose.foundation.ScrollState,
-    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, categories: List<String>, status: String, category: String, compact: Boolean,
+    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, folderSourcesLoaded: Boolean, categories: List<String>, status: String, category: String, compact: Boolean,
     sort: SortMode, sortDirection: SortDirection,
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
@@ -238,28 +238,35 @@ internal fun LibraryPage(
                         category != "我的最爱" && it.category == category))
         }
     }
-    // Keep the grouping cache across page disposal/re-entry. Playback-only list
-    // refreshes reuse the cached grouping and rebind the latest VideoItem objects.
+    // Keep the grouping cache across page disposal/re-entry. Do not project any
+    // cards until folder provenance has been loaded; otherwise the empty initial
+    // map briefly turns valid series into individual cards.
     val groupingCache = LibrarySeriesGroupingCaches.library
     var groupedItems by remember {
-        mutableStateOf(
-            groupingCache.cachedGroup(videos, folderSources)
-                ?: videos.map { LibraryDisplayItem.Single(it) }
-        )
+        mutableStateOf(groupingCache.cachedGroup(videos, folderSources)
+            ?: videos.map { LibraryDisplayItem.Single(it) })
     }
-    LaunchedEffect(videos, folderSources) {
-        // Rebind immediately when only playback fields changed. If grouping inputs
-        // changed, retain the previous layout until the background result is ready.
+    LaunchedEffect(videos, folderSources, folderSourcesLoaded, videosLoaded) {
+        if (!folderSourcesLoaded || !videosLoaded) return@LaunchedEffect
+
+        // A request token prevents an older background projection from publishing
+        // after a newer video/folder snapshot has arrived.
+        val requestId = groupingCache.beginRequest()
         groupingCache.cachedGroup(videos, folderSources)?.let { groupedItems = it }
-        groupedItems = try {
-            withContext(Dispatchers.Default) {
-                groupingCache.group(videos, folderSources)
+        try {
+            val result = withContext(Dispatchers.Default) {
+                groupingCache.group(videos, folderSources, requestId)
+            }
+            if (result != null && groupingCache.isCurrentRequest(requestId)) {
+                groupedItems = result
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            Log.e("FrameLibrary", "Series grouping failed; keeping individual video cards", error)
-            videos.map { LibraryDisplayItem.Single(it) }
+            if (groupingCache.isCurrentRequest(requestId)) {
+                Log.e("FrameLibrary", "Series grouping failed; keeping individual video cards", error)
+                groupedItems = videos.map { LibraryDisplayItem.Single(it) }
+            }
         }
     }
     val displayItems = remember(groupedItems, filtered, multiSelectMode) {
@@ -345,7 +352,7 @@ internal fun LibraryPage(
                     containerBottomPadding = if (compact) 6.dp else 0.dp
                 )
             }
-            if (!videosLoaded) {
+            if (!videosLoaded || !folderSourcesLoaded) {
                 // Wait for both the repository snapshot and its filtered/grouped projection.
             } else if (filtered.isEmpty()) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
