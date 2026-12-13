@@ -1634,7 +1634,6 @@ private fun FrameNativeApp(
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
                                 onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
                                 onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuFromSeriesDrawer = false
-                    contextMenuFromSeriesDrawer = false
                     contextMenuOpen = true; showFab = false },
                                 onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
@@ -1888,7 +1887,7 @@ private fun FrameNativeApp(
             val bottomFadePageBg = PageBg
             Box(
                 Modifier.fillMaxSize()
-                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress))
             ) {
                 Box(
                     Modifier.align(Alignment.BottomCenter)
@@ -1971,7 +1970,7 @@ private fun FrameNativeApp(
 
         if (playing == null) {
             val bottomFadePageBg = PageBg
-            Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))) {
+            Box(Modifier.fillMaxSize().blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress))) {
                 if (page == MainPage.LIBRARY && libraryMultiSelectMode && movieReviewScreen == null) {
                     CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
                         LibraryBatchActionBar(
@@ -2086,7 +2085,7 @@ private fun FrameNativeApp(
                         translationX = movieReviewNavigationOffset.toPx()
                         alpha = movieReviewNavigationAlpha
                     }
-                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                    .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress))
             ) {
                 Box(
                     Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp)
