@@ -1,5 +1,6 @@
 package com.frame.cinema
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
@@ -44,7 +45,14 @@ internal class LibraryRefreshCoordinator {
         withContext(Dispatchers.IO) { repository.videos() }
 
     suspend fun loadRecords(repository: NativeLibraryRepository): NativeLibraryRecordsSnapshot =
-        withContext(Dispatchers.IO) { repository.loadRecordsPageSnapshot() }
+        withContext(Dispatchers.IO) {
+            repository.loadRecordsPageSnapshot().also { snapshot ->
+                Log.i(
+                    "FrameRecordsDiag",
+                    "snapshot videos=${snapshot.videos.size}, reviews=${snapshot.reviews.size}, movieReviews=${snapshot.movieReviews.size}"
+                )
+            }
+        }
 
     suspend fun refreshLibrary(repository: NativeLibraryRepository): NativeLibraryLibraryRefreshSnapshot =
         withContext(Dispatchers.IO) {
