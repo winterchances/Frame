@@ -1,0 +1,41 @@
+name: Series Drawer Checks
+
+on:
+  push:
+    branches:
+      - feature/library-series-drawer
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Compile debug Kotlin sources
+        run: gradle --no-daemon :app:compileDebugKotlin
+
+      - name: Run focused JVM unit tests
+        run: |
+          gradle --no-daemon :app:testDebugUnitTest \
+            --tests "com.frame.cinema.LibrarySeriesGroupingTest" \
+            --tests "com.frame.cinema.LibraryEpisodeSortingTest" \
+            --tests "com.frame.cinema.VideoFilenameParserTest"
