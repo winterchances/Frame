@@ -321,6 +321,32 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun staleGroupingRequestCannotOverwriteNewerProjection() {
+        val cache = LibrarySeriesGroupingCache()
+        val oldVideos = listOf(
+            video(1, "旧剧名 Old Show", "1"),
+            video(2, "旧剧名 Old Show", "2")
+        )
+        val latestVideos = listOf(
+            video(11, "新剧名 New Show", "1"),
+            video(12, "新剧名 New Show", "2")
+        )
+
+        val oldRequest = cache.beginRequest()
+        val latestRequest = cache.beginRequest()
+        val latestResult = cache.group(latestVideos, emptyMap(), latestRequest)
+
+        assertTrue(cache.isCurrentRequest(latestRequest))
+        assertEquals(listOf(11L, 12L), (latestResult.single() as LibraryDisplayItem.Series).videos.map { it.id })
+
+        val staleResult = cache.group(oldVideos, emptyMap(), oldRequest)
+
+        assertTrue(staleResult.isEmpty())
+        val cachedLatest = cache.cachedGroup(latestVideos, emptyMap())!!.single() as LibraryDisplayItem.Series
+        assertEquals(listOf(11L, 12L), cachedLatest.videos.map { it.id })
+    }
+
+    @Test
     fun filteredSeriesRetainsAllEpisodesForWholeSeriesActions() {
         val videos = listOf(
             video(1, "剧名 Series", "1"),
