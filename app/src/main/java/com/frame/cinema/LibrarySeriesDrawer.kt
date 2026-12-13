@@ -65,13 +65,18 @@ internal fun LibrarySeriesPosterCard(
     series: LibraryDisplayItem.Series,
     compact: Boolean,
     onClick: () -> Unit,
-    onLongClick: (Rect) -> Unit
+    onLongClick: (Rect) -> Unit,
+    onBoundsChanged: ((Rect) -> Unit)? = null
 ) {
     val haptic = LocalHapticFeedback.current
     val seriesCardBounds = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Rect?>(null) }
     Column(
         Modifier.fillMaxWidth()
-            .onGloballyPositioned { coordinates -> seriesCardBounds.value = coordinates.boundsInRoot() }
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInRoot()
+                seriesCardBounds.value = bounds
+                onBoundsChanged?.invoke(bounds)
+            }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {

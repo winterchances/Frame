@@ -1714,6 +1714,7 @@ private fun FrameNativeApp(
                     contextMenuOpen = true; showFab = false },
                                 onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
+                                contextMenuSeriesId = if (contextMenuFromSeriesCard) contextMenuSeries?.stableId else null,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
                                 onContextMenuBoundsChanged = { latestBounds -> if (contextMenuBounds != latestBounds) contextMenuBounds = latestBounds },
                                 onViewportBoundsChanged = { viewport -> contextMenuViewportBounds = viewport },
