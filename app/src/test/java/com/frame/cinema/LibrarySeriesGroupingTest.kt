@@ -3,6 +3,9 @@ package com.frame.cinema
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 class LibrarySeriesGroupingTest {
     private fun video(id: Long, title: String, episode: String, end: String = episode): VideoItem {
@@ -322,7 +325,16 @@ class LibrarySeriesGroupingTest {
 
     @Test
     fun staleGroupingRequestCannotOverwriteNewerProjection() {
-        val cache = LibrarySeriesGroupingCache()
+        val oldGroupingStarted = CountDownLatch(1)
+        val releaseOldGrouping = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor()
+        val cache = LibrarySeriesGroupingCache { videos, sources ->
+            if (videos.firstOrNull()?.id == 1L) {
+                oldGroupingStarted.countDown()
+                check(releaseOldGrouping.await(5, TimeUnit.SECONDS))
+            }
+            groupLibraryDisplayItems(videos, sources)
+        }
         val oldVideos = listOf(
             video(1, "旧剧名 Old Show", "1"),
             video(2, "旧剧名 Old Show", "2")
@@ -332,18 +344,28 @@ class LibrarySeriesGroupingTest {
             video(12, "新剧名 New Show", "2")
         )
 
-        val oldRequest = cache.beginRequest()
-        val latestRequest = cache.beginRequest()
-        val latestResult = cache.group(latestVideos, emptyMap(), latestRequest)
+        try {
+            val oldRequest = cache.beginRequest()
+            val oldFuture = executor.submit<List<LibraryDisplayItem>> {
+                cache.group(oldVideos, emptyMap(), oldRequest)
+            }
+            assertTrue(oldGroupingStarted.await(5, TimeUnit.SECONDS))
 
-        assertTrue(cache.isCurrentRequest(latestRequest))
-        assertEquals(listOf(11L, 12L), (latestResult.single() as LibraryDisplayItem.Series).videos.map { it.id })
+            val latestRequest = cache.beginRequest()
+            val latestResult = cache.group(latestVideos, emptyMap(), latestRequest)
+            assertTrue(cache.isCurrentRequest(latestRequest))
+            assertEquals(listOf(11L, 12L), (latestResult.single() as LibraryDisplayItem.Series).videos.map { it.id })
 
-        val staleResult = cache.group(oldVideos, emptyMap(), oldRequest)
+            releaseOldGrouping.countDown()
+            val staleResult = oldFuture.get(5, TimeUnit.SECONDS)
 
-        assertTrue(staleResult.isEmpty())
-        val cachedLatest = cache.cachedGroup(latestVideos, emptyMap())!!.single() as LibraryDisplayItem.Series
-        assertEquals(listOf(11L, 12L), cachedLatest.videos.map { it.id })
+            assertTrue(staleResult.isEmpty())
+            val cachedLatest = cache.cachedGroup(latestVideos, emptyMap())!!.single() as LibraryDisplayItem.Series
+            assertEquals(listOf(11L, 12L), cachedLatest.videos.map { it.id })
+        } finally {
+            releaseOldGrouping.countDown()
+            executor.shutdownNow()
+        }
     }
 
     @Test
