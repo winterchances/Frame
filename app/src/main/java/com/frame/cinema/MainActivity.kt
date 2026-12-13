@@ -685,7 +685,7 @@ private fun FrameNativeApp(
     }
     LaunchedEffect(page) {
         if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
-        val snapshot = libraryRefreshCoordinator.loadRecords(repository) ?: return@LaunchedEffect
+        val snapshot = libraryRefreshCoordinator.loadRecords(repository)
         recordVideos = snapshot.videos
         reviewEntries = snapshot.reviews
         movieReviewEntries = snapshot.movieReviews
