@@ -186,7 +186,7 @@ internal fun LibraryPage(
     listState: androidx.compose.foundation.lazy.grid.LazyGridState,
     stickyCategoryScrollState: androidx.compose.foundation.ScrollState,
     floatingCategoryScrollState: androidx.compose.foundation.ScrollState,
-    videos: List<VideoItem>, folderSources: Map<Long, VideoFolderSource>, categories: List<String>, status: String, category: String, compact: Boolean,
+    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, categories: List<String>, status: String, category: String, compact: Boolean,
     sort: SortMode, sortDirection: SortDirection,
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
@@ -330,7 +330,9 @@ internal fun LibraryPage(
                     containerBottomPadding = if (compact) 6.dp else 0.dp
                 )
             }
-            if (filtered.isEmpty()) {
+            if (!videosLoaded) {
+                // The repository has not supplied the initial library snapshot yet.
+            } else if (filtered.isEmpty()) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     EmptyHint(
                         if (videos.isEmpty()) "片库还是空的，点击右下角导入视频" else "没有符合条件的视频",
