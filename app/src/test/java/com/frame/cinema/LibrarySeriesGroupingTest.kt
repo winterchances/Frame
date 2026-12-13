@@ -245,4 +245,51 @@ class LibrarySeriesGroupingTest {
         assertEquals(2, result.size)
         assertTrue(result.all { it is LibraryDisplayItem.Single })
     }
+
+    @Test
+    fun groupingCacheRebindsPlaybackUpdatesWithoutRecomputingAndInvalidatesGroupingInputs() {
+        var computationCount = 0
+        val cache = LibrarySeriesGroupingCache { videos, sources ->
+            computationCount++
+            groupLibraryDisplayItems(videos, sources)
+        }
+        val first = video(1, "剧名 Series", "1")
+        val second = video(2, "剧名 Series", "2")
+        val original = listOf(first, second)
+
+        val initial = cache.group(original, emptyMap())
+        assertEquals(1, computationCount)
+        assertTrue(initial.single() is LibraryDisplayItem.Series)
+
+        val playbackRefresh = original.map { it.copy(progress = 42f, lastPlayedAt = 99L) }
+        val refreshed = cache.group(playbackRefresh, emptyMap())
+        assertEquals(1, computationCount)
+        val refreshedSeries = refreshed.single() as LibraryDisplayItem.Series
+        assertEquals(listOf(42f, 42f), refreshedSeries.videos.map { it.progress })
+
+        val renamed = playbackRefresh.mapIndexed { index, item ->
+            if (index == 0) item.copy(name = "新剧名 New Series") else item
+        }
+        cache.group(renamed, emptyMap())
+        assertEquals(2, computationCount)
+
+        val changedSources = renamed.associate { it.id to VideoFolderSource("tree://new", "作品集/剧名") }
+        cache.group(renamed, changedSources)
+        assertEquals(3, computationCount)
+    }
+
+    @Test
+    fun filteredSeriesRetainsAllEpisodesForWholeSeriesActions() {
+        val videos = listOf(
+            video(1, "剧名 Series", "1"),
+            video(2, "剧名 Series", "2"),
+            video(3, "剧名 Series", "3")
+        )
+        val grouped = groupLibraryDisplayItems(videos).single() as LibraryDisplayItem.Series
+        val visibleOnly = grouped.copy(videos = grouped.videos.take(1))
+
+        assertEquals(listOf(1L), visibleOnly.videos.map { it.id })
+        assertEquals(listOf(1L, 2L, 3L), visibleOnly.allVideos.map { it.id })
+    }
+
 }
