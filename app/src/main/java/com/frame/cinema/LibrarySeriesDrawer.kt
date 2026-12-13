@@ -7,7 +7,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +27,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,10 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -181,6 +179,8 @@ internal fun LibrarySeriesDrawer(
                                 val isContextSelected = contextMenuVideoId == video.id
                                 Row(
                                     Modifier.fillMaxWidth()
+                                        .height(46.dp)
+                                        .padding(vertical = 3.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(if (isContextSelected) Color.White else Color.Transparent)
                                         .onGloballyPositioned { bounds[0] = it.boundsInRoot() }
@@ -191,7 +191,7 @@ internal fun LibrarySeriesDrawer(
                                                 onLongVideo(video, bounds[0])
                                             }
                                         )
-                                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                                        .padding(horizontal = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -203,24 +203,12 @@ internal fun LibrarySeriesDrawer(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    val playIconColor = MutedText
-                                    Canvas(Modifier.size(18.dp)) {
-                                        val iconSize = size
-                                        val path = Path().apply {
-                                            moveTo(iconSize.width * 0.32f, iconSize.height * 0.18f)
-                                            lineTo(iconSize.width * 0.76f, iconSize.height * 0.5f)
-                                            lineTo(iconSize.width * 0.32f, iconSize.height * 0.82f)
-                                        }
-                                        drawPath(
-                                            path = path,
-                                            color = playIconColor,
-                                            style = Stroke(
-                                                width = 1.25.dp.toPx(),
-                                                cap = StrokeCap.Round,
-                                                join = StrokeJoin.Round
-                                            )
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.PlayArrow,
+                                        contentDescription = "播放",
+                                        tint = MutedText,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
