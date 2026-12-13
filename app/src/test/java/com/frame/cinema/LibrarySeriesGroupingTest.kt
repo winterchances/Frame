@@ -121,6 +121,25 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun unnumberedExtrasWithDifferentNamesDoNotPreventFolderGrouping() {
+        val videos = listOf(
+            video(1, "EP02.mp4", "2").copy(filenameMetadataJson = null),
+            video(2, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(3, "Behind the Scenes.mp4", "1").copy(filenameMetadataJson = null),
+            video(4, "Trailer.mp4", "1").copy(filenameMetadataJson = null)
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://studio", "夜之回响")
+        }
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals(listOf(2L, 1L, 3L, 4L), series.videos.map { it.id })
+    }
+
+    @Test
     fun mergesSeasonAndExtrasSubfoldersIntoTheirWorkFolder() {
         val videos = listOf(
             video(1, "EP02.mp4", "2"),
@@ -164,10 +183,10 @@ class LibrarySeriesGroupingTest {
     @Test
     fun groupsWorkFoldersDirectlyUnderSelectedProductionRoot() {
         val videos = listOf(
-            video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
-            video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null),
-            video(3, "EP01.mp4", "1").copy(filenameMetadataJson = null),
-            video(4, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+            video(1, "EP02.mp4", "2").copy(filenameMetadataJson = null),
+            video(2, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(3, "EP02.mp4", "2").copy(filenameMetadataJson = null),
+            video(4, "EP01.mp4", "1").copy(filenameMetadataJson = null)
         )
         val sources = mapOf(
             1L to VideoFolderSource("tree://studio", "夜之回响"),
@@ -178,7 +197,9 @@ class LibrarySeriesGroupingTest {
         val result = groupLibraryDisplayItems(videos, sources)
         assertEquals(2, result.size)
         assertEquals("夜之回响", (result[0] as LibraryDisplayItem.Series).title)
+        assertEquals(listOf(2L, 1L), (result[0] as LibraryDisplayItem.Series).videos.map { it.id })
         assertEquals("星之轨迹", (result[1] as LibraryDisplayItem.Series).title)
+        assertEquals(listOf(4L, 3L), (result[1] as LibraryDisplayItem.Series).videos.map { it.id })
     }
 
     @Test
