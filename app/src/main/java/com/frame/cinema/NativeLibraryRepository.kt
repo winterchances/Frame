@@ -127,19 +127,88 @@ internal fun sameDocumentIdentity(
     return matches
 }
 
+private data class DocumentIdentityKey(
+    val scheme: String,
+    val authority: String,
+    val documentId: String
+)
+
+private fun documentIdentityKey(uri: Uri): DocumentIdentityKey? {
+    val scheme = uri.scheme ?: return null
+    val authority = uri.authority?.takeIf { it.isNotBlank() } ?: return null
+    val documentId = runCatching { DocumentsContract.getDocumentId(uri) }
+        .getOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: return null
+    return DocumentIdentityKey(scheme, authority, documentId)
+}
+
+private fun preferredImportMatch(matches: List<VideoItem>): VideoItem? =
+    matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
+        ?: matches.firstOrNull { it.isInLibrary != false }
+        ?: matches.firstOrNull()
+
+/**
+ * Builds file identity information once for the current library/import batch.
+ * The old per-URI lookup reopened every candidate file descriptor, producing
+ * quadratic work for large multi-select imports.
+ */
+private class VideoImportIdentityIndex(
+    private val resolver: ContentResolver,
+    initialVideos: List<VideoItem>
+) {
+    private val byUri = mutableMapOf<String, MutableList<VideoItem>>()
+    private val byDocumentKey = mutableMapOf<DocumentIdentityKey, MutableList<VideoItem>>()
+    private val documentKeysByUri = mutableMapOf<String, DocumentIdentityKey>()
+    private val byFileIdentity = mutableMapOf<OpenFileIdentity, MutableList<VideoItem>>()
+
+    init {
+        initialVideos.forEach(::add)
+    }
+
+    fun add(video: VideoItem) {
+        val uri = runCatching { Uri.parse(video.uri) }.getOrNull() ?: return
+        byUri.getOrPut(video.uri) { mutableListOf() } += video
+        documentIdentityKey(uri)?.let { key ->
+            documentKeysByUri[video.uri] = key
+            byDocumentKey.getOrPut(key) { mutableListOf() } += video
+        }
+        openFileIdentity(resolver, uri)?.let { identity ->
+            byFileIdentity.getOrPut(identity) { mutableListOf() } += video
+        }
+    }
+
+    fun find(uri: Uri): VideoItem? {
+        byUri[uri.toString()]?.let { exact ->
+            preferredImportMatch(exact)?.let { return it }
+        }
+        val incomingDocumentKey = documentIdentityKey(uri)
+        if (incomingDocumentKey != null) {
+            byDocumentKey[incomingDocumentKey]?.let { sameDocument ->
+                preferredImportMatch(sameDocument)?.let { return it }
+            }
+        }
+
+        val incomingFileIdentity = openFileIdentity(resolver, uri) ?: return null
+        val fileMatches = byFileIdentity[incomingFileIdentity].orEmpty().filter { candidate ->
+            val existingKey = documentKeysByUri[candidate.uri]
+            // Preserve the old rule: two different document IDs from the same
+            // provider are distinct even if the provider exposes a shared inode.
+            !(incomingDocumentKey != null &&
+                existingKey != null &&
+                incomingDocumentKey.scheme == existingKey.scheme &&
+                incomingDocumentKey.authority == existingKey.authority &&
+                incomingDocumentKey.documentId != existingKey.documentId)
+        }
+        return preferredImportMatch(fileMatches)
+    }
+}
+
 internal fun findExistingVideoForImport(
     videos: List<VideoItem>,
     uri: Uri,
     resolver: ContentResolver
-): VideoItem? {
-    val matches = videos.filter {
-        sameDocumentIdentity(resolver, Uri.parse(it.uri), uri)
-    }
-    val selected = matches.firstOrNull { it.isInLibrary != false && !it.fileDeleted }
-        ?: matches.firstOrNull { it.isInLibrary != false }
-        ?: matches.firstOrNull()
-    return selected
-}
+): VideoItem? = VideoImportIdentityIndex(resolver, videos).find(uri)
 
 internal data class NativeLibraryRecordsSnapshot(
     val videos: List<VideoItem>,
@@ -627,9 +696,10 @@ class NativeLibraryRepository(context: Context) {
         val changedVideos = mutableListOf<VideoItem>()
         val metadataReadyIds = mutableListOf<Long>()
         val scheduledThumbnailIds = mutableListOf<Long>()
+        val identityIndex = VideoImportIdentityIndex(app.contentResolver, knownVideos)
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
         uris.forEach { uri ->
-            val existing = findExistingVideoForImport(knownVideos, uri, app.contentResolver)
+            val existing = identityIndex.find(uri)
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
@@ -712,6 +782,7 @@ class NativeLibraryRepository(context: Context) {
             if (!inserted) return@forEach
 
             knownVideos += item
+            identityIndex.add(item)
             changedVideos += item
             added++
             pendingThumbnailVideoIds.add(id)
