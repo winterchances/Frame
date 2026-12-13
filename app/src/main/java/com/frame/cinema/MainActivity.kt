@@ -1296,19 +1296,20 @@ private fun FrameNativeApp(
                 applyCachedVideoUpdates(updated)
                 notify(if (updated.size == coverIds.distinct().size) "整组封面已更新" else "部分视频封面更新失败")
             }
-        }
-        val standaloneId = pendingStandaloneCoverId
-        if (uri != null && standaloneId != null) {
-            reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
-                if (recordMutationCoordinator.updateStandaloneReviewCover(entry, uri)) {
-                    refreshReview(entry.id)
-                    notify("封面已更新")
-                }
-            }
         } else {
-            val item = selected
-            if (uri != null && item != null && repository.updateCover(item.id, uri)) {
-                refreshVideo(item.id); notify("封面已更新")
+            val standaloneId = pendingStandaloneCoverId
+            if (uri != null && standaloneId != null) {
+                reviewEntries.firstOrNull { it.id == standaloneId }?.let { entry ->
+                    if (recordMutationCoordinator.updateStandaloneReviewCover(entry, uri)) {
+                        refreshReview(entry.id)
+                        notify("封面已更新")
+                    }
+                }
+            } else {
+                val item = selected
+                if (uri != null && item != null && repository.updateCover(item.id, uri)) {
+                    refreshVideo(item.id); notify("封面已更新")
+                }
             }
         }
         pendingStandaloneCoverId = null
@@ -4105,6 +4106,8 @@ private fun FrameNativeApp(
                     contextMenuFromRecords = false
                     contextMenuFromSearchResults = false
                     contextMenuFromSeriesDrawer = true
+                    contextMenuFromSeriesCard = false
+                    contextMenuSeries = null
                     contextMenuRecordVideoBounds = null
                     contextMenuGroupVideos = selectedLibrarySeries?.videos ?: videos
                     contextMenuVideo = item
