@@ -768,28 +768,48 @@ class NativeLibraryRepository(context: Context) {
                 return@forEach
             }
 
+            val source = folderSources[uri.toString()]
+            val inheritedCategory = source?.let {
+                inheritedCategoryForFolderSource(it, existingFolderCategories)
+            }
+
             if (existing != null) {
-                val restored = dataMutationLock.write {
+                val updateResult = dataMutationLock.write {
                     if (!beginImport()) return@write null
                     try {
                         val current = store.videoById(existing.id) ?: return@write null
-                        folderSources[uri.toString()]?.let {
-                            store.saveVideoFolderSource(current.id, it)
+                        source?.let { store.saveVideoFolderSource(current.id, it) }
+                        val shouldRestore = current.isInLibrary == false || current.fileDeleted
+                        val nextCategory = if (current.category == "全部分类") {
+                            inheritedCategory ?: current.category
+                        } else {
+                            current.category
                         }
-                        if (current.isInLibrary == false || current.fileDeleted) {
+                        val categoryChanged = nextCategory != current.category
+                        if (shouldRestore) {
                             store.updateLibraryState(current.id, inLibrary = true, fileDeleted = false)
-                            current.copy(isInLibrary = true, fileDeleted = false)
+                        }
+                        if (categoryChanged) {
+                            store.updateMetadata(current.copy(category = nextCategory))
+                        }
+                        if (shouldRestore || categoryChanged) {
+                            current.copy(
+                                isInLibrary = if (shouldRestore) true else current.isInLibrary,
+                                fileDeleted = if (shouldRestore) false else current.fileDeleted,
+                                category = nextCategory
+                            ) to shouldRestore
                         } else null
                     } finally {
                         finishImport()
                     }
                 }
-                if (restored != null) {
-                    val index = knownVideos.indexOfFirst { it.id == restored.id }
-                    if (index >= 0) knownVideos[index] = restored
-                    identityIndex.update(restored)
-                    changedVideos += restored
-                    added++
+                if (updateResult != null) {
+                    val (updated, wasRestored) = updateResult
+                    val index = knownVideos.indexOfFirst { it.id == updated.id }
+                    if (index >= 0) knownVideos[index] = updated
+                    identityIndex.update(updated)
+                    changedVideos += updated
+                    if (wasRestored) added++
                 }
                 return@forEach
             }
@@ -802,10 +822,6 @@ class NativeLibraryRepository(context: Context) {
             }.first { it != 0L && it !in usedIds }
             usedIds += id
             val now = System.currentTimeMillis()
-            val source = folderSources[uri.toString()]
-            val inheritedCategory = source?.let {
-                inheritedCategoryForFolderSource(it, existingFolderCategories)
-            }
             val item = VideoItem(
                 id = id,
                 uri = uri.toString(),
