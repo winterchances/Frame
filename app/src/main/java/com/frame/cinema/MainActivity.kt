@@ -2896,7 +2896,9 @@ private fun FrameNativeApp(
                                         decorationBox = { inner -> if (editReviewTitle.isEmpty()) Text("输入标题（选填）", color = MutedText, fontSize = 14.sp); inner() },
                                         textStyle = TextStyle(fontSize = 14.sp, color = MainText, fontWeight = FontWeight.Medium)
                                     )
-                                    RatingStars(editRating, 20.dp, onRate = { editRating = it }, spacing = 3.dp)
+                                    if (editSeriesKey == null) {
+                                        RatingStars(editRating, 20.dp, onRate = { editRating = it }, spacing = 3.dp)
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(16.dp))
