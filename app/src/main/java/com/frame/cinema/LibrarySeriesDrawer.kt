@@ -163,7 +163,7 @@ internal fun LibrarySeriesDrawer(
                             englishFontSize = 14.sp,
                             englishColor = MutedText,
                             fontWeight = FontWeight.Bold,
-                            maxLines = Int.MAX_VALUE,
+                            maxLines = 1,
                             showEnglish = true,
                             lineHeight = 24.sp,
                             englishSpacing = 2.dp
