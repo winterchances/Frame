@@ -173,6 +173,10 @@ internal fun episodeBadgeText(video: VideoItem): String? {
     return label
 }
 
+/** Episode row title: keep descriptive text after the episode marker, but never show the file extension. */
+internal fun episodeDrawerTitle(video: VideoItem): String =
+    VideoFilenameParser.episodeDrawerTitle(video)
+
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */
 object VideoFilenameParser {
     private val extensionRegex = Regex("""\.(?=[A-Za-z0-9]{1,8}$)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,8}$""")
@@ -241,6 +245,22 @@ object VideoFilenameParser {
 
     internal fun containsEpisodeMarker(fileName: String): Boolean =
         episodePatterns.any { it.containsMatchIn(fileName) }
+
+    internal fun episodeDrawerTitle(video: VideoItem): String {
+        val sourceName = if (video.nameManuallyEdited) {
+            video.name
+        } else {
+            video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+        }
+        val baseName = extensionRegex.replace(sourceName.trim(), "")
+        val badge = episodeBadgeText(video) ?: return baseName
+        val episodeMatch = episodePatterns.firstNotNullOfOrNull { it.find(baseName) }
+            ?: return badge
+        val suffix = baseName.substring(episodeMatch.range.last + 1)
+            .trim()
+            .trim { it.isWhitespace() || it in "._-–—()[]{}" }
+        return if (suffix.isBlank()) badge else "$badge $suffix"
+    }
 
     fun parse(fileName: String): ParsedVideoFilename? {
         val baseName = extensionRegex.replace(fileName.trim(), "")
