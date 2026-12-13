@@ -159,7 +159,7 @@ internal fun groupLibraryDisplayItems(
 
 private fun isSeriesSubfolder(name: String): Boolean {
     val normalized = normalizeSeriesTitle(name)
-    return normalized.matches(Regex("""(?:season|series|disc|disk|cd|第?\\s*\\d+\\s*季|s\\d{1,2})""")) ||
+    return normalized.matches(Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")) ||
         normalized in setOf(
             "extras", "extra", "bonus", "specials", "special", "trailer", "trailers",
             "番外", "番外篇", "特别篇", "特典", "花絮", "预告", "预告片", "幕后",
