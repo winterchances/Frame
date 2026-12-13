@@ -1,47 +1,40 @@
 package com.frame.cinema
 
 /**
- * Build the folder/category snapshot used by an import batch.
+ * Resolve a newly scanned episode's category from its actual series membership.
  *
- * A folder scan can be the first operation that discovers folder provenance
- * for videos previously imported through the file picker. Prefer provenance
- * supplied by the current scan for those existing videos; otherwise retain
- * their previously stored source.
+ * Folder provenance is used only as an input to the existing series grouper.
+ * It is not itself a category identity: a directory may contain more than one
+ * series, and those series may have different library categories.
  */
-internal fun folderCategorySourcesForImport(
-    videos: List<VideoItem>,
+internal fun inheritedCategoryForSeriesCandidate(
+    existingVideos: List<VideoItem>,
     storedFolderSources: Map<Long, VideoFolderSource>,
-    incomingFolderSources: Map<Long, VideoFolderSource>
-): List<Pair<VideoFolderSource, String>> =
-    videos.asSequence()
-        .filter { it.isInLibrary != false && !it.fileDeleted }
-        .mapNotNull { video ->
-            (incomingFolderSources[video.id] ?: storedFolderSources[video.id])
-                ?.let { source -> source to video.category }
-        }
-        .toList()
-
-/**
- * Resolve the category for a video in a selected folder and relative directory.
- *
- * The default category is treated as unassigned. A non-default category is
- * inherited only when all matching videos with an assigned category agree.
- * Conflicting assigned categories deliberately produce no inference.
- */
-internal fun inheritedCategoryForFolderSource(
-    source: VideoFolderSource,
-    existingFolderCategories: List<Pair<VideoFolderSource, String>>
+    incomingFolderSources: Map<Long, VideoFolderSource>,
+    candidate: VideoItem,
+    candidateSource: VideoFolderSource?
 ): String? {
-    val matchingCategories = existingFolderCategories
-        .asSequence()
-        .filter { (existingSource, _) -> existingSource == source }
-        .map { (_, category) -> category }
+    val eligibleVideos = existingVideos.filter {
+        it.isInLibrary != false && !it.fileDeleted
+    }
+    val sources = buildMap {
+        eligibleVideos.forEach { video ->
+            (incomingFolderSources[video.id] ?: storedFolderSources[video.id])
+                ?.let { put(video.id, it) }
+        }
+        candidateSource?.let { put(candidate.id, it) }
+    }
+    val series = groupLibraryDisplayItems(eligibleVideos + candidate, sources)
+        .filterIsInstance<LibraryDisplayItem.Series>()
+        .firstOrNull { item -> item.allVideos.any { it.id == candidate.id } }
+        ?: return null
+
+    val categories = series.allVideos.asSequence()
+        .filter { it.id != candidate.id && it.isInLibrary != false && !it.fileDeleted }
+        .map { it.category }
         .filter { it != "全部分类" }
         .distinct()
         .toList()
 
-    return when (matchingCategories.size) {
-        1 -> matchingCategories.single()
-        else -> null
-    }
+    return categories.singleOrNull()
 }
