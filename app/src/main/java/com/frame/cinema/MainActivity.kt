@@ -637,6 +637,7 @@ private fun FrameNativeApp(
     var recordsDataLoaded by remember { mutableStateOf(false) }
     val libraryRefreshCoordinator = remember(repository) { LibraryRefreshCoordinator() }
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var libraryVideosLoaded by remember { mutableStateOf(false) }
     var recordVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var reviewEntries by remember { mutableStateOf<List<ReviewEntry>>(emptyList()) }
     var movieReviewEntries by remember { mutableStateOf<List<MovieReviewEntry>>(emptyList()) }
@@ -670,6 +671,7 @@ private fun FrameNativeApp(
         // Load only the active library data at startup. Record history and review
         // tables are deferred until the user actually opens the Records page.
         videos = libraryRefreshCoordinator.loadLibraryVideos(repository)
+        libraryVideosLoaded = true
         val startup = libraryRefreshCoordinator.loadStartupMetadata(repository)
         val storedCategories = startup.categories
         weeklyWatchTimeMs = startup.weeklyWatchTimeMs
@@ -1680,6 +1682,7 @@ private fun FrameNativeApp(
                                 stickyCategoryScrollState = libraryStickyCategoryScrollState,
                                 floatingCategoryScrollState = libraryFloatingCategoryScrollState,
                                 videos = sortedLibraryVideos,
+                                videosLoaded = libraryVideosLoaded,
                                 folderSources = libraryFolderSources,
                                 categories = categories,
                                 status = status,
