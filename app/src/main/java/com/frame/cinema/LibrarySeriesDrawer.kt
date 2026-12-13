@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
@@ -52,11 +53,24 @@ import androidx.compose.ui.zIndex
 internal fun LibrarySeriesPosterCard(
     series: LibraryDisplayItem.Series,
     compact: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (Rect) -> Unit
 ) {
     val representative = series.videos.firstOrNull() ?: return
+    val haptic = LocalHapticFeedback.current
+    var seriesCardBounds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Rect?>(null) }
     Column(
-        Modifier.fillMaxWidth().noRippleClickable(onClick)
+        Modifier.fillMaxWidth()
+            .onGloballyPositioned { coordinates -> seriesCardBounds = coordinates.boundsInRoot() }
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    seriesCardBounds?.let(onLongClick)
+                },
+                indication = null,
+                interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            )
     ) {
         Box(
             Modifier.fillMaxWidth()
