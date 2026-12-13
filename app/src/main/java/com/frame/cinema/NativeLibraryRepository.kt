@@ -736,14 +736,30 @@ class NativeLibraryRepository(context: Context) {
         // New episodes imported into an existing work directory should retain
         // that directory's established library category. Ignore removed/deleted
         // library entries and require an unambiguous category among its members.
-        val existingFolderCategories = knownVideos.asSequence()
-            .filter { it.isInLibrary != false && !it.fileDeleted }
-            .mapNotNull { video ->
-                store.videoFolderSource(video.id)?.let { source -> source to video.category }
+        // Resolve each incoming URI once. The same pass also lets this scan
+        // supply folder provenance for existing videos that were originally
+        // imported through the file picker and therefore have no stored source.
+        val existingByUri = uris.associate { uri ->
+            uri.toString() to identityIndex.find(uri)
+        }
+        val incomingFolderSourcesByVideoId = buildMap {
+            uris.forEach { uri ->
+                val existing = existingByUri[uri.toString()] ?: return@forEach
+                folderSources[uri.toString()]?.let { source ->
+                    put(existing.id, source)
+                }
             }
-            .toList()
+        }
+        val storedFolderSourcesByVideoId = knownVideos.mapNotNull { video ->
+            store.videoFolderSource(video.id)?.let { video.id to it }
+        }.toMap()
+        val existingFolderCategories = folderCategorySourcesForImport(
+            knownVideos,
+            storedFolderSourcesByVideoId,
+            incomingFolderSourcesByVideoId
+        )
         uris.forEach { uri ->
-            val existing = identityIndex.find(uri)
+            val existing = existingByUri[uri.toString()]
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
