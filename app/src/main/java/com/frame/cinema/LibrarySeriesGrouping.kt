@@ -76,7 +76,9 @@ internal fun groupLibraryDisplayItems(
         // filenames explicitly identify multiple works, do not merge them.
         val parsedWorkTitles = entries.mapNotNull { video ->
             val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-            VideoFilenameParser.parse(sourceName)?.displayTitle
+            VideoFilenameParser.parse(sourceName)
+                ?.takeIf { it.metadata.episodeStart != null }
+                ?.displayTitle
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::normalizeSeriesTitle)
         }.distinct()
@@ -92,9 +94,9 @@ internal fun groupLibraryDisplayItems(
         ) return@mapNotNull null
 
         val ordered = entries.sortedWith(
-            compareBy<VideoItem> { episodeMetadataForVideo(it)?.season ?: 1 }
-                .thenBy { episodeMetadataForVideo(it)?.episodeStart ?: Double.POSITIVE_INFINITY }
-                .thenBy { episodeMetadataForVideo(it)?.episodeEnd ?: Double.POSITIVE_INFINITY }
+            compareBy<VideoItem> { folderEpisodeMetadata(it, directoryTitle)?.season ?: 1 }
+                .thenBy { folderEpisodeMetadata(it, directoryTitle)?.episodeStart ?: Double.POSITIVE_INFINITY }
+                .thenBy { folderEpisodeMetadata(it, directoryTitle)?.episodeEnd ?: Double.POSITIVE_INFINITY }
                 .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
         )
         val identity = "folder:${key.treeUri}:${key.relativePath}"
@@ -160,6 +162,12 @@ internal fun groupLibraryDisplayItems(
             }
         }
     }
+}
+
+private fun folderEpisodeMetadata(video: VideoItem, directoryTitle: String): ParsedFilenameMetadata? {
+    episodeMetadataForVideo(video)?.takeIf { it.episodeStart != null }?.let { return it }
+    val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+    return VideoFilenameParser.parse("$directoryTitle $sourceName")?.metadata
 }
 
 private fun isLikelyProductionContainer(name: String): Boolean {
