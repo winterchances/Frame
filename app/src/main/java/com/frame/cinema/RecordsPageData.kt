@@ -280,7 +280,19 @@ internal class RecordsPageDataCache {
                 sortDirection = sortDirection
             )
         }
-        if (request == generation) _data.value = result
+        if (request == generation) {
+            val linkedVideoIds = buildSet {
+                reviews.mapNotNullTo(this) { it.videoId }
+                movieReviews.filter { it.standaloneReviewId == null }.forEach { add(it.videoId) }
+            }
+            val completedVideoCount = videos.count { it.status == "watched" || it.progress >= 100f }
+            val hiddenVideoCount = videos.count { it.id in hiddenVideoIds }
+            android.util.Log.i(
+                "FrameRecordsDiag",
+                "projection videos=${videos.size}, completedVideos=$completedVideoCount, linkedReviewVideos=${linkedVideoIds.size}, hiddenVideoMatches=$hiddenVideoCount, reviews=${reviews.size}, movieReviews=${movieReviews.size}, hiddenStandalone=${hiddenStandaloneReviewIds.size}, videoCards=${result.recordVideosByCardId.size}, standaloneCards=${result.standaloneReviews.size}, totalCards=${result.recordItems.size}"
+            )
+            _data.value = result
+        }
     }
 }
 
