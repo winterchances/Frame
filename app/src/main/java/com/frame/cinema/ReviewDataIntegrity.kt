@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /**
  * Pure data-integrity rules shared by production code and JVM tests.
  */
-internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 2
+internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 3
 
 internal fun isSupportedLibraryBackupSchemaVersion(version: Int?): Boolean =
     version == null || version in 1..CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
@@ -77,13 +77,19 @@ internal fun hasValidBackupReviewOwnership(
         .mapTo(mutableSetOf()) { it.id }
 
     if (reviewsToValidate.any { review ->
-            review.content.isBlank() || when {
-                review.videoId != null && review.standaloneGroupId != null -> true
-                review.videoId != null -> review.videoId !in videoIds
-                review.standaloneGroupId != null ->
-                    review.standaloneGroupId !in standaloneRootIds
-                else -> review.id !in standaloneRootIds
-            }
+            review.content.isBlank() ||
+                (review.seriesKey != null && (
+                    review.seriesKey.isBlank() ||
+                        review.videoId != null ||
+                        review.standaloneGroupId != null
+                    )) ||
+                when {
+                    review.videoId != null && review.standaloneGroupId != null -> true
+                    review.videoId != null -> review.videoId !in videoIds
+                    review.standaloneGroupId != null ->
+                        review.standaloneGroupId !in standaloneRootIds
+                    else -> review.id !in standaloneRootIds
+                }
         }) return false
 
     return movieReviews.all { review ->
