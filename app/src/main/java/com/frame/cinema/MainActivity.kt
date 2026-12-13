@@ -3364,7 +3364,7 @@ if (playing == null) {
                         }
                     }
                     SheetType.NOTE -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading(if (editStandaloneGroupId != null) { if (editReviewId == null) "新增感想" else "编辑感想" } else if (editReviewVideoId == null) { if (editReviewId == null) "新增记录" else "编辑记录" } else { if (editReviewId == null) "新增观影感想" else "编辑观影感想" })
+                        SheetHeading(if (editStandaloneGroupId != null) { if (editReviewId == null) "新增感想" else "编辑感想" } else if (editSeriesKey != null) { if (editReviewId == null) "新增剧集感想" else "编辑剧集感想" } else if (editReviewVideoId == null) { if (editReviewId == null) "新增记录" else "编辑记录" } else { if (editReviewId == null) "新增观影感想" else "编辑观影感想" })
                         val linkedVideo = videos.firstOrNull { it.id == editReviewVideoId }
                         if (editReviewVideoId == null) {
                             if (editStandaloneGroupId != null) {
@@ -3409,6 +3409,63 @@ if (playing == null) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text("保存记录", color = if (canSaveChild) Color.White else LocalFramePalette.current.tertiaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                                }
+                                if (editReviewId != null) {
+                                    Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
+                                        editReviewId?.let { id ->
+                                            recordMutationCoordinator.deleteReview(id)
+                                            reviewEntries = reviewEntries.filterNot { it.id == id }
+                                        }
+                                        sheet = SheetType.NONE
+                                    }, contentAlignment = Alignment.Center) {
+                                        Text("删除这条感想", color = LocalFramePalette.current.danger, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                                    }
+                                }
+                            } else if (editSeriesKey != null) {
+                                Text(
+                                    editReviewTitle.ifBlank { "剧集感想" },
+                                    color = MainText,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)
+                                )
+                                BasicTextField(
+                                    editReview,
+                                    { editReview = it },
+                                    Modifier.fillMaxWidth().padding(bottom = 20.dp).height(120.dp)
+                                        .onFocusChanged { sheetKeyboardUp = it.isFocused }
+                                        .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+                                        .clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(15.dp),
+                                    decorationBox = { inner -> if (editReview.isEmpty()) Text("写下这部剧的感想...", color = MutedText, fontSize = 16.sp); inner() },
+                                    textStyle = TextStyle(fontSize = 16.sp, color = MainText, lineHeight = 24.sp)
+                                )
+                                val canSaveSeriesReview = editReview.isNotBlank()
+                                Box(
+                                    Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp)
+                                        .shadow(if (canSaveSeriesReview) 4.dp else 0.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(if (canSaveSeriesReview) ActiveAccent else LocalFramePalette.current.secondarySurface)
+                                        .then(if (canSaveSeriesReview) Modifier.noRippleClickable {
+                                            val savedReviewId = recordMutationCoordinator.saveStandalone(
+                                                reviewId = editReviewId,
+                                                title = editReviewTitle,
+                                                content = editReview,
+                                                rating = 0f,
+                                                coverUri = editReviewCoverUri,
+                                                coverPath = editReviewCoverPath,
+                                                seriesKey = editSeriesKey
+                                            )
+                                            if (savedReviewId != null) {
+                                                refreshReview(savedReviewId)
+                                                sheet = SheetType.NONE
+                                            }
+                                        } else Modifier),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text("保存感想", color = if (canSaveSeriesReview) Color.White else LocalFramePalette.current.tertiaryText, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                                 }
                                 if (editReviewId != null) {
                                     Box(Modifier.fillMaxWidth().padding(top = 12.dp).height(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable {
@@ -4377,6 +4434,7 @@ if (playing == null) {
                             playing?.let { currentVideo ->
                                 val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
                                 if (reviewId != null) {
+                                    restoreRecordCard(currentVideo.id)
                                     refreshReview(reviewId)
                                 } else {
                                     notify("记录内容不能为空")
