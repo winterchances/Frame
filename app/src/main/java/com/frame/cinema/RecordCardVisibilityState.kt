@@ -31,10 +31,14 @@ internal class RecordCardVisibilityState(
             .apply()
     }
 
-    fun restoreVideoCard(videoId: Long) {
+    fun restoreVideoCard(videoId: Long) = restoreVideoCards(listOf(videoId))
+
+    fun restoreVideoCards(videoIds: Collection<Long>) {
+        val idsToRestore = videoIds.filter { it > 0L }.toSet()
+        if (idsToRestore.isEmpty()) return
         val storedIds = preferences.getStringSet("removed_card_video_ids", emptySet())
             .orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
-        val updatedIds = storedIds - videoId
+        val updatedIds = storedIds - idsToRestore
         hiddenVideoIds.value = updatedIds
         preferences.edit()
             .putStringSet("removed_card_video_ids", updatedIds.map { it.toString() }.toSet())
