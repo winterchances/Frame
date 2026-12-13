@@ -1079,6 +1079,12 @@ private fun FrameNativeApp(
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
+    fun openReviewEditor(entry: ReviewEntry) {
+        recordEditorUiState.edit(entry)
+        selected = videos.firstOrNull { it.id == entry.videoId }
+        parentSheet = SheetType.NONE
+        sheet = SheetType.NOTE
+    }
     fun startNewSeriesReview(series: LibraryDisplayItem.Series) {
         val existing = reviewEntries.firstOrNull { it.seriesKey == series.identityKey && it.videoId == null && it.standaloneGroupId == null }
         if (existing != null) {
@@ -1088,12 +1094,6 @@ private fun FrameNativeApp(
             editReviewTitle = series.title
             editSeriesKey = series.identityKey
         }
-    }
-    fun openReviewEditor(entry: ReviewEntry) {
-        recordEditorUiState.edit(entry)
-        selected = videos.firstOrNull { it.id == entry.videoId }
-        parentSheet = SheetType.NONE
-        sheet = SheetType.NOTE
     }
     fun startStandaloneChildReview(groupId: Long) {
         val parent = reviewEntries.firstOrNull { it.id == groupId && it.videoId == null && it.standaloneGroupId == null } ?: return
