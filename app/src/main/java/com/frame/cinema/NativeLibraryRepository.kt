@@ -426,7 +426,7 @@ class NativeLibraryRepository(context: Context) {
         } ?: return@withMutation false
         val cleanTitle = title.trim()
         if (cleanTitle.isEmpty()) return@withMutation false
-        store.updateReview(entry.id, null, entry.content, entry.rating, cleanTitle, entry.coverPath)
+        store.updateReview(entry.id, null, entry.content, entry.rating, cleanTitle, entry.coverPath, seriesKey = entry.seriesKey)
         store.updateStandaloneMovieReviewTitle(entry.id, cleanTitle)
         true
     }
@@ -487,14 +487,14 @@ class NativeLibraryRepository(context: Context) {
         else store.deleteReview(id)
     }
 
-    fun addStandaloneReview(title: String, content: String, rating: Float, coverUri: Uri?): Long? = withMutation {
+    fun addStandaloneReview(title: String, content: String, rating: Float, coverUri: Uri?, seriesKey: String? = null): Long? = withMutation {
         val text = content.trim()
         if (text.isEmpty()) return@withMutation null
         val now = System.currentTimeMillis()
-        val id = store.addReview(null, text, rating, now, title.trim(), null)
+        val id = store.addReview(null, text, rating, now, title.trim(), null, seriesKey = seriesKey)
         if (id <= 0L) return@withMutation null
         val coverPath = coverUri?.let { saveReviewCover(it, id) }
-        if (coverPath != null) store.updateReview(id, null, text, rating, title.trim(), coverPath)
+        if (coverPath != null) store.updateReview(id, null, text, rating, title.trim(), coverPath, seriesKey = seriesKey)
         id
     }
 
@@ -516,12 +516,12 @@ class NativeLibraryRepository(context: Context) {
         true
     }
 
-    fun updateStandaloneReview(id: Long, title: String, content: String, rating: Float, coverUri: Uri?, existingCoverPath: String?): Boolean = withMutation {
+    fun updateStandaloneReview(id: Long, title: String, content: String, rating: Float, coverUri: Uri?, existingCoverPath: String?, seriesKey: String? = null): Boolean = withMutation {
         val text = content.trim()
         if (text.isEmpty()) return@withMutation false
         val newPath = coverUri?.let { saveReviewCover(it, id) }
         val finalPath = newPath ?: existingCoverPath
-        store.updateReview(id, null, text, rating, title.trim(), finalPath)
+        store.updateReview(id, null, text, rating, title.trim(), finalPath, seriesKey = seriesKey)
         store.updateStandaloneMovieReviewTitle(id, title.trim())
         if (newPath != null && existingCoverPath != null && existingCoverPath != newPath) {
             deleteOwnedReviewCoverIfUnreferenced(existingCoverPath)
@@ -1171,6 +1171,19 @@ class NativeLibraryRepository(context: Context) {
         store.videoById(id)?.let {
             store.updateMetadata(it.copy(category = category))
         }
+    }
+
+    fun updateCovers(ids: Collection<Long>, source: Uri): List<VideoItem> = withMutation {
+        val items = ids.distinct().mapNotNull(store::videoById)
+        if (items.isEmpty()) return@withMutation emptyList()
+        val sharedPath = ThumbnailStore.saveCustomCover(app, source, items.first().id)
+            ?: return@withMutation emptyList()
+        val oldPaths = items.mapNotNull { it.thumbPath }.distinct()
+        items.forEach { item -> store.updateMetadata(item.copy(thumbPath = sharedPath)) }
+        oldPaths.filter { it != sharedPath }.forEach { oldPath ->
+            if (!store.isAssetPathReferenced(oldPath)) ThumbnailStore.delete(app, oldPath)
+        }
+        items.map { it.copy(thumbPath = sharedPath) }
     }
 
     fun updateCover(id: Long, source: Uri): Boolean = withMutation {
