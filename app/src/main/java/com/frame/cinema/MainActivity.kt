@@ -1700,9 +1700,7 @@ private fun FrameNativeApp(
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
                                 onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
                                 onLongSeries = { series, bounds ->
-                                    val fullSeries = groupLibraryDisplayItems(videos, libraryFolderSources)
-                                        .filterIsInstance<LibraryDisplayItem.Series>()
-                                        .firstOrNull { it.stableId == series.stableId } ?: series
+                                    val fullSeries = series.copy(videos = series.allVideos)
                                     val representative = fullSeries.videos.firstOrNull() ?: return@LibraryPage
                                     selected = representative
                                     pendingStandaloneRenameId = null
