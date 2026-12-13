@@ -59,15 +59,15 @@ internal fun LibrarySeriesPosterCard(
 ) {
     val representative = series.videos.firstOrNull() ?: return
     val haptic = LocalHapticFeedback.current
-    var seriesCardBounds by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Rect?>(null) }
+    val seriesCardBounds = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Rect?>(null) }
     Column(
         Modifier.fillMaxWidth()
-            .onGloballyPositioned { coordinates -> seriesCardBounds = coordinates.boundsInRoot() }
+            .onGloballyPositioned { coordinates -> seriesCardBounds.value = coordinates.boundsInRoot() }
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    seriesCardBounds?.let(onLongClick)
+                    seriesCardBounds.value?.let(onLongClick)
                 },
                 indication = null,
                 interactionSource = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
