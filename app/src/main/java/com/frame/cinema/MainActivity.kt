@@ -607,6 +607,7 @@ private fun FrameNativeApp(
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
     var contextMenuFromSearchResults by remember { mutableStateOf(false) }
+    var contextMenuFromSeriesDrawer by remember { mutableStateOf(false) }
     var contextMenuRecordExpanded by recordContextMenuUiState.expanded
     var contextMenuRecordVideoBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuBounds by remember { mutableStateOf<Rect?>(null) }
@@ -887,6 +888,7 @@ private fun FrameNativeApp(
             contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
             contextMenuFromSearchResults = false
+            contextMenuFromSeriesDrawer = false
             contextMenuBounds = null
             contextMenuStartBounds = null
             contextMenuViewportBounds = null
@@ -902,6 +904,7 @@ private fun FrameNativeApp(
             contextMenuStandaloneEntry = null
             contextMenuGroupVideos = emptyList()
             contextMenuFromRecords = false
+            contextMenuFromSeriesDrawer = false
             contextMenuBounds = null
             contextMenuStartBounds = null
             contextMenuViewportBounds = null
@@ -1489,10 +1492,10 @@ private fun FrameNativeApp(
     BackHandler(enabled = movieReviewScreen != null || selectedLibrarySeries != null || showCategoryDrawer || contextMenuOpen || showClearDataDialog || showImportDataDialog || clearDialogProgress > 0f || sheet != SheetType.NONE || sheetVisibility.currentState || sheetVisibility.targetState || playing != null || showFab) {
         when {
             playing != null -> closePlayer()
+            contextMenuOpen -> { contextMenuOpen = false }
             selectedLibrarySeries != null -> selectedLibrarySeries = null
             showNestedCategorySheet -> sheet = SheetType.NONE
             showCategoryDrawer -> { showCategoryDrawer = false; categoryEditMode = false }
-            contextMenuOpen -> { contextMenuOpen = false }
             showClearDataDialog || clearDialogProgress > 0f -> showClearDataDialog = false
             showImportDataDialog -> { showImportDataDialog = false; pendingImportUri = null }
             sheet != SheetType.NONE && parentSheet != SheetType.NONE -> { sheet = parentSheet; parentSheet = SheetType.NONE }
@@ -1630,7 +1633,8 @@ private fun FrameNativeApp(
                                 playerActive = playing != null,
                                 onOpenCategoryDrawer = { selectedLibrarySeries = null; showCategoryDrawer = true },
                                 onOpenSeries = { selectedLibrarySeries = it; showCategoryDrawer = false },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuFromSeriesDrawer = false
+                    contextMenuOpen = true; showFab = false },
                                 onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuReturnProgress = contextMenuReturnProgress,
@@ -1847,7 +1851,7 @@ private fun FrameNativeApp(
                                 if (reviewScreen == null && !(page == MainPage.LIBRARY && libraryMultiSelectMode)) {
                                     Box(
                                         Modifier.fillMaxSize()
-                                            .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress))
+                                            .blur(5.dp * maxOf(sheetProgress, contextMenuBackdropProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress))
                                     ) {
                                         val bottomFadePageBg = PageBg
                                         Box(
@@ -3561,7 +3565,7 @@ private fun FrameNativeApp(
                         .drawWithContent {
                             drawContent()
                             val scrimColor = Color.Black.copy(alpha = .28f * contextMenuProgress)
-                            if (contextMenuFromSearchResults) {
+                            if (contextMenuFromSearchResults || contextMenuFromSeriesDrawer) {
                                 val localLeft = bounds.left - contextMenuOverlayOrigin.x
                                 val localTop = bounds.top - contextMenuOverlayOrigin.y
                                 val localRight = bounds.right - contextMenuOverlayOrigin.x
@@ -3575,7 +3579,7 @@ private fun FrameNativeApp(
                                             top = localTop.coerceIn(0f, size.height),
                                             right = localRight.coerceIn(0f, size.width),
                                             bottom = localBottom.coerceIn(0f, size.height),
-                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx(), 16.dp.toPx())
+                                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx(), if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx())
                                         )
                                     )
                                 }
@@ -3586,7 +3590,7 @@ private fun FrameNativeApp(
                         }
                         .noRippleClickable { contextMenuOpen = false }
                 )
-                if (!contextMenuFromRecords && !contextMenuFromSearchResults) {
+                if (!contextMenuFromRecords && !contextMenuFromSearchResults && !contextMenuFromSeriesDrawer) {
                     Box(
                         Modifier.offset(x = cardLeft, y = cardTop)
                             .width(cardWidth)
@@ -3969,6 +3973,7 @@ private fun FrameNativeApp(
             )
             LibrarySeriesDrawer(
                 series = if (page == MainPage.LIBRARY) selectedLibrarySeries else null,
+                contextMenuVideoId = if (contextMenuFromSeriesDrawer) contextMenuVideo?.id else null,
                 onDismiss = { selectedLibrarySeries = null },
                 onPlay = { video ->
                     selectedLibrarySeries = null
@@ -3981,13 +3986,13 @@ private fun FrameNativeApp(
                     contextMenuStandaloneEntry = null
                     contextMenuFromRecords = false
                     contextMenuFromSearchResults = false
+                    contextMenuFromSeriesDrawer = true
                     contextMenuRecordVideoBounds = null
                     contextMenuGroupVideos = selectedLibrarySeries?.videos ?: videos
                     contextMenuVideo = item
                     contextMenuBounds = bounds
                     contextMenuStartBounds = bounds
                     contextMenuOpen = true
-                    selectedLibrarySeries = null
                     showFab = false
                 }
             )
