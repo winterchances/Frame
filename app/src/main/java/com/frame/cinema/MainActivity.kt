@@ -1530,7 +1530,7 @@ private fun FrameNativeApp(
             Box(
                 Modifier.fillMaxSize().graphicsLayer {
                     val keepBackgroundScale = displayedSheet == SheetType.VIDEO_DETAILS ||
-                        (displayedSheet == SheetType.NEW_CATEGORY && showCategoryDrawer)
+                        (showCategoryDrawer && displayedSheet in setOf(SheetType.NEW_CATEGORY, SheetType.DELETE_CATEGORY))
                     scaleX = if (keepBackgroundScale) 1f else 1f - .02f * sheetProgress
                     scaleY = if (keepBackgroundScale) 1f else 1f - .02f * sheetProgress
                 }
