@@ -239,7 +239,7 @@ internal fun LibraryPage(
         }
     }
     // Start with independent video cards, then replace them only after grouping succeeds.
-    val displayItems by produceState(
+    val displayItems by produceState<List<LibraryDisplayItem>>(
         initialValue = filtered.map { LibraryDisplayItem.Single(it) },
         videos,
         filtered,
