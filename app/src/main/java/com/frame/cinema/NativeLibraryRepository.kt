@@ -753,11 +753,6 @@ class NativeLibraryRepository(context: Context) {
         val storedFolderSourcesByVideoId = knownVideos.mapNotNull { video ->
             store.videoFolderSource(video.id)?.let { video.id to it }
         }.toMap()
-        val existingFolderCategories = folderCategorySourcesForImport(
-            knownVideos,
-            storedFolderSourcesByVideoId,
-            incomingFolderSourcesByVideoId
-        )
         uris.forEach { uri ->
             val existing = existingByUri[uri.toString()]
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
@@ -785,11 +780,17 @@ class NativeLibraryRepository(context: Context) {
             }
 
             val source = folderSources[uri.toString()]
-            val inheritedCategory = source?.let {
-                inheritedCategoryForFolderSource(it, existingFolderCategories)
-            }
 
             if (existing != null) {
+                val inheritedCategory = source?.let {
+                    inheritedCategoryForSeriesCandidate(
+                        knownVideos,
+                        storedFolderSourcesByVideoId,
+                        incomingFolderSourcesByVideoId,
+                        existing,
+                        it
+                    )
+                }
                 val updateResult = dataMutationLock.write {
                     if (!beginImport()) return@write null
                     try {
@@ -838,18 +839,31 @@ class NativeLibraryRepository(context: Context) {
             }.first { it != 0L && it !in usedIds }
             usedIds += id
             val now = System.currentTimeMillis()
-            val item = VideoItem(
+            val candidate = VideoItem(
                 id = id,
                 uri = uri.toString(),
                 name = parsedFilename?.displayTitle ?: originalFileName,
-                size = querySize(uri),
+                size = "",
                 date = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date(now)),
                 addedAt = now,
-                category = inheritedCategory ?: "全部分类",
+                category = "全部分类",
                 bgIndex = ((id % 4) + 1).toInt(),
                 originalFileName = originalFileName,
                 filenameMetadataJson = parsedFilename?.let { com.google.gson.Gson().toJson(it.metadata) },
                 nameManuallyEdited = false
+            )
+            val inheritedCategory = source?.let {
+                inheritedCategoryForSeriesCandidate(
+                    knownVideos,
+                    storedFolderSourcesByVideoId,
+                    incomingFolderSourcesByVideoId,
+                    candidate,
+                    it
+                )
+            }
+            val item = candidate.copy(
+                size = querySize(uri),
+                category = inheritedCategory ?: "全部分类"
             )
             val inserted = dataMutationLock.write {
                 if (!beginImport()) return@write false
