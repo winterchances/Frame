@@ -104,7 +104,7 @@ internal fun groupLibraryDisplayItems(
         if (isLikelyProductionContainer(directoryTitle) && parsedWorkTitles.isEmpty()) {
             return@mapNotNull null
         }
-        if (pathSegments.size == 1 && isLikelyGenericLibraryContainer(directoryTitle) &&
+        if (isLikelyGenericLibraryContainer(directoryTitle) &&
             parsedWorkTitles.isEmpty()
         ) return@mapNotNull null
 
@@ -201,7 +201,7 @@ private fun isLikelyGenericLibraryContainer(name: String): Boolean {
         "download", "downloads", "movie", "movies", "video", "videos",
         "media", "dcim", "camera", "documents", "document", "files",
         "storage", "internalstorage"
-    )
+    ) || listOf("电影", "影片", "视频", "下载", "媒体").any(normalized::contains)
 }
 
 private fun isSeriesSubfolder(name: String): Boolean {
