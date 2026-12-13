@@ -798,7 +798,9 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
-        collect(root, "")
+        // Include the selected root folder in provenance so selecting a
+        // work folder itself (rather than its parent) still identifies that work.
+        collect(root, root.name.orEmpty())
         return importUris(files, onMetadataReady, folderSources)
     }
 
