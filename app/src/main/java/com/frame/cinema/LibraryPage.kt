@@ -238,15 +238,20 @@ internal fun LibraryPage(
                         category != "我的最爱" && it.category == category))
         }
     }
-    // Grouping depends on title/filename/folder provenance, not playback progress or UI filters.
-    val groupingCache = remember { LibrarySeriesGroupingCache() }
-    val groupedItems by produceState<List<LibraryDisplayItem>>(
-        initialValue = videos.map { LibraryDisplayItem.Single(it) },
-        groupingCache,
-        videos,
-        folderSources
-    ) {
-        value = try {
+    // Keep the grouping cache across page disposal/re-entry. Playback-only list
+    // refreshes reuse the cached grouping and rebind the latest VideoItem objects.
+    val groupingCache = LibrarySeriesGroupingCaches.library
+    var groupedItems by remember {
+        mutableStateOf(
+            groupingCache.cachedGroup(videos, folderSources)
+                ?: videos.map { LibraryDisplayItem.Single(it) }
+        )
+    }
+    LaunchedEffect(videos, folderSources) {
+        // Rebind immediately when only playback fields changed. If grouping inputs
+        // changed, retain the previous layout until the background result is ready.
+        groupingCache.cachedGroup(videos, folderSources)?.let { groupedItems = it }
+        groupedItems = try {
             withContext(Dispatchers.Default) {
                 groupingCache.group(videos, folderSources)
             }
