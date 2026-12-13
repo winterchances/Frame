@@ -575,6 +575,16 @@ private fun FrameNativeApp(
     var pendingMoveVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var pendingCoverVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var folderSourcesRevision by remember { mutableIntStateOf(0) }
+    var libraryFolderSources by remember {
+        mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
+    }
+    LaunchedEffect(page, folderSourcesRevision) {
+        if (page == MainPage.LIBRARY) {
+            libraryFolderSources = withContext(Dispatchers.IO) {
+                repository.backupFolderSources().associate { it.videoId to it.source }
+            }
+        }
+    }
     LaunchedEffect(page) {
         if (page != MainPage.LIBRARY) selectedLibrarySeries = null
     }
@@ -1663,9 +1673,6 @@ private fun FrameNativeApp(
                                 onVideo = { selected = it; playVideo(it) }
                             )
                             MainPage.LIBRARY -> CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
-                                val libraryFolderSources = remember(videos, folderSourcesRevision) {
-                                    repository.backupFolderSources().associate { it.videoId to it.source }
-                                }
                                 LibraryPage(
                                 hazeState = hazeState,
                                 selectedVideoIdsState = librarySelectedVideoIds,

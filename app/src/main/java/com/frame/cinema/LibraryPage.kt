@@ -224,24 +224,38 @@ internal fun LibraryPage(
             )
         }
     }
-    val filtered = remember(videos, status, category) {
-        videos.filter {
-            (status == "全部" || (status == "未看" && it.status == "all" && it.progress <= 0f) || (status == "在看" && (it.status == "playing" || it.progress in .01f..99.99f)) || (status == "已看" && (it.status == "watched" || it.progress >= 100f))) &&
-                (category == "全部" || (category == "全部分类" && it.category == "全部分类") || (category == "我的最爱" && it.isFav) || (category != "全部" && category != "全部分类" && category != "我的最爱" && it.category == category))
-        }
-    }
-    val displayItems = remember(videos, filtered, multiSelectMode, folderSources) {
-        if (multiSelectMode) {
-            filtered.map { LibraryDisplayItem.Single(it) }
-        } else {
-            val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
-            groupLibraryDisplayItems(videos, folderSources).mapNotNull { item ->
-                when (item) {
-                    is LibraryDisplayItem.Single ->
-                        item.takeIf { it.video.id in visibleVideoIds }
-                    is LibraryDisplayItem.Series -> {
-                        val visibleEpisodes = item.videos.filter { it.id in visibleVideoIds }
-                        item.copy(videos = visibleEpisodes).takeIf { visibleEpisodes.isNotEmpty() }
+    val displayItems by produceState(
+        initialValue = emptyList<LibraryDisplayItem>(),
+        videos,
+        status,
+        category,
+        multiSelectMode,
+        folderSources
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val filtered = videos.filter {
+                (status == "全部" ||
+                    (status == "未看" && it.status == "all" && it.progress <= 0f) ||
+                    (status == "在看" && (it.status == "playing" || it.progress in .01f..99.99f)) ||
+                    (status == "已看" && (it.status == "watched" || it.progress >= 100f))) &&
+                    (category == "全部" ||
+                        (category == "全部分类" && it.category == "全部分类") ||
+                        (category == "我的最爱" && it.isFav) ||
+                        (category != "全部" && category != "全部分类" &&
+                            category != "我的最爱" && it.category == category))
+            }
+            if (multiSelectMode) {
+                filtered.map { LibraryDisplayItem.Single(it) }
+            } else {
+                val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
+                groupLibraryDisplayItems(videos, folderSources).mapNotNull { item ->
+                    when (item) {
+                        is LibraryDisplayItem.Single ->
+                            item.takeIf { it.video.id in visibleVideoIds }
+                        is LibraryDisplayItem.Series -> {
+                            val visibleEpisodes = item.videos.filter { it.id in visibleVideoIds }
+                            item.copy(videos = visibleEpisodes).takeIf { visibleEpisodes.isNotEmpty() }
+                        }
                     }
                 }
             }
