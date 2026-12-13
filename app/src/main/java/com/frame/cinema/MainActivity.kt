@@ -3678,8 +3678,8 @@ private fun FrameNativeApp(
                                             right = localRight.coerceIn(0f, size.width),
                                             bottom = localBottom.coerceIn(0f, size.height),
                                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(
-                                                if (contextMenuFromSeriesDrawer || (contextMenuFromSeriesCard && compact)) 12.dp.toPx() else 16.dp.toPx(),
-                                                if (contextMenuFromSeriesDrawer || (contextMenuFromSeriesCard && compact)) 12.dp.toPx() else 16.dp.toPx()
+                                                if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx(),
+                                                if (contextMenuFromSeriesDrawer) 12.dp.toPx() else 16.dp.toPx()
                                             )
                                         )
                                     )
