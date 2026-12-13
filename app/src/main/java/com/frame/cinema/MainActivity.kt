@@ -578,11 +578,22 @@ private fun FrameNativeApp(
     var libraryFolderSources by remember {
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
     }
+    var libraryFolderSourcesLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(page, folderSourcesRevision) {
         if (page == MainPage.LIBRARY) {
-            libraryFolderSources = withContext(Dispatchers.IO) {
-                repository.backupFolderSources().associate { it.videoId to it.source }
+            libraryFolderSourcesLoaded = false
+            try {
+                val loadedSources = withContext(Dispatchers.IO) {
+                    repository.backupFolderSources().associate { it.videoId to it.source }
+                }
+                libraryFolderSources = loadedSources
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("FrameLibrary", "Unable to load library folder sources", error)
+                libraryFolderSources = emptyMap()
             }
+            libraryFolderSourcesLoaded = true
         }
     }
     LaunchedEffect(page) {
