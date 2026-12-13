@@ -224,14 +224,16 @@ internal fun LibraryPage(
             )
         }
     }
-    val filtered by produceState(
-        initialValue = emptyList<VideoItem>(),
+    val libraryContent by produceState(
+        initialValue = emptyList<VideoItem>() to emptyList<LibraryDisplayItem>(),
         videos,
         status,
-        category
+        category,
+        multiSelectMode,
+        folderSources
     ) {
         value = withContext(Dispatchers.Default) {
-            videos.filter {
+            val filteredVideos = videos.filter {
                 (status == "全部" ||
                     (status == "未看" && it.status == "all" && it.progress <= 0f) ||
                     (status == "在看" && (it.status == "playing" || it.progress in .01f..99.99f)) ||
@@ -242,20 +244,10 @@ internal fun LibraryPage(
                         (category != "全部" && category != "全部分类" &&
                             category != "我的最爱" && it.category == category))
             }
-        }
-    }
-    val displayItems by produceState(
-        initialValue = emptyList<LibraryDisplayItem>(),
-        videos,
-        filtered,
-        multiSelectMode,
-        folderSources
-    ) {
-        value = withContext(Dispatchers.Default) {
-            if (multiSelectMode) {
-                filtered.map { LibraryDisplayItem.Single(it) }
+            val items = if (multiSelectMode) {
+                filteredVideos.map { LibraryDisplayItem.Single(it) }
             } else {
-                val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
+                val visibleVideoIds = filteredVideos.mapTo(mutableSetOf()) { it.id }
                 groupLibraryDisplayItems(videos, folderSources).mapNotNull { item ->
                     when (item) {
                         is LibraryDisplayItem.Single ->
@@ -267,8 +259,11 @@ internal fun LibraryPage(
                     }
                 }
             }
+            filteredVideos to items
         }
     }
+    val filtered = libraryContent.first
+    val displayItems = libraryContent.second
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
     PrefetchLazyGridThumbnails(listState, displayItems) { itemIndex ->
