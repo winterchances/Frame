@@ -225,14 +225,16 @@ internal fun LibraryPage(
         }
     }
     val libraryContent by produceState(
-        initialValue = emptyList<VideoItem>() to emptyList<LibraryDisplayItem>(),
+        initialValue = Triple(false, emptyList<VideoItem>(), emptyList<LibraryDisplayItem>()),
         videos,
         status,
         category,
         multiSelectMode,
         folderSources
     ) {
-        value = withContext(Dispatchers.Default) {
+        // Keep "not computed yet" distinct from a genuinely empty filtered result.
+        value = Triple(false, emptyList(), emptyList())
+        val computed = withContext(Dispatchers.Default) {
             val filteredVideos = videos.filter {
                 (status == "全部" ||
                     (status == "未看" && it.status == "all" && it.progress <= 0f) ||
@@ -261,9 +263,11 @@ internal fun LibraryPage(
             }
             filteredVideos to items
         }
+        value = Triple(true, computed.first, computed.second)
     }
-    val filtered = libraryContent.first
-    val displayItems = libraryContent.second
+    val contentReady = libraryContent.first
+    val filtered = libraryContent.second
+    val displayItems = libraryContent.third
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
     PrefetchLazyGridThumbnails(listState, displayItems) { itemIndex ->
@@ -330,8 +334,8 @@ internal fun LibraryPage(
                     containerBottomPadding = if (compact) 6.dp else 0.dp
                 )
             }
-            if (!videosLoaded) {
-                // The repository has not supplied the initial library snapshot yet.
+            if (!videosLoaded || !contentReady) {
+                // Wait for both the repository snapshot and its filtered/grouped projection.
             } else if (filtered.isEmpty()) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     EmptyHint(
