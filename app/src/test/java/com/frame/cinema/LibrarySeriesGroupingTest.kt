@@ -382,4 +382,47 @@ class LibrarySeriesGroupingTest {
         assertEquals(listOf(1L, 2L, 3L), visibleOnly.allVideos.map { it.id })
     }
 
+    @Test
+    fun newlyImportedEpisodesInheritCategoryFromMatchingWorkFolder() {
+        val source = VideoFolderSource("tree://library", "剧集/剧A")
+        val existing = List(7) { source to "分类A" }
+
+        val inherited = inheritedCategoryForFolderSource(source, existing)
+
+        assertEquals("分类A", inherited)
+        val videos = (1L..9L).map { id ->
+            video(id, "剧A Series", id.toString()).copy(
+                category = if (id <= 7L) "分类A" else inherited ?: "全部分类"
+            )
+        }
+        val visibleIds = videos.filter { it.category == "分类A" }.map { it.id }.toSet()
+        val grouped = groupLibraryDisplayItems(videos).single() as LibraryDisplayItem.Series
+        val categoryEpisodes = grouped.allVideos.filter { it.id in visibleIds }
+
+        assertEquals(9, categoryEpisodes.size)
+        assertEquals((1L..9L).toList(), categoryEpisodes.map { it.id })
+    }
+
+    @Test
+    fun folderCategoryInheritanceRequiresOneUnambiguousCategory() {
+        val source = VideoFolderSource("tree://library", "剧集/剧A")
+        val otherFolder = VideoFolderSource("tree://library", "剧集/剧B")
+
+        assertEquals(
+            null,
+            inheritedCategoryForFolderSource(
+                source,
+                listOf(source to "分类A", source to "分类B")
+            )
+        )
+        assertEquals(
+            null,
+            inheritedCategoryForFolderSource(source, listOf(otherFolder to "分类A"))
+        )
+        assertEquals(
+            "分类A",
+            inheritedCategoryForFolderSource(source, listOf(source to "分类A", otherFolder to "分类B"))
+        )
+    }
+
 }
