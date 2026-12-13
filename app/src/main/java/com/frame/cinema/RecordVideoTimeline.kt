@@ -155,9 +155,9 @@ internal fun RecordVideoTimeline(
                                 )
                                 Text(
                                     formatTime(positionMs),
-                                    modifier = if (entryVideo.fileDeleted) Modifier
+                                    modifier = if (entryVideo == null || entryVideo.fileDeleted) Modifier
                                     else Modifier.noRippleClickable { onSeekToTimestamp(entryVideo, positionMs) },
-                                    color = if (entryVideo.fileDeleted) MutedText else ActiveAccent,
+                                    color = if (entryVideo == null || entryVideo.fileDeleted) MutedText else ActiveAccent,
                                     fontSize = 10.sp,
                                     lineHeight = 14.sp,
                                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
