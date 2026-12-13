@@ -574,7 +574,6 @@ private fun FrameNativeApp(
     var sheetFromSeriesDrawer by remember { mutableStateOf(false) }
     var pendingMoveVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var pendingCoverVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var folderSourcesRevision by remember { mutableIntStateOf(0) }
     LaunchedEffect(page) {
         if (page != MainPage.LIBRARY) selectedLibrarySeries = null
     }
@@ -1248,7 +1247,6 @@ private fun FrameNativeApp(
                 }
                 result.onSuccess { imported ->
                     applyCachedVideoUpdates(imported.videos)
-                    folderSourcesRevision++
                     notify("已扫描并导入 ${imported.addedCount} 个视频")
                 }.onFailure { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -1652,7 +1650,7 @@ private fun FrameNativeApp(
                                 onVideo = { selected = it; playVideo(it) }
                             )
                             MainPage.LIBRARY -> CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
-                                val libraryFolderSources = remember(videos, folderSourcesRevision) {
+                                val libraryFolderSources = remember(videos) {
                                     repository.backupFolderSources().associate { it.videoId to it.source }
                                 }
                                 LibraryPage(
