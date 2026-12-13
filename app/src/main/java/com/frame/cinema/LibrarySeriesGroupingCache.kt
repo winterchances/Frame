@@ -92,9 +92,10 @@ internal class LibrarySeriesGroupingCache(
         videos: List<VideoItem>,
         folderSources: Map<Long, VideoFolderSource>,
         requestId: Long? = null
-    ): List<LibraryDisplayItem>? {
+    ): List<LibraryDisplayItem> {
         val input = inputFor(videos, folderSources)
         val cached = synchronized(this) {
+            if (requestId != null && requestGeneration != requestId) return@synchronized emptyList()
             if (previousInput == input) rebind(videos) else null
         }
         if (cached != null) return cached
