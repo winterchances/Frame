@@ -284,7 +284,15 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             db.execSQL("DROP TABLE IF EXISTS library_cache_state")
         }
         if (oldVersion < 22) {
-            db.execSQL("ALTER TABLE reviews ADD COLUMN series_key TEXT")
+            val hasSeriesKey = db.rawQuery("PRAGMA table_info(reviews)", null).use { cursor ->
+                val nameIndex = cursor.getColumnIndexOrThrow("name")
+                var found = false
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(nameIndex) == "series_key") found = true
+                }
+                found
+            }
+            if (!hasSeriesKey) db.execSQL("ALTER TABLE reviews ADD COLUMN series_key TEXT")
         }
     }
 
