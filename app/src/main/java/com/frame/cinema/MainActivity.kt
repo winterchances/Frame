@@ -1228,22 +1228,55 @@ private fun FrameNativeApp(
     }
     fun restoreRecordWorkCard(video: VideoItem) {
         scope.launch {
+            val restoreStartedAt = SystemClock.elapsedRealtime()
+            FrameDiagnosticLogger.event(
+                "record_card_restore",
+                "begin",
+                mapOf("video_id" to video.id.toString(), "records_loaded" to recordsDataLoaded.toString())
+            )
+            val candidatesStartedAt = SystemClock.elapsedRealtime()
             val candidates = if (recordsDataLoaded) {
                 recordVideos
             } else {
                 withContext(Dispatchers.IO) { repository.videosWithRecords() }
             }
+            FrameDiagnosticLogger.event(
+                "record_card_restore",
+                "candidates_loaded",
+                mapOf(
+                    "count" to candidates.size.toString(),
+                    "duration_ms" to (SystemClock.elapsedRealtime() - candidatesStartedAt).toString()
+                )
+            )
+            val sourcesStartedAt = SystemClock.elapsedRealtime()
             val folderSources = if (recordsDataLoaded) recordFolderSources else {
                 withContext(Dispatchers.IO) {
                     repository.folderSources(candidates.map { it.id }).associate { it.videoId to it.source }
                 }
             }
+            val identityStartedAt = SystemClock.elapsedRealtime()
             val identities = recordWorkIdentities(candidates, folderSources)
             val workKey = identities[video.id]?.key ?: recordWorkIdentity(video).key
             val workVideoIds = candidates
                 .filter { (identities[it.id]?.key ?: recordWorkIdentity(it).key) == workKey }
                 .map { it.id } + video.id
+            FrameDiagnosticLogger.event(
+                "record_card_restore",
+                "identity_resolved",
+                mapOf(
+                    "folder_source_count" to folderSources.size.toString(),
+                    "identity_count" to identities.size.toString(),
+                    "work_video_count" to workVideoIds.distinct().size.toString(),
+                    "source_and_grouping_duration_ms" to (SystemClock.elapsedRealtime() - sourcesStartedAt).toString(),
+                    "identity_duration_ms" to (SystemClock.elapsedRealtime() - identityStartedAt).toString()
+                )
+            )
             recordMutationCoordinator.restoreVideoRecordCards(workVideoIds, recordCardVisibilityState)
+            FrameDiagnosticLogger.event(
+                "record_card_restore",
+                "complete",
+                mapOf("total_duration_ms" to (SystemClock.elapsedRealtime() - restoreStartedAt).toString())
+            )
         }
     }
     LaunchedEffect(playerVisibility.currentState, playerVisibility.targetState) {
