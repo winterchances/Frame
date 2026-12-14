@@ -27,7 +27,7 @@ internal object FrameDiagnosticLogger {
     private const val DETAILED_DURATION_MS = 60L * 60L * 1000L
     private const val MAX_FILE_BYTES = 2L * 1024L * 1024L
     private const val MAX_CRASH_FILE_BYTES = 1024L * 1024L
-    private const val MAX_FILES = 5
+    private const val MAX_ROTATED_FILES = 4
     private const val TAG = "FrameDiag"
 
     @Volatile private var appContext: Context? = null
@@ -163,8 +163,8 @@ internal object FrameDiagnosticLogger {
     }
 
     private fun rotate(directory: File) {
-        File(directory, "diagnostics.$MAX_FILES.jsonl").delete()
-        for (index in MAX_FILES - 1 downTo 1) {
+        File(directory, "diagnostics.$MAX_ROTATED_FILES.jsonl").delete()
+        for (index in MAX_ROTATED_FILES - 1 downTo 1) {
             File(directory, "diagnostics.$index.jsonl").let { source ->
                 if (source.exists()) source.renameTo(File(directory, "diagnostics.${index + 1}.jsonl"))
             }
