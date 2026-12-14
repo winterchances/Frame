@@ -110,6 +110,7 @@ import androidx.compose.material.icons.outlined.*
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import android.os.SystemClock
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -248,26 +249,60 @@ internal fun LibraryPage(
     }
     LaunchedEffect(videos, folderSources, folderSourcesLoaded, videosLoaded) {
         if (!folderSourcesLoaded || !videosLoaded) {
+            FrameDiagnosticLogger.event(
+                "library_ui",
+                "snapshot_not_ready",
+                mapOf(
+                    "videos_loaded" to videosLoaded.toString(),
+                    "folder_sources_loaded" to folderSourcesLoaded.toString(),
+                    "video_count" to videos.size.toString()
+                ),
+                detailedOnly = true
+            )
             // Invalidate work that may still be finishing after this page/snapshot
             // stops being eligible to publish a grouping result.
             groupingCache.beginRequest()
             return@LaunchedEffect
         }
 
+        FrameDiagnosticLogger.event(
+            "library_ui",
+            "snapshot_ready",
+            mapOf(
+                "video_count" to videos.size.toString(),
+                "folder_source_count" to folderSources.size.toString(),
+                "empty_snapshot" to videos.isEmpty().toString()
+            )
+        )
         // A request token prevents an older background projection from publishing
         // after a newer video/folder snapshot has arrived.
         val requestId = groupingCache.beginRequest()
         groupingCache.cachedGroup(videos, folderSources)?.let { groupedItems = it }
+        val groupingStartedAt = SystemClock.elapsedRealtime()
         try {
             val result = withContext(Dispatchers.Default) {
                 groupingCache.group(videos, folderSources, requestId)
             }
+            FrameDiagnosticLogger.event(
+                "library_ui",
+                "grouping_complete",
+                mapOf(
+                    "duration_ms" to (SystemClock.elapsedRealtime() - groupingStartedAt).toString(),
+                    "input_videos" to videos.size.toString(),
+                    "output_items" to result.size.toString()
+                )
+            )
             if (groupingCache.isCurrentRequest(requestId)) {
                 groupedItems = result
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
+            FrameDiagnosticLogger.event(
+                "library_ui",
+                "grouping_failed",
+                mapOf("error_type" to error.javaClass.simpleName)
+            )
             if (groupingCache.isCurrentRequest(requestId)) {
                 Log.e("FrameLibrary", "Series grouping failed; keeping individual video cards", error)
                 groupedItems = videos.map { LibraryDisplayItem.Single(it) }
