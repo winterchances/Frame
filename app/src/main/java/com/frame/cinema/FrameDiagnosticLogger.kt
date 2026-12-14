@@ -190,9 +190,9 @@ internal object FrameDiagnosticLogger {
                         append("thread=").append(thread.name).append('\n')
                         append(
                             Log.getStackTraceString(error)
-                                .replace(Regex("content://[^\\\\s]+"), "<content-uri>")
-                                .replace(Regex("/storage/[^\\\\s:]+"), "<storage-path>")
-                                .replace(Regex("/data/user/[^\\\\s:]+"), "<app-private-path>")
+                                .replace(Regex("content://\\S+"), "<content-uri>")
+                                .replace(Regex("/storage/[^\\s:]+"), "<storage-path>")
+                                .replace(Regex("/data/user/[^\\s:]+"), "<app-private-path>")
                         ).append('\n')
                     },
                     Charsets.UTF_8
