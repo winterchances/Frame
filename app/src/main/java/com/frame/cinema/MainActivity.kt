@@ -620,33 +620,12 @@ private fun FrameNativeApp(
     var sheetFromSeriesDrawer by remember { mutableStateOf(false) }
     var pendingMoveVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var pendingCoverVideoIds by remember { mutableStateOf<List<Long>>(emptyList()) }
-    var folderSourcesRevision by remember { mutableIntStateOf(0) }
     var libraryFolderSources by remember {
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
     }
+    var libraryFolderSourcesLoaded by remember { mutableStateOf(false) }
     var recordFolderSources by remember {
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
-    }
-    var loadedFolderSourcesRevision by remember { mutableIntStateOf(-1) }
-    val libraryFolderSourcesLoaded =
-        page == MainPage.LIBRARY && loadedFolderSourcesRevision == folderSourcesRevision
-    LaunchedEffect(page, folderSourcesRevision) {
-        if (page == MainPage.LIBRARY) {
-            val requestedRevision = folderSourcesRevision
-            try {
-                val libraryVideoIds = withContext(Dispatchers.IO) { repository.videos().map { it.id } }
-                val loadedSources = withContext(Dispatchers.IO) {
-                    repository.folderSources(libraryVideoIds).associate { it.videoId to it.source }
-                }
-                libraryFolderSources = loadedSources
-            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.e("FrameLibrary", "Unable to load library folder sources", error)
-                libraryFolderSources = emptyMap()
-            }
-            loadedFolderSourcesRevision = requestedRevision
-        }
     }
     LaunchedEffect(page) {
         if (page != MainPage.LIBRARY) selectedLibrarySeries = null
@@ -698,6 +677,8 @@ private fun FrameNativeApp(
     var contextMenuFabBounds by remember { mutableStateOf<Rect?>(null) }
     var contextMenuOpen by remember { mutableStateOf(false) }
     var recordsDataLoaded by remember { mutableStateOf(false) }
+    var recordsDataLoading by remember { mutableStateOf(false) }
+    var recordsDataLoadError by remember { mutableStateOf(false) }
     val libraryRefreshCoordinator = remember(repository) { LibraryRefreshCoordinator() }
     var videos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var libraryVideosLoaded by remember { mutableStateOf(false) }
@@ -731,11 +712,13 @@ private fun FrameNativeApp(
     var sort by libraryUiState.sort
     var sortDirection by libraryUiState.sortDirection
     LaunchedEffect(repository) {
-        // Load only the active library data at startup. Record history and review
-        // tables are deferred until the user actually opens the Records page.
-        videos = libraryRefreshCoordinator.loadLibraryVideos(repository)
+        // Load videos and their folder provenance as one reusable startup snapshot.
+        // Page changes must never trigger another database read for this data.
+        val startup = libraryRefreshCoordinator.loadStartupSnapshot(repository)
+        videos = startup.videos
+        libraryFolderSources = startup.folderSources
         libraryVideosLoaded = true
-        val startup = libraryRefreshCoordinator.loadStartupMetadata(repository)
+        libraryFolderSourcesLoaded = true
         val storedCategories = startup.categories
         weeklyWatchTimeMs = startup.weeklyWatchTimeMs
         val orderedCategories = listOf("我的最爱") +
@@ -747,23 +730,36 @@ private fun FrameNativeApp(
         }
     }
     LaunchedEffect(page) {
-        if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
-        val snapshot = libraryRefreshCoordinator.loadRecords(repository)
-        recordFolderSources = withContext(Dispatchers.IO) {
-            repository.folderSources(snapshot.videos.map { it.id }).associate { it.videoId to it.source }
-        }
-        recordVideos = snapshot.videos
-        reviewEntries = snapshot.reviews
-        movieReviewEntries = snapshot.movieReviews
-        recordsDataLoaded = true
+        if (page != MainPage.RECORDS || recordsDataLoaded || recordsDataLoading) return@LaunchedEffect
+        recordsDataLoading = true
+        recordsDataLoadError = false
+        // Launch in the composition-owned scope rather than this page-keyed effect.
+        // Leaving Records while the first snapshot is loading must not cancel it.
+        scope.launch {
+            try {
+                val snapshot = libraryRefreshCoordinator.loadRecords(repository)
+                recordFolderSources = snapshot.folderSources
+                recordVideos = snapshot.videos
+                reviewEntries = snapshot.reviews
+                movieReviewEntries = snapshot.movieReviews
+                recordsDataLoaded = true
 
-        // Cover migration belongs to the records workflow, not application startup.
-        val migratedReviews = withContext(Dispatchers.IO) {
-            repository.migrateLegacyMovieReviewCoverSnapshots()
-        }
-        if (migratedReviews.isNotEmpty()) {
-            val migratedById = migratedReviews.associateBy { it.id }
-            movieReviewEntries = movieReviewEntries.map { migratedById[it.id] ?: it }
+                // Cover migration belongs to the records workflow, not application startup.
+                val migratedReviews = withContext(Dispatchers.IO) {
+                    repository.migrateLegacyMovieReviewCoverSnapshots()
+                }
+                if (migratedReviews.isNotEmpty()) {
+                    val migratedById = migratedReviews.associateBy { it.id }
+                    movieReviewEntries = movieReviewEntries.map { migratedById[it.id] ?: it }
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.e("FrameRecords", "Unable to load records page snapshot", error)
+                recordsDataLoadError = true
+            } finally {
+                recordsDataLoading = false
+            }
         }
     }
     LaunchedEffect(page) {
@@ -813,6 +809,7 @@ private fun FrameNativeApp(
     var recordSortMode by recordPageUiState.sortMode
     var recordSortDirection by recordPageUiState.sortDirection
     LaunchedEffect(
+        recordsDataLoaded,
         System.identityHashCode(recordVideos),
         hiddenRecordCardVideoIds,
         hiddenStandaloneReviewIds,
@@ -822,6 +819,7 @@ private fun FrameNativeApp(
         recordSortMode,
         recordSortDirection
     ) {
+        if (!recordsDataLoaded) return@LaunchedEffect
         recordsPageDataCache.update(
             videos = recordVideos,
             hiddenVideoIds = hiddenRecordCardVideoIds,
@@ -1022,9 +1020,17 @@ private fun FrameNativeApp(
 
     fun refreshVideo(videoId: Long, refreshWatchTime: Boolean = false) {
         scope.launch {
-            val (latestVideo, latestWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
-                repository.videoById(videoId) to if (refreshWatchTime) repository.weeklyWatchTimeMs() else null
+            val (latestVideo, latestSource, latestWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
+                Triple(
+                    repository.videoById(videoId),
+                    repository.videoFolderSource(videoId),
+                    if (refreshWatchTime) repository.weeklyWatchTimeMs() else null
+                )
             }
+            applyFolderSourceUpdates(
+                listOf(videoId),
+                latestSource?.let { mapOf(videoId to it) }.orEmpty()
+            )
             if (latestVideo == null) {
                 videos = videos.filterNot { it.id == videoId }
                 if (recordsDataLoaded) {
@@ -1064,14 +1070,38 @@ private fun FrameNativeApp(
         }
     }
 
+    fun applyFolderSourceUpdates(
+        videoIds: Collection<Long>,
+        loadedSources: Map<Long, VideoFolderSource>
+    ) {
+        val ids = videoIds.toSet()
+        if (ids.isEmpty()) return
+        libraryFolderSources = (libraryFolderSources - ids) + loadedSources.filterKeys { it in ids }
+        if (recordsDataLoaded) {
+            recordFolderSources = (recordFolderSources - ids) + loadedSources.filterKeys { it in ids }
+        }
+    }
+
+    fun refreshFolderSources(videoIds: Collection<Long>) {
+        val ids = videoIds.distinct()
+        if (ids.isEmpty()) return
+        scope.launch {
+            val loadedSources = withContext(Dispatchers.IO) {
+                repository.folderSources(ids).associate { it.videoId to it.source }
+            }
+            applyFolderSourceUpdates(ids, loadedSources)
+        }
+    }
+
     fun refreshVideos(videoIds: List<Long>) {
         if (videoIds.isEmpty()) return
-        val ids = videoIds.toSet()
+        val ids = videoIds.distinct()
         scope.launch {
-            val updated = withContext(Dispatchers.IO) {
-                repository.videos().filter { it.id in ids }
+            val (updated, loadedSources) = withContext(Dispatchers.IO) {
+                repository.videosByIds(ids) to repository.folderSources(ids).associate { it.videoId to it.source }
             }
             applyCachedVideoUpdates(updated)
+            applyFolderSourceUpdates(ids, loadedSources)
         }
     }
 
@@ -1116,6 +1146,8 @@ private fun FrameNativeApp(
             ) ?: return@launch
             val storedCategories = snapshot.library.categories
             videos = snapshot.library.videos
+            libraryFolderSources = snapshot.library.folderSources
+            libraryFolderSourcesLoaded = true
             weeklyWatchTimeMs = snapshot.library.weeklyWatchTimeMs
             val orderedCategories = listOf("我的最爱") +
                 storedCategories.filterNot { it == "全部" || it == "全部分类" || it == "我的最爱" }.distinct() +
@@ -1125,10 +1157,12 @@ private fun FrameNativeApp(
                 withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
             }
             snapshot.records?.let { records ->
+                recordFolderSources = records.folderSources
                 recordVideos = records.videos
                 reviewEntries = records.reviews
                 movieReviewEntries = records.movieReviews
                 recordsDataLoaded = true
+                recordsDataLoadError = false
             }
         }
     }
@@ -1359,7 +1393,7 @@ private fun FrameNativeApp(
                 }
                 result.onSuccess { imported ->
                     applyCachedVideoUpdates(imported.videos)
-                    folderSourcesRevision++
+                    refreshFolderSources(imported.videos.map { it.id })
                     notify("已扫描并导入 ${imported.addedCount} 个视频")
                 }.onFailure { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -1893,6 +1927,8 @@ private fun FrameNativeApp(
                                         hazeState = hazeState,
                                         listState = recordsListState,
                                         pageData = recordsPageData,
+                                        dataLoaded = recordsDataLoaded,
+                                        loadingError = recordsDataLoadError,
                                         videos = recordVideos,
                                         hiddenVideoIds = hiddenRecordCardVideoIds,
                                         hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
