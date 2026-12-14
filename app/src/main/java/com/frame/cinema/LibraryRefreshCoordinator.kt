@@ -1,6 +1,7 @@
 package com.frame.cinema
 
 import android.util.Log
+import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicLong
@@ -27,14 +28,49 @@ internal class LibraryRefreshCoordinator {
 
     suspend fun loadStartupSnapshot(repository: NativeLibraryRepository): NativeLibraryStartupSnapshot =
         withContext(Dispatchers.IO) {
+            val totalStartedAt = SystemClock.elapsedRealtime()
+            FrameDiagnosticLogger.event("library_startup", "snapshot_begin")
             repository.withConsistentRead {
+                val videosStartedAt = SystemClock.elapsedRealtime()
                 val videos = repository.videos()
+                FrameDiagnosticLogger.event(
+                    "library_startup",
+                    "videos_loaded",
+                    mapOf(
+                        "count" to videos.size.toString(),
+                        "duration_ms" to (SystemClock.elapsedRealtime() - videosStartedAt).toString()
+                    )
+                )
+                val sourcesStartedAt = SystemClock.elapsedRealtime()
+                val folderSources = repository.folderSources(videos.map { it.id })
+                    .associate { it.videoId to it.source }
+                FrameDiagnosticLogger.event(
+                    "library_startup",
+                    "folder_sources_loaded",
+                    mapOf(
+                        "count" to folderSources.size.toString(),
+                        "duration_ms" to (SystemClock.elapsedRealtime() - sourcesStartedAt).toString()
+                    )
+                )
+                val categories = repository.categories()
+                val watchTimeStartedAt = SystemClock.elapsedRealtime()
+                val weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
+                FrameDiagnosticLogger.event(
+                    "library_startup",
+                    "snapshot_complete",
+                    mapOf(
+                        "videos" to videos.size.toString(),
+                        "folder_sources" to folderSources.size.toString(),
+                        "categories" to categories.size.toString(),
+                        "watch_time_duration_ms" to (SystemClock.elapsedRealtime() - watchTimeStartedAt).toString(),
+                        "total_duration_ms" to (SystemClock.elapsedRealtime() - totalStartedAt).toString()
+                    )
+                )
                 NativeLibraryStartupSnapshot(
                     videos = videos,
-                    folderSources = repository.folderSources(videos.map { it.id })
-                        .associate { it.videoId to it.source },
-                    categories = repository.categories(),
-                    weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
+                    folderSources = folderSources,
+                    categories = categories,
+                    weeklyWatchTimeMs = weeklyWatchTimeMs
                 )
             }
         }
