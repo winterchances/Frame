@@ -140,8 +140,14 @@ private fun parseEpisodeMetadataForVideo(video: VideoItem): ParsedFilenameMetada
             }.getOrNull()
         }
     if (storedMetadata != null) {
-        if (storedMetadata.episodeStart != null) return storedMetadata
         val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+        if (storedMetadata.episodeStart != null) {
+            if (VideoFilenameParser.hasAmbiguousBilingualNumericSuffix(sourceName)) {
+                return VideoFilenameParser.parse(sourceName)?.metadata
+                    ?: storedMetadata.copy(episodeStart = null, episodeEnd = null, episodeType = null)
+            }
+            return storedMetadata
+        }
         if (!VideoFilenameParser.containsEpisodeMarker(sourceName)) return storedMetadata
         return VideoFilenameParser.parse(sourceName)?.metadata ?: storedMetadata
     }
@@ -177,7 +183,7 @@ internal fun episodeBadgeText(video: VideoItem, fallbackWorkTitle: String?): Str
     val workTitle = fallbackWorkTitle?.trim()?.takeIf { it.isNotBlank() } ?: return null
     val sourceName = if (video.nameManuallyEdited) video.name
         else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-    val metadata = VideoFilenameParser.parse("$workTitle $sourceName")?.metadata ?: return null
+    val metadata = VideoFilenameParser.parseWithWorkTitle(sourceName, workTitle)?.metadata ?: return null
     return formatEpisodeBadge(metadata)
 }
 
@@ -196,8 +202,15 @@ private fun formatEpisodeBadge(metadata: ParsedFilenameMetadata?): String? {
 }
 
 /** Episode row title: keep descriptive text after the episode marker, but never show the file extension. */
-internal fun episodeDrawerTitle(video: VideoItem): String =
-    VideoFilenameParser.episodeDrawerTitle(video)
+internal fun episodeDrawerTitle(video: VideoItem, fallbackWorkTitle: String? = null): String =
+    VideoFilenameParser.episodeDrawerTitle(video, fallbackWorkTitle)
+
+/** Card subtitle prefers a descriptive episode name; otherwise it shows the parsed episode number. */
+internal fun episodeCardSubtitleText(video: VideoItem, fallbackWorkTitle: String? = null): String? {
+    val badge = episodeBadgeText(video, fallbackWorkTitle) ?: return null
+    val drawerTitle = episodeDrawerTitle(video, fallbackWorkTitle)
+    return drawerTitle.removePrefix(badge).trim().takeIf { it.isNotBlank() } ?: badge
+}
 
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */
 object VideoFilenameParser {
@@ -265,6 +278,7 @@ object VideoFilenameParser {
     private val seasonPattern = Regex("""(?i)(?:第\s*(\d{1,2})\s*季|Season\s*(\d{1,2})|S(\d{1,2}))(?![A-Za-z0-9])""")
     private val specialEpisodePattern = Regex("""(?i)(?<![A-Za-z0-9])(?:SP|OVA|OAD)\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?|番外篇?\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?|特别篇\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?""")
     private val numericSuffixEpisodePattern = Regex("""(?<![\p{L}\p{N}])(?:[\(\[\{]\s*)?(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?:\s*[\)\]\}])?$""")
+    private val contextTitleNoiseRegex = Regex("""[^\p{L}\p{N}]""")
     private val episodePatterns = listOf(
         Regex("""(?i)(?<![A-Za-z0-9])S(\d{1,2})\s*E(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(?:S\d{1,2}\s*E)?(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
         Regex("""(?i)(?<![A-Za-z0-9])(\d{1,2})x(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
@@ -305,21 +319,61 @@ object VideoFilenameParser {
         return match.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toIntOrNull()
     }
 
+    private fun hasBilingualTitleParts(value: String): Boolean {
+        val parts = splitTitle(value) ?: return false
+        return !parts.first.isNullOrBlank() && !parts.second.isNullOrBlank()
+    }
+
+    private fun normalizeEpisodeContextTitle(value: String): String =
+        contextTitleNoiseRegex.replace(value.lowercase(Locale.ROOT), "")
+
+    internal fun hasAmbiguousBilingualNumericSuffix(fileName: String): Boolean {
+        val normalized = normalizeChineseNumberMarkers(extensionRegex.replace(fileName.trim(), ""))
+        val bare = numericSuffixEpisodePattern.find(normalized) ?: return false
+        val prefix = normalized.substring(0, bare.range.first)
+            .trim()
+            .trim { it.isWhitespace() || it in "._-–—()[]{}" }
+        return prefix.isNotBlank() && hasBilingualTitleParts(prefix)
+    }
+
     internal fun containsEpisodeMarker(fileName: String): Boolean {
-        val normalized = normalizeChineseNumberMarkers(fileName)
+        val normalized = normalizeChineseNumberMarkers(extensionRegex.replace(fileName.trim(), ""))
         if (episodePatterns.any { it.containsMatchIn(normalized) }) return true
+        if (hasAmbiguousBilingualNumericSuffix(fileName)) return false
         val bare = numericSuffixEpisodePattern.find(normalized) ?: return false
         return normalized.substring(0, bare.range.first).isNotBlank()
     }
 
-    internal fun episodeDrawerTitle(video: VideoItem): String {
+    /** Uses a known work title only when the numeric suffix is an exact continuation of that title. */
+    internal fun parseWithWorkTitle(fileName: String, workTitle: String): ParsedVideoFilename? {
+        val title = workTitle.trim().takeIf { it.isNotBlank() } ?: return parse(fileName)
+        val parsed = parse(fileName)
+        if (parsed?.metadata?.episodeStart != null) return parsed
+
+        val baseName = extensionRegex.replace(fileName.trim(), "")
+        val bare = numericSuffixEpisodePattern.find(baseName)
+        if (bare != null) {
+            val prefix = baseName.substring(0, bare.range.first)
+                .trim()
+                .trim { it.isWhitespace() || it in "._-–—()[]{}" }
+            if (prefix.isBlank() || normalizeEpisodeContextTitle(prefix) == normalizeEpisodeContextTitle(title)) {
+                val start = bare.groupValues[1]
+                val end = bare.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
+                val range = if (end == null) start else "$start-$end"
+                return parse("$title EP$range")
+            }
+        }
+        return parse("$title $fileName")
+    }
+
+    internal fun episodeDrawerTitle(video: VideoItem, fallbackWorkTitle: String? = null): String {
         val sourceName = if (video.nameManuallyEdited) {
             video.name
         } else {
             video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
         }
         val baseName = extensionRegex.replace(sourceName.trim(), "")
-        val badge = episodeBadgeText(video) ?: return baseName
+        val badge = episodeBadgeText(video, fallbackWorkTitle) ?: return baseName
         val episodeMatch = episodePatterns.firstNotNullOfOrNull { it.find(baseName) }
             ?: numericSuffixEpisodePattern.find(baseName)
             ?: return badge
@@ -384,7 +438,11 @@ object VideoFilenameParser {
 
         if (episodeStart == null) {
             val bareMatch = numericSuffixEpisodePattern.find(remaining)
-            if (bareMatch != null && remaining.substring(0, bareMatch.range.first).isNotBlank()) {
+            val titlePrefix = bareMatch?.let { remaining.substring(0, it.range.first).trim() }.orEmpty()
+            if (bareMatch != null &&
+                titlePrefix.isNotBlank() &&
+                !hasBilingualTitleParts(titlePrefix)
+            ) {
                 episodeStart = bareMatch.groupValues[1].toDoubleOrNull()
                 episodeEnd = bareMatch.groupValues.getOrNull(2)?.toDoubleOrNull() ?: episodeStart
                 remaining = numericSuffixEpisodePattern.replace(remaining, " ")
