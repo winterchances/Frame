@@ -35,6 +35,33 @@ internal fun recordWorkIdentities(
 internal fun recordWorkIdentity(video: VideoItem): RecordWorkIdentity =
     filenameRecordWorkIdentity(video)
 
+/** Resolves a folder-backed episode from only the selected video's saved provenance. */
+internal fun recordWorkIdentity(
+    video: VideoItem,
+    source: VideoFolderSource?
+): RecordWorkIdentity {
+    if (source == null) return recordWorkIdentity(video)
+    val segments = source.relativePath.replace('\\', '/').split('/').filter { it.isNotBlank() }.toMutableList()
+    while (segments.size > 1 && isRecordSeriesSubfolder(segments.last())) segments.removeAt(segments.lastIndex)
+    val title = segments.lastOrNull()?.trim().orEmpty()
+    if (title.isBlank()) return recordWorkIdentity(video)
+    val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+    val metadata = episodeMetadataForVideo(video)
+        ?: VideoFilenameParser.parse("$title $sourceName")?.metadata
+    if (metadata?.episodeStart == null || metadata.episodeStart <= 0.0) return recordWorkIdentity(video)
+    return RecordWorkIdentity(
+        key = "folder:${source.treeUri}:${segments.joinToString("/")}",
+        title = title,
+        isEpisode = true
+    )
+}
+
+private fun isRecordSeriesSubfolder(name: String): Boolean {
+    val normalized = Normalizer.normalize(name, Normalizer.Form.NFKC).lowercase(Locale.ROOT).trim()
+    return normalized.matches(Regex("""(?i)(?:(?:season|series|disc|disk|cd)\\s*\\d*|第?\\s*\\d+\\s*季|s\\d{1,2})""")) ||
+        normalized in setOf("extras", "extra", "bonus", "specials", "special", "trailer", "trailers", "番外", "番外篇", "特别篇", "特典", "花絮", "预告", "预告片", "幕后", "sp", "ova", "ncop", "nced")
+}
+
 private fun filenameRecordWorkIdentity(video: VideoItem): RecordWorkIdentity {
     val metadata = episodeMetadataForVideo(video)
     val parsedTitle = metadata?.displayTitle?.takeIf { it.isNotBlank() }
