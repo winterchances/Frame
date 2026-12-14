@@ -39,7 +39,7 @@ internal object FrameDiagnosticLogger {
     private val fileLock = Any()
     private val writer = ThreadPoolExecutor(
         1, 1, 0L, TimeUnit.MILLISECONDS,
-        ArrayBlockingQueue(256),
+        ArrayBlockingQueue<Runnable>(256),
         { runnable -> Thread(runnable, "FrameDiagnostics").apply { isDaemon = true } },
         ThreadPoolExecutor.DiscardOldestPolicy()
     )
@@ -123,7 +123,7 @@ internal object FrameDiagnosticLogger {
     }
 
     fun exportTo(context: Context, destination: Uri) {
-        writer.submit { }.get(5, TimeUnit.SECONDS)
+        writer.submit(Runnable {}).get(5, TimeUnit.SECONDS)
         val directory = logDirectory(context.applicationContext)
         synchronized(fileLock) {
             val files = directory.listFiles()
