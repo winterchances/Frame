@@ -143,12 +143,19 @@ internal fun groupLibraryDisplayItems(
         }
         if (groupedEntries.size < 2) return@mapNotNull null
 
-        val ordered = groupedEntries.sortedWith(
-            compareBy<VideoItem> { episodeMetadataByVideoId[it.id]?.season ?: 1 }
-                .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
-                .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
-                .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
-        )
+        val ordered = if (isSeasonAnchoredCollection) {
+            groupedEntries.sortedWith(
+                compareBy<VideoItem> { standaloneSeasonByVideoId[it.id] ?: Int.MAX_VALUE }
+                    .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
+            )
+        } else {
+            groupedEntries.sortedWith(
+                compareBy<VideoItem> { episodeMetadataByVideoId[it.id]?.season ?: 1 }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
+                    .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
+            )
+        }
         val identity = "folder:${key.treeUri}:${key.relativePath}"
         identity to LibraryDisplayItem.Series(
             title = directoryTitle,
