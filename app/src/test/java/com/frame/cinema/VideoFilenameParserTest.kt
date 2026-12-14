@@ -323,6 +323,10 @@ class VideoFilenameParserTest {
             assertEquals(expected.second.first, metadata.episodeStart)
             assertEquals(expected.second.second, metadata.episodeEnd)
         }
+        assertEquals(
+            "SP1-2",
+            episodeBadgeText(videoWithMetadata("""{"episodeType":"SP","episodeStart":1,"episodeEnd":2}"""))
+        )
     }
 
 }
