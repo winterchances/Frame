@@ -1055,6 +1055,32 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             buildList { while (cursor.moveToNext()) add(BackupWatchTime(cursor.getLong(0), cursor.getString(1), cursor.getLong(2))) }
         }
 
+    @Synchronized fun folderSources(videoIds: Collection<Long>): List<BackupFolderSource> {
+        if (videoIds.isEmpty()) return emptyList()
+        return videoIds.distinct().chunked(900).flatMap { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            readableDatabase.rawQuery(
+                "SELECT video_id, tree_uri, relative_path FROM video_folder_sources WHERE video_id IN ($placeholders)",
+                chunk.map(Long::toString).toTypedArray()
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(
+                        BackupFolderSource(
+                            cursor.getLong(0),
+                            VideoFolderSource(cursor.getString(1), cursor.getString(2))
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    @Synchronized fun videosWithRecords(): List<VideoItem> =
+        readableDatabase.rawQuery(
+            "SELECT * FROM videos WHERE id IN (SELECT DISTINCT video_id FROM reviews WHERE video_id IS NOT NULL) ORDER BY added_at DESC",
+            null
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.toVideoItem()) } }
+
     @Synchronized fun allFolderSources(): List<BackupFolderSource> =
         readableDatabase.rawQuery("SELECT video_id, tree_uri, relative_path FROM video_folder_sources", null).use { cursor ->
             buildList { while (cursor.moveToNext()) add(BackupFolderSource(cursor.getLong(0), VideoFolderSource(cursor.getString(1), cursor.getString(2)))) }
