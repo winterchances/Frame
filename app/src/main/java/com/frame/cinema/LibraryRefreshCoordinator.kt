@@ -55,18 +55,18 @@ internal class LibraryRefreshCoordinator {
     ): NativeLibraryRefreshSnapshot? {
         val request = refreshGeneration.incrementAndGet()
         val snapshot = withContext(Dispatchers.IO) {
-            val library = repository.withConsistentRead {
+            repository.withConsistentRead {
                 val videos = repository.videos()
-                NativeLibraryStartupSnapshot(
+                val library = NativeLibraryStartupSnapshot(
                     videos = videos,
                     folderSources = repository.folderSources(videos.map { it.id })
                         .associate { it.videoId to it.source },
                     categories = repository.categories(),
                     weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
                 )
+                val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
+                NativeLibraryRefreshSnapshot(library, records)
             }
-            val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
-            NativeLibraryRefreshSnapshot(library, records)
         }
         if (refreshGeneration.get() != request) return null
         return snapshot
