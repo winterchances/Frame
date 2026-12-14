@@ -335,10 +335,10 @@ internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String =
                     color = MutedText,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 3.dp)
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
-            Text(subtitle, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(top = if (episodeSubtitle == null) 6.dp else 2.dp))
+            Text(subtitle, fontSize = 11.sp, color = MutedText, modifier = Modifier.padding(top = if (episodeSubtitle == null) 6.dp else 2.dp))
         }
     }
 }
