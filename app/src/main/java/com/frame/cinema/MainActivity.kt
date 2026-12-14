@@ -688,6 +688,7 @@ private fun FrameNativeApp(
     var movieReviewEntries by remember { mutableStateOf<List<MovieReviewEntry>>(emptyList()) }
     val recordsPageDataCache = remember { RecordsPageDataCache() }
     val recordsPageData by recordsPageDataCache.data
+    val recordsPageDataLoaded by recordsPageDataCache.loaded
     val movieReviewUiState = rememberMovieReviewUiState()
     var movieReviewScreen by movieReviewUiState.screen
     var movieReviewVideoId by movieReviewUiState.videoId
@@ -1955,7 +1956,7 @@ private fun FrameNativeApp(
                                         hazeState = hazeState,
                                         listState = recordsListState,
                                         pageData = recordsPageData,
-                                        dataLoaded = recordsDataLoaded,
+                                        dataLoaded = recordsPageDataLoaded,
                                         loadingError = recordsDataLoadError,
                                         videos = recordVideos,
                                         hiddenVideoIds = hiddenRecordCardVideoIds,
