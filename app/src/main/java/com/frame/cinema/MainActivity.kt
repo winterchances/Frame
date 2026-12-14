@@ -882,9 +882,19 @@ private fun FrameNativeApp(
     ) {
         // Playback refreshes replace VideoItem instances even when none of the
         // fields used for ordering changed. Reuse the cached ID order in that case.
+        val sortStartedAt = SystemClock.elapsedRealtime()
         value = withContext(Dispatchers.Default) {
             libraryEpisodeSortCache.sort(videos, sort, sortDirection)
         }
+        FrameDiagnosticLogger.event(
+            "library_ui",
+            "sort_complete",
+            mapOf(
+                "duration_ms" to (SystemClock.elapsedRealtime() - sortStartedAt).toString(),
+                "video_count" to videos.size.toString()
+            ),
+            detailedOnly = true
+        )
     }
     var allowBackground by remember { mutableStateOf(true) }
     var keepAwake by remember { mutableStateOf(true) }
