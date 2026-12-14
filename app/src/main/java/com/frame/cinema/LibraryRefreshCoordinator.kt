@@ -90,13 +90,20 @@ internal class LibraryRefreshCoordinator {
         includeRecords: Boolean
     ): NativeLibraryRefreshSnapshot? {
         val request = refreshGeneration.incrementAndGet()
+        val startedAt = SystemClock.elapsedRealtime()
+        FrameDiagnosticLogger.event(
+            "library_refresh",
+            "begin",
+            mapOf("include_records" to includeRecords.toString(), "request" to request.toString())
+        )
         val snapshot = withContext(Dispatchers.IO) {
             repository.withConsistentRead {
                 val videos = repository.videos()
+                val folderSources = repository.folderSources(videos.map { it.id })
+                    .associate { it.videoId to it.source }
                 val library = NativeLibraryStartupSnapshot(
                     videos = videos,
-                    folderSources = repository.folderSources(videos.map { it.id })
-                        .associate { it.videoId to it.source },
+                    folderSources = folderSources,
                     categories = repository.categories(),
                     weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
                 )
@@ -104,6 +111,17 @@ internal class LibraryRefreshCoordinator {
                 NativeLibraryRefreshSnapshot(library, records)
             }
         }
+        FrameDiagnosticLogger.event(
+            "library_refresh",
+            "complete",
+            mapOf(
+                "request" to request.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - startedAt).toString(),
+                "video_count" to snapshot.library.videos.size.toString(),
+                "folder_source_count" to snapshot.library.folderSources.size.toString(),
+                "stale" to (refreshGeneration.get() != request).toString()
+            )
+        )
         if (refreshGeneration.get() != request) return null
         return snapshot
     }
