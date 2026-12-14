@@ -260,8 +260,8 @@ object VideoFilenameParser {
 
     private val chineseNumberMarkerRegex = Regex("""第([零〇一二两三四五六七八九十百]+)(集|季)""")
     private val seasonPattern = Regex("""(?i)(?:第\s*(\d{1,2})\s*季|Season\s*(\d{1,2})|S(\d{1,2}))(?![A-Za-z0-9])""")
-    private val specialEpisodePattern = Regex("""(?i)(?<![A-Za-z0-9])(?:SP|OVA|OAD)\s*0*(\d{1,3}(?:\.\d{1,2})?)|番外篇?\s*0*(\d{1,3}(?:\.\d{1,2})?)|特别篇\s*0*(\d{1,3}(?:\.\d{1,2})?)""")
-    private val numericSuffixEpisodePattern = Regex("""(?<![\p{L}\p{N}])(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?$""")
+    private val specialEpisodePattern = Regex("""(?i)(?<![A-Za-z0-9])(?:SP|OVA|OAD)\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?|番外篇?\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?|特别篇\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?""")
+    private val numericSuffixEpisodePattern = Regex("""(?<![\p{L}\p{N}])(?:[\(\[\{]\s*)?(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?:\s*[\)\]\}])?$""")
     private val episodePatterns = listOf(
         Regex("""(?i)(?<![A-Za-z0-9])S(\d{1,2})\s*E(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(?:S\d{1,2}\s*E)?(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
         Regex("""(?i)(?<![A-Za-z0-9])(\d{1,2})x(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
@@ -347,9 +347,11 @@ object VideoFilenameParser {
                 token.startsWith("番外") -> "番外"
                 else -> "特别篇"
             }
-            val number = specialMatch.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toDoubleOrNull()
-            episodeStart = number
-            episodeEnd = number
+            val numbers = specialMatch.groupValues.drop(1)
+                .filter { it.isNotBlank() }
+                .mapNotNull(String::toDoubleOrNull)
+            episodeStart = numbers.firstOrNull()
+            episodeEnd = numbers.getOrNull(1) ?: episodeStart
             remaining = specialEpisodePattern.replace(remaining, " ")
         } else {
             for ((index, pattern) in episodePatterns.withIndex()) {
