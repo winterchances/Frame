@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 internal data class NativeLibraryStartupSnapshot(
     val videos: List<VideoItem>,
+    val folderSources: Map<Long, VideoFolderSource>,
     val categories: List<String>,
     val weeklyWatchTimeMs: Long
 )
@@ -27,39 +28,35 @@ internal data class NativeLibraryRefreshSnapshot(
 )
 
 /**
- * Owns page-scoped database loading so the Activity only applies results to UI state.
- * The library is loaded at startup; complete record data is fetched only on demand.
+ * Owns database snapshots for the library and records pages.
+ * Library videos and their folder provenance are read together once at startup;
+ * complete record data is loaded on demand and retained by the UI state owner.
  */
 internal class LibraryRefreshCoordinator {
     private val refreshGeneration = AtomicLong(0L)
 
-    suspend fun loadStartupMetadata(repository: NativeLibraryRepository): NativeLibraryStartupMetadata =
+    suspend fun loadStartupSnapshot(repository: NativeLibraryRepository): NativeLibraryStartupSnapshot =
         withContext(Dispatchers.IO) {
-            NativeLibraryStartupMetadata(
-                categories = repository.categories(),
-                weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
-            )
+            repository.withConsistentRead {
+                val videos = repository.videos()
+                NativeLibraryStartupSnapshot(
+                    videos = videos,
+                    folderSources = repository.folderSources(videos.map { it.id })
+                        .associate { it.videoId to it.source },
+                    categories = repository.categories(),
+                    weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
+                )
+            }
         }
-
-    suspend fun loadLibraryVideos(repository: NativeLibraryRepository): List<VideoItem> =
-        withContext(Dispatchers.IO) { repository.videos() }
 
     suspend fun loadRecords(repository: NativeLibraryRepository): NativeLibraryRecordsSnapshot =
         withContext(Dispatchers.IO) {
             repository.loadRecordsPageSnapshot().also { snapshot ->
                 Log.i(
                     "FrameRecordsDiag",
-                    "snapshot videos=${snapshot.videos.size}, reviews=${snapshot.reviews.size}, movieReviews=${snapshot.movieReviews.size}"
+                    "snapshot videos=${snapshot.videos.size}, reviews=${snapshot.reviews.size}, movieReviews=${snapshot.movieReviews.size}, folderSources=${snapshot.folderSources.size}"
                 )
             }
-        }
-
-    suspend fun refreshLibrary(repository: NativeLibraryRepository): NativeLibraryLibraryRefreshSnapshot =
-        withContext(Dispatchers.IO) {
-            NativeLibraryLibraryRefreshSnapshot(
-                videos = repository.videos(),
-                categories = repository.categories()
-            )
         }
 
     suspend fun refresh(
@@ -68,11 +65,16 @@ internal class LibraryRefreshCoordinator {
     ): NativeLibraryRefreshSnapshot? {
         val request = refreshGeneration.incrementAndGet()
         val snapshot = withContext(Dispatchers.IO) {
-            val library = NativeLibraryStartupSnapshot(
-                videos = repository.videos(),
-                categories = repository.categories(),
-                weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
-            )
+            val library = repository.withConsistentRead {
+                val videos = repository.videos()
+                NativeLibraryStartupSnapshot(
+                    videos = videos,
+                    folderSources = repository.folderSources(videos.map { it.id })
+                        .associate { it.videoId to it.source },
+                    categories = repository.categories(),
+                    weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
+                )
+            }
             val records = if (includeRecords) repository.loadRecordsPageSnapshot() else null
             NativeLibraryRefreshSnapshot(library, records)
         }
