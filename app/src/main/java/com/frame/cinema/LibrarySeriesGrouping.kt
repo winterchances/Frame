@@ -200,7 +200,7 @@ private fun isLikelyProductionContainer(name: String): Boolean {
 
 private fun isLikelyGenericLibraryContainer(name: String): Boolean {
     val normalized = normalizeSeriesTitle(name)
-        .replace(Regex("[^\\p{L}\\p{N}]"), "")
+        .replace(seriesNonAlphaNumericRegex, "")
     return normalized in setOf(
         "download", "downloads", "movie", "movies", "video", "videos",
         "media", "dcim", "camera", "documents", "document", "files",
@@ -210,7 +210,7 @@ private fun isLikelyGenericLibraryContainer(name: String): Boolean {
 
 private fun isSeriesSubfolder(name: String): Boolean {
     val normalized = normalizeSeriesTitle(name)
-    return normalized.matches(Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")) ||
+    return normalized.matches(seriesSubfolderRegex) ||
         normalized in setOf(
             "extras", "extra", "bonus", "specials", "special", "trailer", "trailers",
             "番外", "番外篇", "特别篇", "特典", "花絮", "预告", "预告片", "幕后",

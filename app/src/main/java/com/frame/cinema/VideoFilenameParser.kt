@@ -251,7 +251,7 @@ object VideoFilenameParser {
         "other" to listOf("PROPER", "REPACK", "再版", "修复版")
     ).map { (category, values) ->
         category to values.sortedByDescending { it.length }.map { value ->
-            value to Regex("""(?i)(?<![\p{L}\p{N}])\${Regex.escape(value)}(?![\p{L}\p{N}])""")
+            value to Regex("""(?i)(?<![\p{L}\p{N}])${Regex.escape(value)}(?![\p{L}\p{N}])""")
         }
     }
 
