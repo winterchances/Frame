@@ -58,7 +58,7 @@ internal fun recordWorkIdentity(
 
 private fun isRecordSeriesSubfolder(name: String): Boolean {
     val normalized = Normalizer.normalize(name, Normalizer.Form.NFKC).lowercase(Locale.ROOT).trim()
-    return normalized.matches(Regex("""(?i)(?:(?:season|series|disc|disk|cd)\\s*\\d*|第?\\s*\\d+\\s*季|s\\d{1,2})""")) ||
+    return normalized.matches(Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")) ||
         normalized in setOf("extras", "extra", "bonus", "specials", "special", "trailer", "trailers", "番外", "番外篇", "特别篇", "特典", "花絮", "预告", "预告片", "幕后", "sp", "ova", "ncop", "nced")
 }
 
