@@ -2,6 +2,8 @@ package com.frame.cinema
 
 import android.content.Context
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
@@ -21,6 +23,8 @@ internal object FrameDiagnosticLogger {
     private const val PREFS = "frame_diagnostics"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_DETAILED = "detailed"
+    private const val KEY_DETAILED_UNTIL = "detailed_until"
+    private const val DETAILED_DURATION_MS = 60L * 60L * 1000L
     private const val MAX_FILE_BYTES = 2L * 1024L * 1024L
     private const val MAX_CRASH_FILE_BYTES = 1024L * 1024L
     private const val MAX_FILES = 5
@@ -29,6 +33,8 @@ internal object FrameDiagnosticLogger {
     @Volatile private var appContext: Context? = null
     @Volatile private var enabled = true
     @Volatile private var detailed = false
+    @Volatile private var detailedExpiresAt = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var handlerInstalled = false
     private val fileLock = Any()
     private val writer = ThreadPoolExecutor(
@@ -43,7 +49,12 @@ internal object FrameDiagnosticLogger {
         appContext = app
         val preferences = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         enabled = preferences.getBoolean(KEY_ENABLED, true)
-        detailed = preferences.getBoolean(KEY_DETAILED, false)
+        detailedExpiresAt = preferences.getLong(KEY_DETAILED_UNTIL, 0L)
+        detailed = preferences.getBoolean(KEY_DETAILED, false) &&
+            System.currentTimeMillis() < detailedExpiresAt
+        if (!detailed) {
+            preferences.edit().putBoolean(KEY_DETAILED, false).putLong(KEY_DETAILED_UNTIL, 0L).apply()
+        }
         synchronized(this) {
             if (handlerInstalled) return
             val previous = Thread.getDefaultUncaughtExceptionHandler()
@@ -62,23 +73,33 @@ internal object FrameDiagnosticLogger {
     }
 
     fun isEnabled(): Boolean = enabled
-    fun isDetailedEnabled(): Boolean = enabled && detailed
+    fun isDetailedEnabled(): Boolean {
+        if (detailed && System.currentTimeMillis() >= detailedExpiresAt) {
+            setDetailedEnabledInternal(false)
+        }
+        return enabled && detailed
+    }
 
     fun setEnabled(context: Context, value: Boolean) {
         enabled = value
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, value).apply()
-        if (!value) {
-            detailed = false
-            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean(KEY_DETAILED, false).apply()
-        }
+        if (!value) setDetailedEnabledInternal(false)
     }
 
     fun setDetailedEnabled(context: Context, value: Boolean) {
         detailed = value && enabled
+        detailedExpiresAt = if (detailed) System.currentTimeMillis() + DETAILED_DURATION_MS else 0L
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putBoolean(KEY_DETAILED, detailed).apply()
+            .edit()
+            .putBoolean(KEY_DETAILED, detailed)
+            .putLong(KEY_DETAILED_UNTIL, detailedExpiresAt)
+            .apply()
+        if (detailed) {
+            mainHandler.postDelayed({
+                if (System.currentTimeMillis() >= detailedExpiresAt) setDetailedEnabledInternal(false)
+            }, DETAILED_DURATION_MS)
+        }
         event("diagnostics", "detailed_mode_changed", mapOf("enabled" to detailed.toString()))
     }
 
@@ -88,7 +109,7 @@ internal object FrameDiagnosticLogger {
         fields: Map<String, String> = emptyMap(),
         detailedOnly: Boolean = false
     ) {
-        if (!enabled || (detailedOnly && !detailed)) return
+        if (!enabled || (detailedOnly && !isDetailedEnabled())) return
         val context = appContext ?: return
         val record = JSONObject().apply {
             put("time", System.currentTimeMillis())
@@ -119,6 +140,15 @@ internal object FrameDiagnosticLogger {
                 }
             }
         }
+    }
+
+    private fun setDetailedEnabledInternal(value: Boolean) {
+        detailed = value && enabled
+        detailedExpiresAt = 0L
+        appContext?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)?.edit()
+            ?.putBoolean(KEY_DETAILED, detailed)
+            ?.putLong(KEY_DETAILED_UNTIL, 0L)
+            ?.apply()
     }
 
     private fun appendLine(context: Context, line: String) {
@@ -158,7 +188,12 @@ internal object FrameDiagnosticLogger {
                     buildString {
                         append("time=").append(System.currentTimeMillis()).append('\n')
                         append("thread=").append(thread.name).append('\n')
-                        append(Log.getStackTraceString(error)).append('\n')
+                        append(
+                            Log.getStackTraceString(error)
+                                .replace(Regex("content://[^\\\\s]+"), "<content-uri>")
+                                .replace(Regex("/storage/[^\\\\s:]+"), "<storage-path>")
+                                .replace(Regex("/data/user/[^\\\\s:]+"), "<app-private-path>")
+                        ).append('\n')
                     },
                     Charsets.UTF_8
                 )
