@@ -320,7 +320,7 @@ internal fun Stat(label: String, value: String, unit: String, modifier: Modifier
 }
 
 @Composable
-internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String = video.name, onClick: () -> Unit) {
+internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String = video.name, episodeSubtitle: String? = null, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable(onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(100.dp, 65.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex)), contentAlignment = Alignment.Center) {
             Thumbnail(video, Modifier.fillMaxSize())
@@ -328,7 +328,17 @@ internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String =
         }
         Column(Modifier.weight(1f).padding(start = 15.dp)) {
             VideoCardTitleWithEnglishFallback(displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
-            Text(subtitle, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(top = 6.dp))
+            if (episodeSubtitle != null) {
+                Text(
+                    episodeSubtitle,
+                    fontSize = 11.sp,
+                    color = MutedText,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+            Text(subtitle, fontSize = 12.sp, color = MutedText, modifier = Modifier.padding(top = if (episodeSubtitle == null) 6.dp else 2.dp))
         }
     }
 }
