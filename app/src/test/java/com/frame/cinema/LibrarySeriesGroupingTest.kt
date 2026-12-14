@@ -527,4 +527,29 @@ class LibrarySeriesGroupingTest {
         assertEquals("分类A", inherited)
     }
 
+
+    @Test
+    fun groupsBareNumericFilesAcrossChineseSeasonFoldersAndKeepsSeasonOrder() {
+        val videos = listOf(
+            VideoItem(1L, "content://video/1", "02.mkv", size = "", date = "", addedAt = 1L),
+            VideoItem(2L, "content://video/2", "01.mkv", size = "", date = "", addedAt = 2L),
+            VideoItem(3L, "content://video/3", "02.mkv", size = "", date = "", addedAt = 3L),
+            VideoItem(4L, "content://video/4", "01.mkv", size = "", date = "", addedAt = 4L)
+        )
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://series", "夜之回响/第一季"),
+            2L to VideoFolderSource("tree://series", "夜之回响/第一季"),
+            3L to VideoFolderSource("tree://series", "夜之回响/第二季"),
+            4L to VideoFolderSource("tree://series", "夜之回响/第二季")
+        )
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals(listOf(2L, 1L, 4L, 3L), series.videos.map { it.id })
+        assertEquals(listOf(1, 1, 2, 2), series.videos.map { episodeMetadataForVideo(it)?.season })
+        assertEquals(listOf(1.0, 2.0, 1.0, 2.0), series.videos.map { episodeMetadataForVideo(it)?.episodeStart })
+    }
+
 }

@@ -296,6 +296,12 @@ object VideoFilenameParser {
         return (section + number).takeIf { it in 1..999 }
     }
 
+    internal fun seasonNumberFromFolder(folderName: String): Int? {
+        val normalized = normalizeChineseNumberMarkers(folderName)
+        val match = seasonPattern.find(normalized) ?: return null
+        return match.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toIntOrNull()
+    }
+
     internal fun containsEpisodeMarker(fileName: String): Boolean {
         val normalized = normalizeChineseNumberMarkers(fileName)
         if (episodePatterns.any { it.containsMatchIn(normalized) }) return true

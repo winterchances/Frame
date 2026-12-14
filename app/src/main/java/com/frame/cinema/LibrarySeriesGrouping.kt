@@ -87,7 +87,13 @@ internal fun groupLibraryDisplayItems(
         // This supports EP01/EP02 filenames while still requiring real episode
         // evidence rather than grouping every video that shares a directory.
         val episodeMetadataByVideoId = entries.associate { video ->
-            video.id to folderEpisodeMetadata(video, directoryTitle)
+            val seasonFolder = folderSources[video.id]?.relativePath
+                ?.replace('\\', '/')?.substringAfterLast('/')
+            video.id to folderEpisodeMetadata(
+                video,
+                directoryTitle,
+                VideoFilenameParser.seasonNumberFromFolder(seasonFolder.orEmpty())
+            )
         }
         val recognizedEpisodeCount = episodeMetadataByVideoId.values.count { it?.episodeStart != null }
         if (recognizedEpisodeCount < 2) return@mapNotNull null
@@ -183,10 +189,20 @@ internal fun groupLibraryDisplayItems(
     }
 }
 
-private fun folderEpisodeMetadata(video: VideoItem, directoryTitle: String): ParsedFilenameMetadata? {
-    episodeMetadataForVideo(video)?.takeIf { it.episodeStart != null }?.let { return it }
-    val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-    return VideoFilenameParser.parse("$directoryTitle $sourceName")?.metadata
+private fun folderEpisodeMetadata(
+    video: VideoItem,
+    directoryTitle: String,
+    folderSeason: Int?
+): ParsedFilenameMetadata? {
+    val parsed = episodeMetadataForVideo(video)?.takeIf { it.episodeStart != null }
+        ?: run {
+            val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+            VideoFilenameParser.parse("$directoryTitle $sourceName")?.metadata
+        }
+    return parsed?.let { metadata ->
+        if (metadata.season == null && folderSeason != null) metadata.copy(season = folderSeason)
+        else metadata
+    }
 }
 
 private fun isLikelyProductionContainer(name: String): Boolean {
