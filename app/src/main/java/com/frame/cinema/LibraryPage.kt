@@ -110,7 +110,6 @@ import androidx.compose.material.icons.outlined.*
 
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import android.os.SystemClock
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -237,6 +236,20 @@ internal fun LibraryPage(
                     (category == "我的最爱" && it.isFav) ||
                     (category != "全部" && category != "全部分类" &&
                         category != "我的最爱" && it.category == category))
+        }
+    }
+    LaunchedEffect(videosLoaded, folderSourcesLoaded, videos.size, filtered.size, status, category) {
+        if (videosLoaded && folderSourcesLoaded && filtered.isEmpty()) {
+            FrameDiagnosticLogger.event(
+                "library_ui",
+                "empty_state_visible",
+                mapOf(
+                    "video_count" to videos.size.toString(),
+                    "filtered_count" to filtered.size.toString(),
+                    "status_filter_active" to (status != "全部").toString(),
+                    "category_filter_active" to (category != "全部").toString()
+                )
+            )
         }
     }
     // Keep the grouping cache across page disposal/re-entry. Do not project any
