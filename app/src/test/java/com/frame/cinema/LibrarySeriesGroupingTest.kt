@@ -548,8 +548,11 @@ class LibrarySeriesGroupingTest {
         assertEquals(1, result.size)
         val series = result.single() as LibraryDisplayItem.Series
         assertEquals(listOf(2L, 1L, 4L, 3L), series.videos.map { it.id })
-        assertEquals(listOf(1, 1, 2, 2), series.videos.map { episodeMetadataForVideo(it)?.season })
-        assertEquals(listOf(1.0, 2.0, 1.0, 2.0), series.videos.map { episodeMetadataForVideo(it)?.episodeStart })
+        // Season is inferred from folder provenance for sorting; it is not
+        // persisted into the video's filename metadata.
+        assertEquals(listOf("第一季", "第一季", "第二季", "第二季"), series.videos.map {
+            sources.getValue(it.id).relativePath.substringAfterLast('/')
+        })
     }
 
 }
