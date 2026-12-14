@@ -32,7 +32,8 @@ internal fun rememberLibrarySeriesTitleMap(
                 ?: cache.group(videos, folderSources)
             buildMap {
                 groupedItems.filterIsInstance<LibraryDisplayItem.Series>().forEach { series ->
-                    series.videos.forEach { video -> put(video.id, series.title) }
+                    val title = series.title.trim().takeIf { it.isNotBlank() } ?: return@forEach
+                    series.videos.forEach { video -> put(video.id, title) }
                 }
             }
         }
