@@ -132,7 +132,8 @@ internal class LibrarySeriesGroupingCache(
                 rebind(videos)
             }
         }
-    }}
+    }
+}
 
 internal object LibrarySeriesGroupingCaches {
     val library = LibrarySeriesGroupingCache()

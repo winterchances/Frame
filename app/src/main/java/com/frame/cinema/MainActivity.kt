@@ -874,8 +874,8 @@ private fun FrameNativeApp(
     val videoById = remember(videos) { videos.associateBy { it.id } }
     val recordVideoById = remember(recordVideos) { recordVideos.associateBy { it.id } }
     val libraryEpisodeSortCache = remember { LibraryEpisodeSortCache() }
-    val sortedLibraryVideos by produceState(
-        initialValue = videos,
+    val sortedLibraryState by produceState(
+        initialValue = videos to false,
         videos,
         sort,
         sortDirection
@@ -883,9 +883,10 @@ private fun FrameNativeApp(
         // Playback refreshes replace VideoItem instances even when none of the
         // fields used for ordering changed. Reuse the cached ID order in that case.
         val sortStartedAt = SystemClock.elapsedRealtime()
-        value = withContext(Dispatchers.Default) {
+        val sortedVideos = withContext(Dispatchers.Default) {
             libraryEpisodeSortCache.sort(videos, sort, sortDirection)
         }
+        value = sortedVideos to true
         FrameDiagnosticLogger.event(
             "library_ui",
             "sort_complete",
@@ -896,10 +897,12 @@ private fun FrameNativeApp(
             detailedOnly = true
         )
     }
+    val sortedLibraryVideos = sortedLibraryState.first
+    val librarySortReady = sortedLibraryState.second
     val seriesTitleByVideoId = rememberLibrarySeriesTitleMap(
         videos = sortedLibraryVideos,
         folderSources = libraryFolderSources,
-        enabled = libraryVideosLoaded && libraryFolderSourcesLoaded
+        enabled = libraryVideosLoaded && libraryFolderSourcesLoaded && librarySortReady
     )
     var allowBackground by remember { mutableStateOf(true) }
     var keepAwake by remember { mutableStateOf(true) }
