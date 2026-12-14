@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/library-series-drawer
+      - feature/page-data-snapshot-cache
   workflow_dispatch:
 
 permissions:
