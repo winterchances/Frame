@@ -27,6 +27,7 @@ import android.util.Log
 import android.util.LruCache
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -204,6 +205,7 @@ class MainActivity : ComponentActivity() {
     private var fallbackPlayer: ExoPlayer? = null
     private lateinit var repository: NativeLibraryRepository
     private var backgroundPlaybackAllowed = true
+    private var playbackRequestGeneration = 0L
     private var appearanceMode by mutableStateOf("system")
     private val openPlayerRequest = mutableIntStateOf(0)
     private val appIconBytes: ByteArray? by lazy {
@@ -372,6 +374,7 @@ class MainActivity : ComponentActivity() {
     private fun startNativePlayback(requestedItem: VideoItem, positionMs: Long? = null) {
         if (requestedItem.fileDeleted) return
         val controller = player ?: return
+        val requestGeneration = ++playbackRequestGeneration
         val iconBytes = appIconBytes
 
         lifecycleScope.launch {
@@ -420,6 +423,7 @@ class MainActivity : ComponentActivity() {
                 PlaybackPreparation(item, folderSource, subtitlePreference, readableSubtitle)
             } ?: return@launch
 
+            if (requestGeneration != playbackRequestGeneration) return@launch
             val item = preparation.item
             val playbackFolderSource = preparation.folderSource
             val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
