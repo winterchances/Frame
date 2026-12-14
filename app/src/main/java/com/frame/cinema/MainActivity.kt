@@ -2218,12 +2218,42 @@ private fun FrameNativeApp(
                 onFlushWatchTime = { repository.flushWatchTime() },
                 onSaveTimestampRecord = { positionMs, content ->
                     playing?.let { currentVideo ->
-                        val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
-                        if (reviewId != null) {
-                            restoreRecordCard(currentVideo.id)
-                            refreshReview(reviewId)
-                        } else {
-                            notify("记录内容不能为空")
+                        val saveStartedAt = SystemClock.elapsedRealtime()
+                        FrameDiagnosticLogger.event(
+                            "timestamp_record",
+                            "save_begin",
+                            mapOf("video_id" to currentVideo.id.toString(), "position_ms" to positionMs.toString())
+                        )
+                        try {
+                            val reviewId = repository.addTimestampReview(currentVideo.id, content, positionMs)
+                            FrameDiagnosticLogger.event(
+                                "timestamp_record",
+                                "database_save_complete",
+                                mapOf(
+                                    "video_id" to currentVideo.id.toString(),
+                                    "saved" to (reviewId != null).toString(),
+                                    "duration_ms" to (SystemClock.elapsedRealtime() - saveStartedAt).toString()
+                                )
+                            )
+                            if (reviewId != null) {
+                                val restoreStartedAt = SystemClock.elapsedRealtime()
+                                restoreRecordCard(currentVideo.id)
+                                FrameDiagnosticLogger.event(
+                                    "timestamp_record",
+                                    "card_restore_requested",
+                                    mapOf("duration_ms" to (SystemClock.elapsedRealtime() - restoreStartedAt).toString())
+                                )
+                                refreshReview(reviewId)
+                            } else {
+                                notify("记录内容不能为空")
+                            }
+                        } catch (error: Throwable) {
+                            FrameDiagnosticLogger.event(
+                                "timestamp_record",
+                                "save_exception",
+                                mapOf("error_type" to error.javaClass.simpleName)
+                            )
+                            throw error
                         }
                     }
                 }
@@ -4616,12 +4646,43 @@ if (playing == null) {
                         onWatchTime = { deltaMs -> playing?.let { repository.recordWatchTime(it.id, deltaMs) } },
                         onFlushWatchTime = { repository.flushWatchTime() },
                         onSaveTimestampRecord = { positionMs, content ->
-                            val reviewId = repository.addTimestampReview(overlayVideo.id, content, positionMs)
-                            if (reviewId != null) {
-                                restoreRecordWorkCard(overlayVideo)
-                                refreshReview(reviewId)
-                            } else {
-                                notify("记录内容不能为空")
+                            val saveStartedAt = SystemClock.elapsedRealtime()
+                            FrameDiagnosticLogger.event(
+                                "timestamp_record",
+                                "save_begin",
+                                mapOf("video_id" to overlayVideo.id.toString(), "position_ms" to positionMs.toString(), "entry" to "overlay")
+                            )
+                            try {
+                                val reviewId = repository.addTimestampReview(overlayVideo.id, content, positionMs)
+                                FrameDiagnosticLogger.event(
+                                    "timestamp_record",
+                                    "database_save_complete",
+                                    mapOf(
+                                        "video_id" to overlayVideo.id.toString(),
+                                        "saved" to (reviewId != null).toString(),
+                                        "duration_ms" to (SystemClock.elapsedRealtime() - saveStartedAt).toString(),
+                                        "entry" to "overlay"
+                                    )
+                                )
+                                if (reviewId != null) {
+                                    val restoreStartedAt = SystemClock.elapsedRealtime()
+                                    restoreRecordWorkCard(overlayVideo)
+                                    FrameDiagnosticLogger.event(
+                                        "timestamp_record",
+                                        "card_restore_requested",
+                                        mapOf("duration_ms" to (SystemClock.elapsedRealtime() - restoreStartedAt).toString(), "entry" to "overlay")
+                                    )
+                                    refreshReview(reviewId)
+                                } else {
+                                    notify("记录内容不能为空")
+                                }
+                            } catch (error: Throwable) {
+                                FrameDiagnosticLogger.event(
+                                    "timestamp_record",
+                                    "save_exception",
+                                    mapOf("error_type" to error.javaClass.simpleName, "entry" to "overlay")
+                                )
+                                throw error
                             }
                         }
                     )
