@@ -230,6 +230,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FrameDiagnosticLogger.initialize(this)
         if (intent?.action == ACTION_OPEN_PLAYER) {
             openPlayerRequest.intValue++
             intent.action = null
@@ -700,6 +701,8 @@ private fun FrameNativeApp(
     var movieReviewDraftTitle by movieReviewUiState.draftTitle
     var movieReviewDraftContent by movieReviewUiState.draftContent
     var weeklyWatchTimeMs by remember { mutableLongStateOf(0L) }
+    var diagnosticsEnabled by remember { mutableStateOf(FrameDiagnosticLogger.isEnabled()) }
+    var detailedDiagnosticsEnabled by remember { mutableStateOf(FrameDiagnosticLogger.isDetailedEnabled()) }
     val libraryUiState = rememberLibraryUiState(listOf("我的最爱", "全部分类"))
     var libraryMultiSelectMode by libraryUiState.multiSelectMode
     val librarySelectedVideoIds = libraryUiState.selectedVideoIds
@@ -1557,6 +1560,23 @@ private fun FrameNativeApp(
             } catch (_: Exception) {
                 notify("数据导出失败")
             }
+            }
+        }
+    }
+    val exportDiagnosticsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        FrameDiagnosticLogger.exportTo(context, uri)
+                    }
+                    notify("诊断日志已导出")
+                } catch (error: Exception) {
+                    Log.e("FrameDiag", "Unable to export diagnostic logs", error)
+                    notify("诊断日志导出失败")
+                }
             }
         }
     }
@@ -3059,6 +3079,28 @@ if (playing == null) {
                                 if (index < 1) {
                                     Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
                                 }
+                            }
+                        }
+                        Text("运行诊断", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, top = 20.dp, bottom = 8.dp))
+                        Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface)) {
+                            SettingRow("轻量诊断日志", diagnosticsEnabled) {
+                                diagnosticsEnabled = it
+                                FrameDiagnosticLogger.setEnabled(context, it)
+                                if (!it) {
+                                    detailedDiagnosticsEnabled = false
+                                    FrameDiagnosticLogger.setDetailedEnabled(context, false)
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
+                            SettingRow("详细诊断模式", detailedDiagnosticsEnabled) {
+                                detailedDiagnosticsEnabled = it
+                                FrameDiagnosticLogger.setDetailedEnabled(context, it)
+                            }
+                            Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
+                            Row(Modifier.fillMaxWidth().height(52.dp).noRippleClickable {
+                                exportDiagnosticsLauncher.launch("Frame-diagnostics.zip")
+                            }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("导出诊断日志", Modifier.weight(1f), color = MainText, fontSize = 16.sp)
                             }
                         }
                         Text("数据与隐私", color = MutedText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp, top = 20.dp, bottom = 8.dp))
