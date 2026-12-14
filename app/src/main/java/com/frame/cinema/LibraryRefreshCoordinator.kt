@@ -12,16 +12,6 @@ internal data class NativeLibraryStartupSnapshot(
     val weeklyWatchTimeMs: Long
 )
 
-internal data class NativeLibraryStartupMetadata(
-    val categories: List<String>,
-    val weeklyWatchTimeMs: Long
-)
-
-internal data class NativeLibraryLibraryRefreshSnapshot(
-    val videos: List<VideoItem>,
-    val categories: List<String>
-)
-
 internal data class NativeLibraryRefreshSnapshot(
     val library: NativeLibraryStartupSnapshot,
     val records: NativeLibraryRecordsSnapshot?
