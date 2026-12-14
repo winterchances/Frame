@@ -93,6 +93,43 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun recordWorkVideoIdsResolvesOnlyTheSelectedFilenameSeries() {
+        val selected = video(1, "剧名 Series", "1")
+        val sameWork = video(2, "剧名 Series", "2")
+        val otherWork = video(3, "另一部剧 Another", "1")
+        val unrelated = VideoItem(
+            id = 4L, uri = "content://video/4", name = "Arrival (2016).mp4",
+            size = "", date = "", addedAt = 4L
+        )
+
+        val ids = recordWorkVideoIds(selected, listOf(selected, sameWork, otherWork, unrelated))
+
+        assertEquals(setOf(1L, 2L), ids.toSet())
+    }
+
+    @Test
+    fun recordWorkVideoIdsKeepsFolderExtrasAndSeasonSubfoldersTogether() {
+        val videos = listOf(
+            video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null),
+            video(3, "Behind the Scenes.mp4", "1").copy(filenameMetadataJson = null),
+            video(4, "EP01.mp4", "1").copy(filenameMetadataJson = null),
+            video(5, "EP02.mp4", "2").copy(filenameMetadataJson = null)
+        )
+        val sources = mapOf(
+            1L to VideoFolderSource("tree://studio", "夜之回响/Season 1"),
+            2L to VideoFolderSource("tree://studio", "夜之回响/Season 1"),
+            3L to VideoFolderSource("tree://studio", "夜之回响/Extras"),
+            4L to VideoFolderSource("tree://studio", "星之轨迹"),
+            5L to VideoFolderSource("tree://studio", "星之轨迹")
+        )
+
+        val ids = recordWorkVideoIds(videos.first(), videos, sources)
+
+        assertEquals(setOf(1L, 2L, 3L), ids.toSet())
+    }
+
+    @Test
     fun keepsDifferentVisibleTitlesSeparate() {
         val result = groupLibraryDisplayItems(
             listOf(video(1, "剧名 Series", "1"), video(2, "另一部剧 Another", "2"))

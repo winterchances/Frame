@@ -37,6 +37,10 @@ private data class FolderSeriesKey(
     val relativePath: String
 )
 
+private val seriesWhitespaceRegex = Regex("\\s+")
+private val seriesNonAlphaNumericRegex = Regex("[^\\p{L}\\p{N}]")
+private val seriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")
+
 /**
  * Groups videos using saved folder provenance first, then the existing
  * filename/title rule. Folder grouping includes unnumbered extras and trailers.
@@ -186,7 +190,7 @@ private fun folderEpisodeMetadata(video: VideoItem, directoryTitle: String): Par
 }
 
 private fun isLikelyProductionContainer(name: String): Boolean {
-    val normalized = normalizeSeriesTitle(name).replace(Regex("[^\\p{L}\\p{N}]"), "")
+    val normalized = normalizeSeriesTitle(name).replace(seriesNonAlphaNumericRegex, "")
     return normalized.contains("studio") ||
         normalized.contains("production") ||
         normalized.contains("制作组") ||
@@ -217,5 +221,5 @@ private fun isSeriesSubfolder(name: String): Boolean {
 internal fun normalizeSeriesTitle(title: String): String =
     Normalizer.normalize(title, Normalizer.Form.NFKC)
         .lowercase(Locale.ROOT)
-        .replace(Regex("\\s+"), " ")
+        .replace(seriesWhitespaceRegex, " ")
         .trim()

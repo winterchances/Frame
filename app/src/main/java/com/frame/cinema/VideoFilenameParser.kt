@@ -196,6 +196,7 @@ internal fun episodeDrawerTitle(video: VideoItem): String =
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */
 object VideoFilenameParser {
     private val extensionRegex = Regex("""\.(?=[A-Za-z0-9]{1,8}$)(?=[A-Za-z0-9]*[A-Za-z])[A-Za-z0-9]{1,8}$""")
+    private val titleDelimiterRegex = Regex("""\s+""")
     private val separatorRegex = Regex("""[\s._\-–—()\[\]{}]+""")
     private val cleanupRegex = Regex("""^[\s._\-–—()\[\]{}]+|[\s._\-–—()\[\]{}]+$""")
 
@@ -248,7 +249,11 @@ object VideoFilenameParser {
         "source" to listOf("WEB-DL", "WEBDL", "WEBRIP", "WEB-RIP", "BLURAY", "BDRIP", "BRRIP", "HDTV", "DVDRIP", "REMUX"),
         "hdr" to listOf("DOLBY VISION", "DOVI", "HDR10+", "HDR10", "HDR", "HLG"),
         "other" to listOf("PROPER", "REPACK", "再版", "修复版")
-    )
+    ).map { (category, values) ->
+        category to values.sortedByDescending { it.length }.map { value ->
+            value to Regex("""(?i)(?<![\p{L}\p{N}])\${Regex.escape(value)}(?![\p{L}\p{N}])""")
+        }
+    }
 
     private val episodePatterns = listOf(
         Regex("""(?i)(?<![A-Za-z0-9])S(\d{1,2})\s*E(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(?:S\d{1,2}\s*E)?(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
@@ -305,9 +310,8 @@ object VideoFilenameParser {
         }
 
         val technicalInfo = linkedMapOf<String, MutableList<String>>()
-        for ((category, values) in technicalRules) {
-            for (value in values.sortedByDescending { it.length }) {
-                val pattern = Regex("""(?i)(?<![\p{L}\p{N}])${Regex.escape(value)}(?![\p{L}\p{N}])""")
+        for ((category, patterns) in technicalRules) {
+            for ((value, pattern) in patterns) {
                 if (pattern.containsMatchIn(remaining)) {
                     technicalInfo.getOrPut(category) { mutableListOf() }.add(value.uppercase(Locale.ROOT))
                     remaining = pattern.replace(remaining, " ")
@@ -360,8 +364,7 @@ object VideoFilenameParser {
         if (hasLatin && !hasHan) return null to title
         if (!hasHan || !hasLatin) return null
 
-        val delimiters = Regex("""\s+""")
-        for (delimiter in delimiters.findAll(title)) {
+        for (delimiter in titleDelimiterRegex.findAll(title)) {
             val left = title.substring(0, delimiter.range.first).trim()
             val right = title.substring(delimiter.range.last + 1).trim()
             if (left.isBlank() || right.isBlank()) continue
