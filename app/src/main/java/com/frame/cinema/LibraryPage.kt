@@ -358,7 +358,9 @@ internal fun LibraryPage(
                 )
             }
             if (!videosLoaded || !folderSourcesLoaded) {
-                // Wait for both the repository snapshot and its filtered/grouped projection.
+                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    EmptyHint("正在加载片库…", horizontalPadding = 0.dp, topPadding = (16.dp - gap).coerceAtLeast(0.dp))
+                }
             } else if (filtered.isEmpty()) {
                 item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     EmptyHint(
