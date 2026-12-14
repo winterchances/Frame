@@ -57,6 +57,9 @@ class VideoFilenameParserTest {
         )
 
         assertEquals("EP1", episodeBadgeText(video, "夜之回响"))
+
+        val numericOnly = video.copy(name = "01.mkv", originalFileName = "01.mkv")
+        assertEquals("EP1", episodeBadgeText(numericOnly, "夜之回响"))
     }
 
     @Test
@@ -203,6 +206,11 @@ class VideoFilenameParserTest {
         )
         assertNull(episodeMetadataForVideo(withoutEpisode)?.episodeStart)
 
+        val storedWithoutEpisode = videoWithMetadata("""{"chineseTitle":"夜之回响"}""").copy(
+            originalFileName = "夜之回响 01.mkv"
+        )
+        assertEquals(1.0, episodeMetadataForVideo(storedWithoutEpisode)?.episodeStart)
+
         val editedTitle = withoutEpisode.copy(
             name = "测试作品 EP2.5",
             nameManuallyEdited = true
@@ -263,6 +271,54 @@ class VideoFilenameParserTest {
         assertNull(VideoFilenameParser.parse("夜之回响 2024.mkv")?.metadata?.episodeStart)
         assertNull(VideoFilenameParser.parse("夜之回响 1080p.mkv")?.metadata?.episodeStart)
         assertNull(VideoFilenameParser.parse("夜之回响 v2.mkv")?.metadata?.episodeStart)
+    }
+
+    @Test
+    fun bilingualTitleTrailingNumberIsNotAnEpisodeWithoutMatchingSeriesContext() {
+        val fileName = "王子的黑手党骑士2 Royal Blood & Mafia Knight 2.mkv"
+        val parsed = VideoFilenameParser.parse(fileName)!!
+        assertNull(parsed.metadata.episodeStart)
+        assertEquals("王子的黑手党骑士2", parsed.metadata.chineseTitle)
+        assertEquals("Royal Blood & Mafia Knight 2", parsed.metadata.englishTitle)
+        assertEquals(false, VideoFilenameParser.containsEpisodeMarker(fileName))
+
+        val legacyFalsePositive = videoWithMetadata(
+            """{"chineseTitle":"王子的黑手党骑士2","englishTitle":"Royal Blood & Mafia Knight","episodeStart":2,"episodeEnd":2}"""
+        ).copy(name = fileName, originalFileName = fileName)
+        assertNull(episodeBadgeText(legacyFalsePositive))
+
+        val numberedEpisode = videoWithMetadata(null).copy(
+            name = "王子的黑手党骑士2 Royal Blood & Mafia Knight 02.mkv",
+            originalFileName = "王子的黑手党骑士2 Royal Blood & Mafia Knight 02.mkv"
+        )
+        assertEquals(
+            "EP2",
+            episodeBadgeText(numberedEpisode, "王子的黑手党骑士2 Royal Blood & Mafia Knight")
+        )
+    }
+
+    @Test
+    fun explicitEpisodeMarkersStillWinForBilingualTitles() {
+        val parsed = VideoFilenameParser.parse(
+            "王子的黑手党骑士2 Royal Blood & Mafia Knight EP02.mkv"
+        )!!
+        assertEquals(2.0, parsed.metadata.episodeStart)
+        assertEquals("王子的黑手党骑士2", parsed.metadata.chineseTitle)
+        assertEquals("Royal Blood & Mafia Knight", parsed.metadata.englishTitle)
+    }
+
+    @Test
+    fun cardSubtitlePrefersDescriptiveEpisodeNameAndFallsBackToNumber() {
+        val descriptive = videoWithMetadata(
+            """{"episodeStart":1,"episodeEnd":1}"""
+        ).copy(name = "剧A", originalFileName = "剧A EP01加长版.mp4")
+        assertEquals("加长版", episodeCardSubtitleText(descriptive))
+
+        val numbered = videoWithMetadata(null).copy(
+            name = "夜之回响 01.mkv",
+            originalFileName = "夜之回响 01.mkv"
+        )
+        assertEquals("EP1", episodeCardSubtitleText(numbered))
     }
 
     @Test
