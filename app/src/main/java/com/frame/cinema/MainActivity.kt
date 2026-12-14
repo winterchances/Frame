@@ -373,7 +373,7 @@ class MainActivity : ComponentActivity() {
 
     private fun startNativePlayback(requestedItem: VideoItem, positionMs: Long? = null) {
         if (requestedItem.fileDeleted) return
-        val controller = player ?: return
+        if (player == null) return
         val requestGeneration = ++playbackRequestGeneration
         val iconBytes = appIconBytes
 
@@ -424,6 +424,7 @@ class MainActivity : ComponentActivity() {
             } ?: return@launch
 
             if (requestGeneration != playbackRequestGeneration) return@launch
+            val controller = player ?: return@launch
             val item = preparation.item
             val playbackFolderSource = preparation.folderSource
             val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
