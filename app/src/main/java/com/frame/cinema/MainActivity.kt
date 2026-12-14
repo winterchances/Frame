@@ -1137,6 +1137,18 @@ private fun FrameNativeApp(
         if (recordsDataLoaded) {
             recordVideos = recordVideos.map { updatesById[it.id] ?: it }
         }
+        selectedLibrarySeries?.let { currentSeries ->
+            if (currentSeries.allVideos.any { it.id in updatesById }) {
+                selectedLibrarySeries = currentSeries.copy(
+                    videos = currentSeries.videos.mapNotNull { current ->
+                        (updatesById[current.id] ?: current).takeIf { it.isInLibrary != false }
+                    },
+                    allVideos = currentSeries.allVideos.mapNotNull { current ->
+                        (updatesById[current.id] ?: current).takeIf { it.isInLibrary != false }
+                    }
+                )
+            }
+        }
     }
 
     fun refreshVideos(videoIds: List<Long>) {
