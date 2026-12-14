@@ -3180,9 +3180,9 @@ if (playing == null) {
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
-                            SettingRow("详细诊断模式", detailedDiagnosticsEnabled) {
-                                detailedDiagnosticsEnabled = it
+                            SettingRow("详细诊断模式（最长 1 小时）", detailedDiagnosticsEnabled) {
                                 FrameDiagnosticLogger.setDetailedEnabled(context, it)
+                                detailedDiagnosticsEnabled = FrameDiagnosticLogger.isDetailedEnabled()
                             }
                             Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
                             Row(Modifier.fillMaxWidth().height(52.dp).noRippleClickable {
