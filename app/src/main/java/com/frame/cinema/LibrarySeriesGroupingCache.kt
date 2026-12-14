@@ -1,5 +1,8 @@
 package com.frame.cinema
 
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
 /**
  * Keeps the expensive filename/folder grouping independent from playback-only
  * VideoItem refreshes. Cached templates contain IDs, never stale VideoItem
@@ -30,6 +33,7 @@ internal class LibrarySeriesGroupingCache(
     private var previousInput: List<Input>? = null
     private var templates: List<Template> = emptyList()
     private var requestGeneration: Long = 0L
+    private val groupingLock = ReentrantLock()
 
     /** Marks a new projection request before its background work is dispatched. */
     @Synchronized
@@ -99,29 +103,36 @@ internal class LibrarySeriesGroupingCache(
         }
         if (cached != null) return cached
 
-        // Compute outside the monitor. A newer request can start while this work
-        // runs; only the newest request is allowed to publish its templates.
-        val computedTemplates = grouping(videos, folderSources).map { item ->
-            when (item) {
-                is LibraryDisplayItem.Single -> Template.Single(item.video.id)
-                is LibraryDisplayItem.Series -> Template.Series(
-                    title = item.title,
-                    identityKey = item.identityKey,
-                    videoIds = item.allVideos.map(VideoItem::id)
-                )
+        // Serialize cache misses so the home/recent projection and library page
+        // cannot run the same full grouping pass concurrently.
+        return groupingLock.withLock {
+            val cachedAfterWait = synchronized(this) {
+                if (requestId != null && requestGeneration != requestId) return@synchronized emptyList()
+                if (previousInput == input) rebind(videos) else null
             }
-        }
+            if (cachedAfterWait != null) return@withLock cachedAfterWait
 
-        return synchronized(this) {
-            if (requestId != null && requestGeneration != requestId) return@synchronized emptyList()
-            if (previousInput != input) {
-                templates = computedTemplates
-                previousInput = input
+            val computedTemplates = grouping(videos, folderSources).map { item ->
+                when (item) {
+                    is LibraryDisplayItem.Single -> Template.Single(item.video.id)
+                    is LibraryDisplayItem.Series -> Template.Series(
+                        title = item.title,
+                        identityKey = item.identityKey,
+                        videoIds = item.allVideos.map(VideoItem::id)
+                    )
+                }
             }
-            rebind(videos)
+
+            synchronized(this) {
+                if (requestId != null && requestGeneration != requestId) return@synchronized emptyList()
+                if (previousInput != input) {
+                    templates = computedTemplates
+                    previousInput = input
+                }
+                rebind(videos)
+            }
         }
-    }
-}
+    }}
 
 internal object LibrarySeriesGroupingCaches {
     val library = LibrarySeriesGroupingCache()

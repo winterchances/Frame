@@ -185,6 +185,7 @@ import kotlin.math.roundToInt
 internal fun HomePage(
     videos: List<VideoItem>, weeklyWatchTimeMs: Long, hazeState: HazeState,
     listState: LazyListState,
+    seriesTitleByVideoId: Map<Long, String> = emptyMap(),
     onSettings: () -> Unit, onVideo: (VideoItem) -> Unit
 ) {
     val context = LocalContext.current
@@ -351,7 +352,7 @@ internal fun HomePage(
                                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0f to Color.Transparent, .4f to Color.Black.copy(alpha = .2f), 1f to Color.Black.copy(alpha = .8f)))))
                                     Column(Modifier.align(Alignment.BottomStart).padding(15.dp)) {
                                         VideoCardTitle(
-                                            video.name,
+                                            seriesTitleByVideoId[video.id] ?: video.name,
                                             color = Color.White,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
@@ -437,7 +438,11 @@ internal fun HomePage(
                                         )
                                     )
                             ) {
-                                VideoRow(video, "${video.date} 添加") { onVideo(video) }
+                                VideoRow(
+                                    video,
+                                    "${video.date} 添加",
+                                    displayTitle = seriesTitleByVideoId[video.id] ?: video.name
+                                ) { onVideo(video) }
                             }
                         }
                     }

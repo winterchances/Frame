@@ -180,7 +180,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: List<VideoItem>, onVideo: (VideoItem) -> Unit, onClear: () -> Unit, onMore: (VideoItem) -> Unit) {
+internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: List<VideoItem>, seriesTitleByVideoId: Map<Long, String> = emptyMap(), onVideo: (VideoItem) -> Unit, onClear: () -> Unit, onMore: (VideoItem) -> Unit) {
     val density = LocalDensity.current
     val statusBarBottomPx = WindowInsets.statusBars.getTop(density).toFloat()
     val titleSafetyGapPx = with(density) { 4.dp.toPx() }
@@ -291,6 +291,7 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
                     itemsIndexed(list, key = { _, video -> video.id }) { itemIndex, video ->
                         RecentHistoryCard(
                             video,
+                            displayTitle = seriesTitleByVideoId[video.id] ?: video.name,
                             onClick = { onVideo(video) },
                             onMore = { onMore(video) },
                             isLastInGroup = itemIndex == list.lastIndex,
@@ -356,7 +357,7 @@ private fun RecentDateHeader(label: String, alpha: Float, onHeightChanged: (Int)
 }
 
 @Composable
-private fun RecentHistoryCard(video: VideoItem, onClick: () -> Unit, onMore: () -> Unit, isLastInGroup: Boolean = false, modifier: Modifier = Modifier) {
+private fun RecentHistoryCard(video: VideoItem, displayTitle: String, onClick: () -> Unit, onMore: () -> Unit, isLastInGroup: Boolean = false, modifier: Modifier = Modifier) {
     val playedMs = (video.durationMs * video.progress.coerceIn(0f, 100f) / 100f).toLong()
     val watchedDate = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date(video.lastPlayedAt))
     Row(
@@ -370,7 +371,7 @@ private fun RecentHistoryCard(video: VideoItem, onClick: () -> Unit, onMore: () 
         }
         Box(Modifier.weight(1f).height(84.dp)) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {                VideoCardTitle(
-                    video.name,
+                    displayTitle,
                     fontSize = 15.sp,
                     color = MainText,
                     englishFontSize = 13.sp,

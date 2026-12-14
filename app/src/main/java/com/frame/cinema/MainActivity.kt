@@ -896,6 +896,11 @@ private fun FrameNativeApp(
             detailedOnly = true
         )
     }
+    val seriesTitleByVideoId = rememberLibrarySeriesTitleMap(
+        videos = sortedLibraryVideos,
+        folderSources = libraryFolderSources,
+        enabled = libraryVideosLoaded && libraryFolderSourcesLoaded
+    )
     var allowBackground by remember { mutableStateOf(true) }
     var keepAwake by remember { mutableStateOf(true) }
     val preferences = remember { context.getSharedPreferences("frame_preferences", android.content.Context.MODE_PRIVATE) }
@@ -1899,6 +1904,7 @@ private fun FrameNativeApp(
                                 hazeState = hazeState,
                                 listState = homeListState,
                                 onSettings = { sheet = SheetType.SETTINGS },
+                                seriesTitleByVideoId = seriesTitleByVideoId,
                                 onVideo = { selected = it; playVideo(it) }
                             )
                             MainPage.LIBRARY -> CompositionLocalProvider(LocalDropdownScrimReporter provides dropdownScrimReporter) {
@@ -1965,7 +1971,8 @@ private fun FrameNativeApp(
                             MainPage.RECENT -> RecentPage(
                                 hazeState = hazeState,
                                 listState = recentListState,
-                                videos,
+                                videos = videos,
+                                seriesTitleByVideoId = seriesTitleByVideoId,
                                 onVideo = { selected = it; playVideo(it) },
                                 onClear = { sheet = SheetType.CLEAR_RECENT },
                                 onMore = { selected = it; sheet = SheetType.DELETE_RECENT }

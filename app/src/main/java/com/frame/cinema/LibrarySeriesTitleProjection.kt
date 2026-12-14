@@ -1,0 +1,41 @@
+package com.frame.cinema
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Projects cached library grouping titles onto video IDs for lightweight card
+ * presentation without querying the database or grouping on the UI thread.
+ */
+@Composable
+internal fun rememberLibrarySeriesTitleMap(
+    videos: List<VideoItem>,
+    folderSources: Map<Long, VideoFolderSource>,
+    enabled: Boolean
+): Map<Long, String> {
+    val titleMap = produceState(
+        initialValue = emptyMap<Long, String>(),
+        videos,
+        folderSources,
+        enabled
+    ) {
+        if (!enabled || videos.isEmpty()) {
+            value = emptyMap()
+            return@produceState
+        }
+
+        value = withContext(Dispatchers.Default) {
+            val cache = LibrarySeriesGroupingCaches.library
+            val groupedItems = cache.cachedGroup(videos, folderSources)
+                ?: cache.group(videos, folderSources)
+            buildMap {
+                groupedItems.filterIsInstance<LibraryDisplayItem.Series>().forEach { series ->
+                    series.videos.forEach { video -> put(video.id, series.title) }
+                }
+            }
+        }
+    }
+    return titleMap.value
+}
