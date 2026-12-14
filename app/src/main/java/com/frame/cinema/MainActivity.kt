@@ -703,6 +703,13 @@ private fun FrameNativeApp(
     var weeklyWatchTimeMs by remember { mutableLongStateOf(0L) }
     var diagnosticsEnabled by remember { mutableStateOf(FrameDiagnosticLogger.isEnabled()) }
     var detailedDiagnosticsEnabled by remember { mutableStateOf(FrameDiagnosticLogger.isDetailedEnabled()) }
+    LaunchedEffect(detailedDiagnosticsEnabled) {
+        if (detailedDiagnosticsEnabled) {
+            delay(60L * 60L * 1000L)
+            detailedDiagnosticsEnabled = false
+            FrameDiagnosticLogger.setDetailedEnabled(context, false)
+        }
+    }
     val libraryUiState = rememberLibraryUiState(listOf("我的最爱", "全部分类"))
     var libraryMultiSelectMode by libraryUiState.multiSelectMode
     val librarySelectedVideoIds = libraryUiState.selectedVideoIds
@@ -724,6 +731,14 @@ private fun FrameNativeApp(
         libraryFolderSources = startup.folderSources
         libraryVideosLoaded = true
         libraryFolderSourcesLoaded = true
+        FrameDiagnosticLogger.event(
+            "library_startup",
+            "snapshot_published",
+            mapOf(
+                "video_count" to startup.videos.size.toString(),
+                "folder_source_count" to startup.folderSources.size.toString()
+            )
+        )
         val storedCategories = startup.categories
         weeklyWatchTimeMs = startup.weeklyWatchTimeMs
         val orderedCategories = listOf("我的最爱") +
