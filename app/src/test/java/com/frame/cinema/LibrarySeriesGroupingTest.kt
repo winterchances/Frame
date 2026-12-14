@@ -554,7 +554,8 @@ class LibrarySeriesGroupingTest {
             VideoItem(1L, "content://video/1", "第一季.mp4", size = "", date = "", addedAt = 1L),
             VideoItem(2L, "content://video/2", "第二季.mp4", size = "", date = "", addedAt = 2L),
             VideoItem(3L, "content://video/3", "幕后花絮.mp4", size = "", date = "", addedAt = 3L),
-            VideoItem(4L, "content://video/4", "另一部电影 (2016).mp4", size = "", date = "", addedAt = 4L)
+            VideoItem(4L, "content://video/4", "另一部电影 (2016).mp4", size = "", date = "", addedAt = 4L),
+            VideoItem(5L, "content://video/5", "另一部电影预告片.mp4", size = "", date = "", addedAt = 5L)
         )
         val sources = videos.associate {
             it.id to VideoFolderSource("tree://library", "去月球")
@@ -562,11 +563,12 @@ class LibrarySeriesGroupingTest {
 
         val result = groupLibraryDisplayItems(videos, sources)
 
-        assertEquals(2, result.size)
+        assertEquals(3, result.size)
         val series = result.filterIsInstance<LibraryDisplayItem.Series>().single()
         assertEquals(listOf(1L, 2L, 3L), series.videos.map { it.id })
-        val unrelated = result.filterIsInstance<LibraryDisplayItem.Single>().single()
-        assertEquals(4L, unrelated.video.id)
+        val unrelatedIds = result.filterIsInstance<LibraryDisplayItem.Single>()
+            .map { it.video.id }.toSet()
+        assertEquals(setOf(4L, 5L), unrelatedIds)
     }
 
     @Test

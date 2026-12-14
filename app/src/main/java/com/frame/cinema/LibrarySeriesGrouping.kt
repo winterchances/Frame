@@ -134,7 +134,7 @@ internal fun groupLibraryDisplayItems(
                 val parsedTitle = sourceMetadataByVideoId[video.id]?.displayTitle
                     ?.takeIf { it.isNotBlank() }
                 standaloneSeasonByVideoId[video.id] != null ||
-                    isLikelyAuxiliaryVideo(sourceName) ||
+                    isLikelyAuxiliaryVideo(sourceName, parsedTitle, directoryTitle) ||
                     parsedTitle == null ||
                     normalizeSeriesTitle(parsedTitle) == normalizedDirectoryTitle
             }
@@ -253,8 +253,28 @@ private val seriesAuxiliaryContentRegex = Regex(
     """(?i)(?:花絮|幕后|预告|特典|番外|制作特辑|制作花絮|访谈|采访|删减片段|导演剪辑|片尾彩蛋|trailer|teaser|featurette|behind[ ._-]*the[ ._-]*scenes|making[ ._-]*of|bonus|extras|interview|deleted[ ._-]*scenes|post[ ._-]*credit|pv|ncop|nced)"""
 )
 
-private fun isLikelyAuxiliaryVideo(fileName: String): Boolean =
-    seriesAuxiliaryContentRegex.containsMatchIn(fileName)
+private fun isLikelyAuxiliaryVideo(
+    fileName: String,
+    parsedTitle: String?,
+    workTitle: String
+): Boolean {
+    if (!seriesAuxiliaryContentRegex.containsMatchIn(fileName)) return false
+
+    val normalizedWorkTitle = normalizeSeriesTitle(workTitle)
+        .replace(seriesNonAlphaNumericRegex, "")
+    val normalizedParsedTitle = parsedTitle
+        ?.let(::normalizeSeriesTitle)
+        ?.replace(seriesNonAlphaNumericRegex, "")
+    if (normalizedParsedTitle == null || normalizedParsedTitle == normalizedWorkTitle) return true
+
+    // A foreign work's trailer is still foreign. Only treat it as an extra
+    // when removing the auxiliary marker leaves no title or the current work title.
+    val baseName = fileName.substringBeforeLast('.', fileName)
+    val remainingTitle = seriesAuxiliaryContentRegex.replace(baseName, " ")
+        .let(::normalizeSeriesTitle)
+        .replace(seriesNonAlphaNumericRegex, "")
+    return remainingTitle.isBlank() || remainingTitle == normalizedWorkTitle
+}
 
 private fun isSeriesSubfolder(name: String): Boolean {
     val normalized = normalizeSeriesTitle(name)
