@@ -5,6 +5,7 @@ on:
     branches:
       - feature/library-series-drawer
       - feature/page-data-snapshot-cache
+      - 诊断日志
   workflow_dispatch:
 
 permissions:
