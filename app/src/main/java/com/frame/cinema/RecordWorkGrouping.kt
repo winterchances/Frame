@@ -9,6 +9,11 @@ internal data class RecordWorkIdentity(
     val isEpisode: Boolean
 )
 
+private data class RecordFolderWorkKey(val treeUri: String, val relativePath: String)
+
+private val recordSeriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\\s*\\d*|第?\\s*\\d+\\s*季|s\\d{1,2})""")
+private val recordIdentityWhitespaceRegex = Regex("\\s+")
+
 /** Derives record-card identities from the same folder/title grouping used by the library. */
 internal fun recordWorkIdentities(
     videos: List<VideoItem>,
@@ -30,6 +35,73 @@ internal fun recordWorkIdentities(
         }
     }
     return identities
+}
+
+
+/**
+ * Resolves only the selected video's record-work group.
+ *
+ * It narrows candidates to the selected filename-title group and the complete
+ * folder groups that could take precedence over that title group. The existing
+ * library grouping function remains authoritative for grouping decisions.
+ */
+internal fun recordWorkVideoIds(
+    video: VideoItem,
+    videos: List<VideoItem>,
+    folderSources: Map<Long, VideoFolderSource> = emptyMap()
+): List<Long> {
+    val candidates = if (videos.any { it.id == video.id }) videos else videos + video
+    val relevantIds = linkedSetOf(video.id)
+
+    val selectedMetadata = episodeMetadataForVideo(video)
+    val selectedTitle = if (selectedMetadata?.episodeStart?.let { it > 0.0 } == true) {
+        normalizeSeriesTitle(libraryEpisodeWorkTitle(video))
+    } else {
+        ""
+    }
+
+    if (selectedTitle.isNotEmpty()) {
+        candidates.forEach { candidate ->
+            val metadata = episodeMetadataForVideo(candidate)
+            if (metadata?.episodeStart?.let { it > 0.0 } == true &&
+                normalizeSeriesTitle(libraryEpisodeWorkTitle(candidate)) == selectedTitle
+            ) {
+                relevantIds += candidate.id
+            }
+        }
+    }
+
+    // Folder grouping can include unnumbered extras; retain complete folder evidence.
+    val relevantFolderKeys = relevantIds.mapNotNull { id ->
+        folderSources[id]?.let(::recordFolderWorkKey)
+    }.toSet()
+    if (relevantFolderKeys.isNotEmpty()) {
+        candidates.forEach { candidate ->
+            val key = folderSources[candidate.id]?.let(::recordFolderWorkKey)
+            if (key != null && key in relevantFolderKeys) relevantIds += candidate.id
+        }
+    }
+
+    val relevantVideos = candidates.filter { it.id in relevantIds }
+    val relevantSources = folderSources.filterKeys { it in relevantIds }
+    val selectedSeries = groupLibraryDisplayItems(relevantVideos, relevantSources)
+        .filterIsInstance<LibraryDisplayItem.Series>()
+        .firstOrNull { series -> series.allVideos.any { it.id == video.id } }
+
+    return selectedSeries?.allVideos?.map { it.id } ?: listOf(video.id)
+}
+
+private fun recordFolderWorkKey(source: VideoFolderSource): RecordFolderWorkKey? {
+    val segments = source.relativePath
+        .replace('\\\\', '/')
+        .split('/')
+        .filter { it.isNotBlank() }
+        .toMutableList()
+    if (segments.isEmpty()) return null
+    while (segments.size > 1 && isRecordSeriesSubfolder(segments.last())) {
+        segments.removeAt(segments.lastIndex)
+    }
+    return RecordFolderWorkKey(source.treeUri, segments.joinToString("/"))
 }
 
 internal fun recordWorkIdentity(video: VideoItem): RecordWorkIdentity =
@@ -79,7 +151,7 @@ private fun filenameRecordWorkIdentity(video: VideoItem): RecordWorkIdentity {
     }
     val normalizedTitle = Normalizer.normalize(parsedTitle, Normalizer.Form.NFKC)
         .lowercase(Locale.ROOT)
-        .replace(Regex("\\s+"), " ")
+        .replace(recordIdentityWhitespaceRegex, " ")
         .trim()
     return RecordWorkIdentity(
         key = "work:" + normalizedTitle,
