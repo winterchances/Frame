@@ -344,6 +344,11 @@ internal fun HomePage(
                         CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
                         LazyRow(state = heroListState, flingBehavior = gentleSnapFling, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             itemsIndexed(continuing, key = { _, video -> video.id }) { _, video ->
+                                val seriesTitle = seriesTitleByVideoId[video.id]?.trim()?.takeIf { it.isNotBlank() }
+                                val episodeSubtitle = remember(
+                                    video.id, video.name, video.originalFileName,
+                                    video.filenameMetadataJson, video.nameManuallyEdited, seriesTitle
+                                ) { episodeCardSubtitleText(video, seriesTitle) }
                                 Box(
                                     Modifier.width(280.dp).height(160.dp).shadow(8.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .10f), spotColor = Color.Black.copy(alpha = .10f))
                                         .clip(RoundedCornerShape(16.dp)).background(PosterBrush(video.bgIndex)).noRippleClickable { onVideo(video) }
@@ -352,7 +357,7 @@ internal fun HomePage(
                                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(0f to Color.Transparent, .4f to Color.Black.copy(alpha = .2f), 1f to Color.Black.copy(alpha = .8f)))))
                                     Column(Modifier.align(Alignment.BottomStart).padding(15.dp)) {
                                         VideoCardTitle(
-                                            seriesTitleByVideoId[video.id] ?: video.name,
+                                            seriesTitle ?: video.name,
                                             color = Color.White,
                                             fontSize = 16.sp,
                                             fontWeight = FontWeight.Bold,
@@ -362,6 +367,15 @@ internal fun HomePage(
                                             maxLines = 1,
                                             showEnglish = true
                                         )
+                                        if (episodeSubtitle != null) {
+                                            Text(
+                                                episodeSubtitle,
+                                                color = Color.White.copy(alpha = .88f),
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                            )
+                                        }
                                         Spacer(Modifier.height(2.dp))
                                         Text("播放至 ${formatTime((video.durationMs * video.progress.coerceIn(0f, 100f) / 100f).toLong())}", color = Color.White.copy(alpha = .8f), fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
                                         Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color.White.copy(alpha = .2f))) {
@@ -438,10 +452,16 @@ internal fun HomePage(
                                         )
                                     )
                             ) {
+                                val seriesTitle = seriesTitleByVideoId[video.id]?.trim()?.takeIf { it.isNotBlank() }
+                                val episodeSubtitle = remember(
+                                    video.id, video.name, video.originalFileName,
+                                    video.filenameMetadataJson, video.nameManuallyEdited, seriesTitle
+                                ) { episodeCardSubtitleText(video, seriesTitle) }
                                 VideoRow(
                                     video,
                                     "${video.date} 添加",
-                                    displayTitle = seriesTitleByVideoId[video.id] ?: video.name
+                                    displayTitle = seriesTitle ?: video.name,
+                                    episodeSubtitle = episodeSubtitle
                                 ) { onVideo(video) }
                             }
                         }
