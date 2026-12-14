@@ -289,9 +289,15 @@ internal fun RecentPage(hazeState: HazeState, listState: LazyListState, videos: 
                     }
                     item { Spacer(Modifier.height(1.dp)) }
                     itemsIndexed(list, key = { _, video -> video.id }) { itemIndex, video ->
+                        val seriesTitle = seriesTitleByVideoId[video.id]?.trim()?.takeIf { it.isNotBlank() }
+                        val episodeSubtitle = remember(
+                            video.id, video.name, video.originalFileName,
+                            video.filenameMetadataJson, video.nameManuallyEdited, seriesTitle
+                        ) { episodeCardSubtitleText(video, seriesTitle) }
                         RecentHistoryCard(
                             video,
-                            displayTitle = seriesTitleByVideoId[video.id] ?: video.name,
+                            displayTitle = seriesTitle ?: video.name,
+                            episodeSubtitle = episodeSubtitle,
                             onClick = { onVideo(video) },
                             onMore = { onMore(video) },
                             isLastInGroup = itemIndex == list.lastIndex,
@@ -357,7 +363,7 @@ private fun RecentDateHeader(label: String, alpha: Float, onHeightChanged: (Int)
 }
 
 @Composable
-private fun RecentHistoryCard(video: VideoItem, displayTitle: String, onClick: () -> Unit, onMore: () -> Unit, isLastInGroup: Boolean = false, modifier: Modifier = Modifier) {
+private fun RecentHistoryCard(video: VideoItem, displayTitle: String, episodeSubtitle: String? = null, onClick: () -> Unit, onMore: () -> Unit, isLastInGroup: Boolean = false, modifier: Modifier = Modifier) {
     val playedMs = (video.durationMs * video.progress.coerceIn(0f, 100f) / 100f).toLong()
     val watchedDate = SimpleDateFormat("M/d/yyyy", Locale.getDefault()).format(Date(video.lastPlayedAt))
     Row(
@@ -370,18 +376,31 @@ private fun RecentHistoryCard(video: VideoItem, displayTitle: String, onClick: (
             Thumbnail(video, Modifier.fillMaxSize())
         }
         Box(Modifier.weight(1f).height(84.dp)) {
-            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {                VideoCardTitle(
-                    displayTitle,
-                    fontSize = 15.sp,
-                    color = MainText,
-                    englishFontSize = 13.sp,
-                    englishColor = MutedText,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    showEnglish = true,
-                    lineHeight = 21.sp,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    VideoCardTitle(
+                        displayTitle,
+                        fontSize = 15.sp,
+                        color = MainText,
+                        englishFontSize = 13.sp,
+                        englishColor = MutedText,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        showEnglish = true,
+                        lineHeight = 21.sp,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (episodeSubtitle != null) {
+                        Text(
+                            episodeSubtitle,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            color = MutedText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("总时长${formatClock(video.durationMs)}", fontSize = 11.sp, lineHeight = 13.sp, color = MutedText, maxLines = 1, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                     Text("播放至${formatClock(playedMs)} · ${watchedDate}", fontSize = 11.sp, lineHeight = 13.sp, color = MutedText, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
