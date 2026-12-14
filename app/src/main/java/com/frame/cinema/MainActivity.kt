@@ -372,72 +372,105 @@ class MainActivity : ComponentActivity() {
     private fun startNativePlayback(requestedItem: VideoItem, positionMs: Long? = null) {
         if (requestedItem.fileDeleted) return
         val controller = player ?: return
-        // Page state can lag behind SQLite after playback progress is saved.
-        // Always resolve the latest persisted video before choosing the start position.
-        val item = repository.videoById(requestedItem.id) ?: requestedItem
-        if (item.fileDeleted) return
         val iconBytes = appIconBytes
-        val playbackFolderSource = repository.videoFolderSource(item.id)
-        val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
-        val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
-        val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
-        val englishNotificationTitle = parsedNotificationTitle?.englishTitle
-        val isFolderEpisode = playbackIdentity.isEpisode &&
-            playbackFolderSource != null &&
-            playbackIdentity.title.isNotBlank()
-        val notificationTitle = if (isFolderEpisode) playbackIdentity.title
-            else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
-            else item.name
-        val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item, playbackIdentity.title) else null
-        val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
-        if (isFolderEpisode && !notificationEpisode.isNullOrBlank()) {
-            metadataBuilder.setSubtitle(notificationEpisode)
-        } else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
-            metadataBuilder.setArtist(englishNotificationTitle)
+
+        lifecycleScope.launch {
+            data class PlaybackPreparation(
+                val item: VideoItem,
+                val folderSource: VideoFolderSource?,
+                val subtitlePreference: SubtitlePreference,
+                val readableSubtitle: Pair<Uri, String>?
+            )
+
+            // Keep database and SAF provider work off the UI thread. Only the
+            // selected video's row/source and its optional sibling subtitles are read.
+            val preparation = withContext(Dispatchers.IO) {
+                val item = repository.videoById(requestedItem.id) ?: requestedItem
+                if (item.fileDeleted) return@withContext null
+
+                val folderSource = repository.videoFolderSource(item.id)
+                val subtitlePreference = repository.subtitlePreference(item.id)
+                val matchedSubtitles = if (
+                    subtitlePreference.enabled && subtitlePreference.selectedUri == null
+                ) {
+                    repository.findSiblingSubtitles(item.id, item.name)
+                } else emptyList()
+                val selectedSubtitle = subtitlePreference.selectedUri?.let { saved ->
+                    runCatching {
+                        val uri = Uri.parse(saved)
+                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "外部字幕"
+                        uri to name
+                    }.getOrNull()
+                } ?: if (subtitlePreference.enabled) matchedSubtitles.firstOrNull() else null
+                val readableSubtitle = selectedSubtitle?.takeIf { candidate ->
+                    runCatching {
+                        contentResolver.openFileDescriptor(candidate.first, "r")?.use { true } ?: false
+                    }.getOrDefault(false)
+                }
+                if (
+                    subtitlePreference.selectedUri == null &&
+                    subtitlePreference.enabled &&
+                    readableSubtitle != null
+                ) {
+                    repository.saveSubtitlePreference(
+                        item.id,
+                        SubtitlePreference(readableSubtitle.first.toString(), true)
+                    )
+                }
+                PlaybackPreparation(item, folderSource, subtitlePreference, readableSubtitle)
+            } ?: return@launch
+
+            val item = preparation.item
+            val playbackFolderSource = preparation.folderSource
+            val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
+            val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
+            val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
+            val englishNotificationTitle = parsedNotificationTitle?.englishTitle
+            val isFolderEpisode = playbackIdentity.isEpisode &&
+                playbackFolderSource != null &&
+                playbackIdentity.title.isNotBlank()
+            val notificationTitle = if (isFolderEpisode) playbackIdentity.title
+                else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
+                else item.name
+            val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item, playbackIdentity.title) else null
+            val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
+            if (isFolderEpisode && !notificationEpisode.isNullOrBlank()) {
+                metadataBuilder.setSubtitle(notificationEpisode)
+            } else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
+                metadataBuilder.setArtist(englishNotificationTitle)
+            }
+            if (iconBytes != null) {
+                metadataBuilder.setArtworkData(iconBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            }
+            val mediaItemBuilder = MediaItem.Builder()
+                .setMediaId(item.id.toString())
+                .setUri(item.contentUri)
+                .setMediaMetadata(metadataBuilder.build())
+            if (preparation.subtitlePreference.enabled && preparation.readableSubtitle != null) {
+                mediaItemBuilder.setSubtitleConfigurations(
+                    listOf(
+                        subtitleConfiguration(
+                            preparation.readableSubtitle.first,
+                            preparation.readableSubtitle.second
+                        )
+                    )
+                )
+            }
+            val mediaItem = mediaItemBuilder.build()
+            val startPositionMs = when {
+                positionMs != null -> positionMs.coerceAtLeast(0L)
+                item.playbackCompleted -> 0L
+                item.playbackPositionMs != null -> item.playbackPositionMs.coerceAtLeast(0L)
+                item.durationMs > 0L && item.progress > 0f ->
+                    (item.durationMs * item.progress / 100f).toLong().coerceAtLeast(0L)
+                else -> 0L
+            }
+            // Set the media item and its start position together so the initial prepare
+            // cannot briefly expose position 0 and overwrite the saved position.
+            controller.setMediaItem(mediaItem, startPositionMs)
+            controller.prepare()
+            controller.play()
         }
-        if (iconBytes != null) {
-            metadataBuilder.setArtworkData(iconBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
-        }
-        val subtitlePreference = repository.subtitlePreference(item.id)
-        val matchedSubtitles = if (subtitlePreference.enabled && subtitlePreference.selectedUri == null) {
-            repository.findSiblingSubtitles(item.id, item.name)
-        } else emptyList()
-        val selectedSubtitle = subtitlePreference.selectedUri?.let { saved ->
-            runCatching {
-                val uri = Uri.parse(saved)
-                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "外部字幕"
-                uri to name
-            }.getOrNull()
-        } ?: if (subtitlePreference.enabled) matchedSubtitles.firstOrNull() else null
-        val readableSubtitle = selectedSubtitle?.takeIf { candidate ->
-            runCatching {
-                contentResolver.openFileDescriptor(candidate.first, "r")?.use { true } ?: false
-            }.getOrDefault(false)
-        }
-        if (subtitlePreference.selectedUri == null && subtitlePreference.enabled && readableSubtitle != null) {
-            repository.saveSubtitlePreference(item.id, SubtitlePreference(readableSubtitle.first.toString(), true))
-        }
-        val mediaItemBuilder = MediaItem.Builder()
-            .setMediaId(item.id.toString())
-            .setUri(item.contentUri)
-            .setMediaMetadata(metadataBuilder.build())
-        if (subtitlePreference.enabled && readableSubtitle != null) {
-            mediaItemBuilder.setSubtitleConfigurations(listOf(subtitleConfiguration(readableSubtitle.first, readableSubtitle.second)))
-        }
-        val mediaItem = mediaItemBuilder.build()
-        val startPositionMs = when {
-            positionMs != null -> positionMs.coerceAtLeast(0L)
-            item.playbackCompleted -> 0L
-            item.playbackPositionMs != null -> item.playbackPositionMs.coerceAtLeast(0L)
-            item.durationMs > 0L && item.progress > 0f ->
-                (item.durationMs * item.progress / 100f).toLong().coerceAtLeast(0L)
-            else -> 0L
-        }
-        // Set the media item and its start position together so the initial prepare
-        // cannot briefly expose position 0 and overwrite the saved position.
-        controller.setMediaItem(mediaItem, startPositionMs)
-        controller.prepare()
-        controller.play()
     }
 
     override fun onStop() {
