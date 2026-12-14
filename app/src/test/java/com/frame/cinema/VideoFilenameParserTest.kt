@@ -290,4 +290,39 @@ class VideoFilenameParserTest {
         assertNull(parsed.metadata.episodeStart)
     }
 
+
+
+    @Test
+    fun parsesBracketedBareNumbersAndAdditionalRangeSeparators() {
+        val cases = listOf(
+            "夜之回响 (05).mkv" to (5.0 to 5.0),
+            "夜之回响 [006].mkv" to (6.0 to 6.0),
+            "夜之回响 {07}.mkv" to (7.0 to 7.0),
+            "夜之回响 01–03.mkv" to (1.0 to 3.0),
+            "夜之回响 04—06.mkv" to (4.0 to 6.0)
+        )
+        cases.forEach { (filename, expected) ->
+            val metadata = VideoFilenameParser.parse(filename)!!.metadata
+            assertEquals(expected.first, metadata.episodeStart)
+            assertEquals(expected.second, metadata.episodeEnd)
+        }
+    }
+
+    @Test
+    fun parsesSpecialEpisodeRanges() {
+        val cases = listOf(
+            "夜之回响 SP1-2.mkv" to ("SP" to (1.0 to 2.0)),
+            "夜之回响 OVA 1.5~2.5.mkv" to ("OVA" to (1.5 to 2.5)),
+            "夜之回响 番外篇1至3.mkv" to ("番外" to (1.0 to 3.0)),
+            "夜之回响 特别篇2–4.mkv" to ("特别篇" to (2.0 to 4.0))
+        )
+        cases.forEach { (filename, expected) ->
+            val metadata = VideoFilenameParser.parse(filename)!!.metadata
+            assertEquals("夜之回响", metadata.displayTitle)
+            assertEquals(expected.first, metadata.episodeType)
+            assertEquals(expected.second.first, metadata.episodeStart)
+            assertEquals(expected.second.second, metadata.episodeEnd)
+        }
+    }
+
 }
