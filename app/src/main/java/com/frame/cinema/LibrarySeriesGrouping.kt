@@ -39,7 +39,7 @@ private data class FolderSeriesKey(
 
 private val seriesWhitespaceRegex = Regex("\\s+")
 private val seriesNonAlphaNumericRegex = Regex("[^\\p{L}\\p{N}]")
-private val seriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")
+private val seriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*[零〇一二两三四五六七八九十百\d]+\s*季|s\d{1,2})""")
 
 /**
  * Groups videos using saved folder provenance first, then the existing

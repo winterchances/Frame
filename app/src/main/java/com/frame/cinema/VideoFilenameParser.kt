@@ -10,6 +10,7 @@ data class ParsedFilenameMetadata(
     val season: Int? = null,
     val episodeStart: Double? = null,
     val episodeEnd: Double? = null,
+    val episodeType: String? = null,
     val languageTags: List<String> = emptyList(),
     val subtitleTags: List<String> = emptyList(),
     val technicalInfo: Map<String, List<String>> = emptyMap()
@@ -110,6 +111,7 @@ internal fun prepareManualVideoTitleUpdate(
         season = parsed.metadata.season ?: existingMetadata?.season,
         episodeStart = if (hasExplicitEpisode) parsed.metadata.episodeStart else existingMetadata?.episodeStart,
         episodeEnd = if (hasExplicitEpisode) parsed.metadata.episodeEnd else existingMetadata?.episodeEnd,
+        episodeType = if (hasExplicitEpisode) parsed.metadata.episodeType else existingMetadata?.episodeType,
         languageTags = (existingMetadata?.languageTags.orEmpty() + parsed.metadata.languageTags).distinct(),
         subtitleTags = (existingMetadata?.subtitleTags.orEmpty() + parsed.metadata.subtitleTags).distinct(),
         technicalInfo = (existingMetadata?.technicalInfo.orEmpty().keys + parsed.metadata.technicalInfo.keys)
@@ -186,7 +188,8 @@ private fun formatEpisodeBadge(metadata: ParsedFilenameMetadata?): String? {
     val startText = formatEpisodeNumber(start)
     val endText = end?.let(::formatEpisodeNumber)
     val episode = if (end != null && end != start) "EP$startText-$endText" else "EP$startText"
-    return resolved.season?.takeIf { it > 0 }?.let { "S$it $episode" } ?: episode
+    val typedEpisode = resolved.episodeType?.let { "$it$startText" } ?: episode
+    return resolved.season?.takeIf { it > 0 }?.let { "S$it $typedEpisode" } ?: typedEpisode
 }
 
 /** Episode row title: keep descriptive text after the episode marker, but never show the file extension. */
@@ -255,6 +258,10 @@ object VideoFilenameParser {
         }
     }
 
+    private val chineseNumberMarkerRegex = Regex("""第([零〇一二两三四五六七八九十百]+)(集|季)""")
+    private val seasonPattern = Regex("""(?i)(?:第\s*(\d{1,2})\s*季|Season\s*(\d{1,2})|S(\d{1,2}))(?![A-Za-z0-9])""")
+    private val specialEpisodePattern = Regex("""(?i)(?<![A-Za-z0-9])(?:SP|OVA|OAD)\s*0*(\d{1,3}(?:\.\d{1,2})?)|番外篇?\s*0*(\d{1,3}(?:\.\d{1,2})?)|特别篇\s*0*(\d{1,3}(?:\.\d{1,2})?)""")
+    private val numericSuffixEpisodePattern = Regex("""(?<![\p{L}\p{N}])(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?$""")
     private val episodePatterns = listOf(
         Regex("""(?i)(?<![A-Za-z0-9])S(\d{1,2})\s*E(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(?:S\d{1,2}\s*E)?(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
         Regex("""(?i)(?<![A-Za-z0-9])(\d{1,2})x(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?![\d.])"""),
@@ -264,8 +271,37 @@ object VideoFilenameParser {
         Regex("""(?<![\d.])(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~至]\s*(\d{1,3}(?:\.\d{1,2})?))?\s*集""")
     )
 
-    internal fun containsEpisodeMarker(fileName: String): Boolean =
-        episodePatterns.any { it.containsMatchIn(fileName) }
+    private fun normalizeChineseNumberMarkers(value: String): String =
+        chineseNumberMarkerRegex.replace(value) { match ->
+            val number = chineseNumberValue(match.groupValues[1]) ?: return@replace match.value
+            "第$number${match.groupValues[2]}"
+        }
+
+    private fun chineseNumberValue(value: String): Int? {
+        val digits = mapOf('零' to 0, '〇' to 0, '一' to 1, '二' to 2, '两' to 2, '三' to 3,
+            '四' to 4, '五' to 5, '六' to 6, '七' to 7, '八' to 8, '九' to 9)
+        if (value.all { it in digits }) {
+            return value.fold(0) { total, char -> total * 10 + (digits[char] ?: return null) }
+        }
+        var section = 0
+        var number = 0
+        for (char in value) {
+            when {
+                char in digits -> number = digits[char] ?: return null
+                char == '十' -> { section += (if (number == 0) 1 else number) * 10; number = 0 }
+                char == '百' -> { section += (if (number == 0) 1 else number) * 100; number = 0 }
+                else -> return null
+            }
+        }
+        return (section + number).takeIf { it in 1..999 }
+    }
+
+    internal fun containsEpisodeMarker(fileName: String): Boolean {
+        val normalized = normalizeChineseNumberMarkers(fileName)
+        if (episodePatterns.any { it.containsMatchIn(normalized) }) return true
+        val bare = numericSuffixEpisodePattern.find(normalized) ?: return false
+        return normalized.substring(0, bare.range.first).isNotBlank()
+    }
 
     internal fun episodeDrawerTitle(video: VideoItem): String {
         val sourceName = if (video.nameManuallyEdited) {
@@ -276,6 +312,7 @@ object VideoFilenameParser {
         val baseName = extensionRegex.replace(sourceName.trim(), "")
         val badge = episodeBadgeText(video) ?: return baseName
         val episodeMatch = episodePatterns.firstNotNullOfOrNull { it.find(baseName) }
+            ?: numericSuffixEpisodePattern.find(baseName)
             ?: return badge
         val suffix = baseName.substring(episodeMatch.range.last + 1)
             .trim()
@@ -291,22 +328,56 @@ object VideoFilenameParser {
         var season: Int? = null
         var episodeStart: Double? = null
         var episodeEnd: Double? = null
-        for ((index, pattern) in episodePatterns.withIndex()) {
-            val match = pattern.find(remaining) ?: continue
-            val groups = match.groupValues
-            when (index) {
-                0, 1 -> {
-                    season = groups[1].toIntOrNull()
-                    episodeStart = groups[2].toDoubleOrNull()
-                    episodeEnd = groups.getOrNull(3)?.toDoubleOrNull() ?: episodeStart
-                }
-                else -> {
-                    episodeStart = groups[1].toDoubleOrNull()
-                    episodeEnd = groups.getOrNull(2)?.toDoubleOrNull() ?: episodeStart
-                }
+        var episodeType: String? = null
+        remaining = normalizeChineseNumberMarkers(remaining)
+
+        val specialMatch = specialEpisodePattern.find(remaining)
+        if (specialMatch != null) {
+            val token = specialMatch.value.uppercase(Locale.ROOT)
+            episodeType = when {
+                token.startsWith("OVA") -> "OVA"
+                token.startsWith("OAD") -> "OAD"
+                token.startsWith("SP") -> "SP"
+                token.startsWith("番外") -> "番外"
+                else -> "特别篇"
             }
-            remaining = pattern.replace(remaining, " ")
-            break
+            val number = specialMatch.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toDoubleOrNull()
+            episodeStart = number
+            episodeEnd = number
+            remaining = specialEpisodePattern.replace(remaining, " ")
+        } else {
+            for ((index, pattern) in episodePatterns.withIndex()) {
+                val match = pattern.find(remaining) ?: continue
+                val groups = match.groupValues
+                when (index) {
+                    0, 1 -> {
+                        season = groups[1].toIntOrNull()
+                        episodeStart = groups[2].toDoubleOrNull()
+                        episodeEnd = groups.getOrNull(3)?.toDoubleOrNull() ?: episodeStart
+                    }
+                    else -> {
+                        episodeStart = groups[1].toDoubleOrNull()
+                        episodeEnd = groups.getOrNull(2)?.toDoubleOrNull() ?: episodeStart
+                    }
+                }
+                remaining = pattern.replace(remaining, " ")
+                break
+            }
+        }
+
+        val seasonMatch = seasonPattern.find(remaining)
+        if (seasonMatch != null) {
+            season = seasonMatch.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toIntOrNull() ?: season
+            remaining = seasonPattern.replace(remaining, " ")
+        }
+
+        if (episodeStart == null) {
+            val bareMatch = numericSuffixEpisodePattern.find(remaining)
+            if (bareMatch != null && remaining.substring(0, bareMatch.range.first).isNotBlank()) {
+                episodeStart = bareMatch.groupValues[1].toDoubleOrNull()
+                episodeEnd = bareMatch.groupValues.getOrNull(2)?.toDoubleOrNull() ?: episodeStart
+                remaining = numericSuffixEpisodePattern.replace(remaining, " ")
+            }
         }
 
         val technicalInfo = linkedMapOf<String, MutableList<String>>()
@@ -349,6 +420,7 @@ object VideoFilenameParser {
             season = season,
             episodeStart = episodeStart,
             episodeEnd = episodeEnd,
+            episodeType = episodeType,
             languageTags = languageTags.distinct(),
             subtitleTags = subtitleTags.distinct(),
             technicalInfo = technicalInfo.mapValues { it.value.distinct() }

@@ -224,4 +224,70 @@ class VideoFilenameParserTest {
         addedAt = 0L,
         filenameMetadataJson = json
     )
+
+    @Test
+    fun parsesChineseAndArabicSeasonAndEpisodeMarkers() {
+        val cases = listOf(
+            "夜之回响 第一集.mkv" to (null to 1.0),
+            "夜之回响 第二集.mkv" to (null to 2.0),
+            "夜之回响 第十二集.mkv" to (null to 12.0),
+            "夜之回响 第一季 第一集.mkv" to (1 to 1.0),
+            "夜之回响 第二季 第二集.mkv" to (2 to 2.0),
+            "夜之回响 第2季 第12集.mkv" to (2 to 12.0),
+            "夜之回响 Season 2 EP03.mkv" to (2 to 3.0),
+            "夜之回响 S2E03.mkv" to (2 to 3.0)
+        )
+        cases.forEach { (filename, expected) ->
+            val metadata = VideoFilenameParser.parse(filename)!!.metadata
+            assertEquals(expected.first, metadata.season)
+            assertEquals(expected.second, metadata.episodeStart)
+        }
+    }
+
+    @Test
+    fun parsesBareNumericDecimalAndEpisodeRangesOnlyWhenTitleContextExists() {
+        val cases = listOf(
+            "夜之回响 01.mkv" to (1.0 to 1.0),
+            "夜之回响_002.mkv" to (2.0 to 2.0),
+            "夜之回响 3.5.mkv" to (3.5 to 3.5),
+            "夜之回响 1-3.mkv" to (1.0 to 3.0),
+            "夜之回响 01~03.mkv" to (1.0 to 3.0),
+            "夜之回响 第1-3集.mkv" to (1.0 to 3.0)
+        )
+        cases.forEach { (filename, expected) ->
+            val metadata = VideoFilenameParser.parse(filename)!!.metadata
+            assertEquals(expected.first, metadata.episodeStart)
+            assertEquals(expected.second, metadata.episodeEnd)
+        }
+        assertNull(VideoFilenameParser.parse("01.mkv"))
+        assertNull(VideoFilenameParser.parse("夜之回响 2024.mkv")?.metadata?.episodeStart)
+        assertNull(VideoFilenameParser.parse("夜之回响 1080p.mkv")?.metadata?.episodeStart)
+        assertNull(VideoFilenameParser.parse("夜之回响 v2.mkv")?.metadata?.episodeStart)
+    }
+
+    @Test
+    fun parsesSpecialEpisodeKinds() {
+        val cases = listOf(
+            "夜之回响 SP1.mkv" to ("SP" to 1.0),
+            "夜之回响 OVA2.mkv" to ("OVA" to 2.0),
+            "夜之回响 OAD1.mkv" to ("OAD" to 1.0),
+            "夜之回响 番外篇2.mkv" to ("番外" to 2.0),
+            "夜之回响 特别篇3.mkv" to ("特别篇" to 3.0)
+        )
+        cases.forEach { (filename, expected) ->
+            val metadata = VideoFilenameParser.parse(filename)!!.metadata
+            assertEquals("夜之回响", metadata.displayTitle)
+            assertEquals(expected.first, metadata.episodeType)
+            assertEquals(expected.second, metadata.episodeStart)
+        }
+    }
+
+    @Test
+    fun seasonOnlyMarkerIsNotMistakenForAnEpisode() {
+        val parsed = VideoFilenameParser.parse("夜之回响 第一季.mkv")!!
+        assertEquals("夜之回响", parsed.displayTitle)
+        assertEquals(1, parsed.metadata.season)
+        assertNull(parsed.metadata.episodeStart)
+    }
+
 }
