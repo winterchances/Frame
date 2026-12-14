@@ -250,7 +250,7 @@ private fun isLikelyGenericLibraryContainer(name: String): Boolean {
 }
 
 private val seriesAuxiliaryContentRegex = Regex(
-    """(?i)(?:花絮|幕后|预告|特典|番外|制作特辑|制作花絮|访谈|采访|删减片段|导演剪辑|片尾彩蛋|trailer|teaser|featurette|behind[ ._-]*the[ ._-]*scenes|making[ ._-]*of|bonus|extras|interview|deleted[ ._-]*scenes|post[ ._-]*credit|pv|ncop|nced)"""
+    """(?i)(?:预告片|花絮|幕后|预告|特典|番外|制作特辑|制作花絮|访谈|采访|删减片段|导演剪辑|片尾彩蛋|trailer|teaser|featurette|behind[ ._-]*the[ ._-]*scenes|making[ ._-]*of|bonus|extras|interview|deleted[ ._-]*scenes|post[ ._-]*credit|pv|ncop|nced)"""
 )
 
 private fun isLikelyAuxiliaryVideo(
