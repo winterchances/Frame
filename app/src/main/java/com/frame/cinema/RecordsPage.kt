@@ -50,6 +50,8 @@ internal fun RecordsPage(
     hazeState: HazeState,
     listState: LazyListState,
     pageData: RecordsPageData,
+    dataLoaded: Boolean,
+    loadingError: Boolean,
     videos: List<VideoItem>,
     hiddenVideoIds: Set<Long>,
     hiddenStandaloneReviewIds: Set<Long>,
@@ -311,7 +313,14 @@ internal fun RecordsPage(
                     }
                 }
             }
-            if (!hasRecords) {
+            if (!dataLoaded) {
+                item {
+                    EmptyHint(
+                        if (loadingError) "记录加载失败，请重新进入记录页重试" else "正在加载观影记录…"
+                    )
+                    Spacer(Modifier.height(20.dp))
+                }
+            } else if (!hasRecords) {
                 item {
                     EmptyHint("暂无观影记录，点击右上角＋新增感想")
                     Spacer(Modifier.height(20.dp))
