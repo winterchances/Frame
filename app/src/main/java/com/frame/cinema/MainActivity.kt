@@ -1145,12 +1145,23 @@ private fun FrameNativeApp(
 
     fun refresh() {
         scope.launch {
-            val includeRecords = recordsDataLoaded || page == MainPage.RECORDS
+            val includeRecords = recordsDataLoaded || recordsDataLoading || page == MainPage.RECORDS
             val recordsRequestGeneration = if (includeRecords) ++recordsDataRequestGeneration else null
-            val snapshot = libraryRefreshCoordinator.refresh(
-                repository,
-                includeRecords = includeRecords
-            ) ?: return@launch
+            val snapshot = try {
+                libraryRefreshCoordinator.refresh(
+                    repository,
+                    includeRecords = includeRecords
+                )
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (recordsRequestGeneration == recordsDataRequestGeneration) {
+                    recordsDataLoading = false
+                    recordsDataLoadError = true
+                }
+                Log.e("Frame", "Unable to refresh page snapshots", error)
+                return@launch
+            } ?: return@launch
             val storedCategories = snapshot.library.categories
             videos = snapshot.library.videos
             libraryFolderSources = snapshot.library.folderSources
