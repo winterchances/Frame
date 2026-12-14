@@ -257,6 +257,8 @@ internal fun buildRecordsPageData(
 internal class RecordsPageDataCache {
     private val _data = androidx.compose.runtime.mutableStateOf(emptyRecordsPageData())
     val data: androidx.compose.runtime.State<RecordsPageData> get() = _data
+    private val _loaded = androidx.compose.runtime.mutableStateOf(false)
+    val loaded: androidx.compose.runtime.State<Boolean> get() = _loaded
     private var generation = 0L
 
     suspend fun update(
@@ -295,6 +297,7 @@ internal class RecordsPageDataCache {
                 "projection videos=${videos.size}, completedVideos=$completedVideoCount, linkedReviewVideos=${linkedVideoIds.size}, hiddenVideoMatches=$hiddenVideoCount, reviews=${reviews.size}, movieReviews=${movieReviews.size}, hiddenStandalone=${hiddenStandaloneReviewIds.size}, videoCards=${result.recordVideosByCardId.size}, standaloneCards=${result.standaloneReviews.size}, totalCards=${result.recordItems.size}"
             )
             _data.value = result
+            _loaded.value = true
         }
     }
 }
