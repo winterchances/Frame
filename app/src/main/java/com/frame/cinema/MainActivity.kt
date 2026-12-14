@@ -27,7 +27,8 @@ import android.util.Log
 import android.util.LruCache
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -206,6 +207,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var repository: NativeLibraryRepository
     private var backgroundPlaybackAllowed = true
     private var playbackRequestGeneration = 0L
+    private val playbackScope = MainScope()
     private var appearanceMode by mutableStateOf("system")
     private val openPlayerRequest = mutableIntStateOf(0)
     private val appIconBytes: ByteArray? by lazy {
@@ -377,7 +379,7 @@ class MainActivity : ComponentActivity() {
         val requestGeneration = ++playbackRequestGeneration
         val iconBytes = appIconBytes
 
-        lifecycleScope.launch {
+        playbackScope.launch {
             data class PlaybackPreparation(
                 val item: VideoItem,
                 val folderSource: VideoFolderSource?,
@@ -504,6 +506,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        playbackScope.cancel()
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         player = null
