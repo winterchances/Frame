@@ -1,5 +1,6 @@
 package com.frame.cinema
 
+import android.os.SystemClock
 import android.content.Context
 import android.content.ContentResolver
 import android.util.Log
@@ -279,12 +280,35 @@ class NativeLibraryRepository(context: Context) {
     private var backgroundCloseScheduled = false
     private var pendingWatchTimeTotalMs = 0L
 
-    fun <T> withConsistentRead(block: () -> T): T = dataMutationLock.write {
-        if (!beginImport()) throw IllegalStateException("Repository is closed")
-        try {
-            block()
-        } finally {
-            finishImport()
+    fun <T> withConsistentRead(block: () -> T): T {
+        val requestedAt = SystemClock.elapsedRealtime()
+        return dataMutationLock.write {
+            val lockAcquiredAt = SystemClock.elapsedRealtime()
+            if (!beginImport()) throw IllegalStateException("Repository is closed")
+            try {
+                block()
+            } catch (error: Exception) {
+                FrameDiagnosticLogger.event(
+                    "repository",
+                    "consistent_read_failed",
+                    mapOf("error_type" to error.javaClass.simpleName)
+                )
+                throw error
+            } finally {
+                finishImport()
+                val totalDuration = SystemClock.elapsedRealtime() - requestedAt
+                if (totalDuration >= 200L) {
+                    FrameDiagnosticLogger.event(
+                        "repository",
+                        "slow_consistent_read",
+                        mapOf(
+                            "lock_wait_ms" to (lockAcquiredAt - requestedAt).toString(),
+                            "total_duration_ms" to totalDuration.toString(),
+                            "thread" to Thread.currentThread().name
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -1607,12 +1631,35 @@ class NativeLibraryRepository(context: Context) {
         return if (bytes > 0) String.format(Locale.getDefault(), "%.1f MB", bytes / 1048576f) else ""
     }
 
-    private inline fun <T> withMutation(block: () -> T): T = dataMutationLock.write {
-        if (!beginImport()) throw IllegalStateException("Repository is closed")
-        try {
-            block()
-        } finally {
-            finishImport()
+    private inline fun <T> withMutation(block: () -> T): T {
+        val requestedAt = SystemClock.elapsedRealtime()
+        return dataMutationLock.write {
+            val lockAcquiredAt = SystemClock.elapsedRealtime()
+            if (!beginImport()) throw IllegalStateException("Repository is closed")
+            try {
+                block()
+            } catch (error: Exception) {
+                FrameDiagnosticLogger.event(
+                    "repository",
+                    "mutation_failed",
+                    mapOf("error_type" to error.javaClass.simpleName)
+                )
+                throw error
+            } finally {
+                finishImport()
+                val totalDuration = SystemClock.elapsedRealtime() - requestedAt
+                if (totalDuration >= 200L) {
+                    FrameDiagnosticLogger.event(
+                        "repository",
+                        "slow_mutation",
+                        mapOf(
+                            "lock_wait_ms" to (lockAcquiredAt - requestedAt).toString(),
+                            "total_duration_ms" to totalDuration.toString(),
+                            "thread" to Thread.currentThread().name
+                        )
+                    )
+                }
+            }
         }
     }
 
