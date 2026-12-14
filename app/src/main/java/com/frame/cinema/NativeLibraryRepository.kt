@@ -248,7 +248,8 @@ internal fun findExistingVideoForImport(
 internal data class NativeLibraryRecordsSnapshot(
     val videos: List<VideoItem>,
     val reviews: List<ReviewEntry>,
-    val movieReviews: List<MovieReviewEntry>
+    val movieReviews: List<MovieReviewEntry>,
+    val folderSources: Map<Long, VideoFolderSource>
 )
 
 data class NativeLibraryImportResult(
@@ -288,6 +289,7 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun videos(): List<VideoItem> = store.libraryVideos()
+    fun videosByIds(ids: Collection<Long>): List<VideoItem> = store.videosByIds(ids)
     fun videoById(id: Long): VideoItem? = store.videoById(id)
     fun backupVideos(): List<VideoItem> = store.allVideos()
     fun reviews(): List<ReviewEntry> = store.allReviews()
@@ -362,10 +364,13 @@ class NativeLibraryRepository(context: Context) {
      * consistent database view.
      */
     internal fun loadRecordsPageSnapshot(): NativeLibraryRecordsSnapshot = withConsistentRead {
+        val videos = store.allVideos()
         NativeLibraryRecordsSnapshot(
-            videos = store.allVideos(),
+            videos = videos,
             reviews = store.allReviews(),
-            movieReviews = store.allMovieReviews()
+            movieReviews = store.allMovieReviews(),
+            folderSources = store.folderSources(videos.map { it.id })
+                .associate { it.videoId to it.source }
         )
     }
 
@@ -811,7 +816,7 @@ class NativeLibraryRepository(context: Context) {
                         if (categoryChanged) {
                             store.updateMetadata(current.copy(category = nextCategory))
                         }
-                        if (shouldRestore || categoryChanged) {
+                        if (shouldRestore || categoryChanged || source != null) {
                             current.copy(
                                 isInLibrary = if (shouldRestore) true else current.isInLibrary,
                                 fileDeleted = if (shouldRestore) false else current.fileDeleted,
