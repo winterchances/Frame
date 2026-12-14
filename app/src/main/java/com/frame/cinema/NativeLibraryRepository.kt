@@ -388,6 +388,9 @@ class NativeLibraryRepository(context: Context) {
         return store.allWatchTimes()
     }
     fun backupFolderSources(): List<BackupFolderSource> = store.allFolderSources()
+    fun folderSources(videoIds: Collection<Long>): List<BackupFolderSource> = store.folderSources(videoIds)
+    fun videosWithRecords(): List<VideoItem> = store.videosWithRecords()
+    fun videoFolderSource(videoId: Long): VideoFolderSource? = store.videoFolderSource(videoId)
     fun backupSubtitlePreferences(): List<BackupSubtitlePreference> = store.allSubtitlePreferences()
     fun backupSubtitleTracks(): List<BackupSubtitleTrack> = store.allSubtitleTracks()
 
