@@ -123,11 +123,18 @@ internal class LibrarySeriesGroupingCache(
 
         if (!ownsComputation) {
             val sharedTemplates = pendingOrCached.join()
-            return if (requestId == null || isCurrentRequest(requestId)) {
-                rebind(videos, sharedTemplates)
-            } else {
-                emptyList()
+            val accepted = synchronized(this) {
+                if (requestId != null && requestGeneration != requestId) {
+                    false
+                } else {
+                    if (requestId != null && previousInput != input) {
+                        previousInput = input
+                        templates = sharedTemplates
+                    }
+                    true
+                }
             }
+            return if (accepted) rebind(videos, sharedTemplates) else emptyList()
         }
 
         try {
