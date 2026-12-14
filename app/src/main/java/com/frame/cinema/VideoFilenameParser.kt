@@ -188,7 +188,10 @@ private fun formatEpisodeBadge(metadata: ParsedFilenameMetadata?): String? {
     val startText = formatEpisodeNumber(start)
     val endText = end?.let(::formatEpisodeNumber)
     val episode = if (end != null && end != start) "EP$startText-$endText" else "EP$startText"
-    val typedEpisode = resolved.episodeType?.let { "$it$startText" } ?: episode
+    val typedEpisode = resolved.episodeType?.let {
+        val number = if (end != null && end != start) "$startText-$endText" else startText
+        "$it$number"
+    } ?: episode
     return resolved.season?.takeIf { it > 0 }?.let { "S$it $typedEpisode" } ?: typedEpisode
 }
 
