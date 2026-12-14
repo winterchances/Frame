@@ -1046,10 +1046,6 @@ private fun FrameNativeApp(
         applyFolderSourceUpdates(ids, loadedSources)
     }
 
-    fun refreshFolderSources(videoIds: Collection<Long>) {
-        scope.launch { updateFolderSources(videoIds) }
-    }
-
     fun refreshVideo(videoId: Long, refreshWatchTime: Boolean = false) {
         scope.launch {
             val (latestVideo, latestSource, latestWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
