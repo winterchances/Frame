@@ -319,6 +319,14 @@ object VideoFilenameParser {
         return match.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toIntOrNull()
     }
 
+    /** Recognizes filenames that consist only of a season label, such as 第一季 or Season 2. */
+    internal fun standaloneSeasonNumber(fileName: String): Int? {
+        val baseName = extensionRegex.replace(fileName.trim(), "")
+        val normalized = normalizeChineseNumberMarkers(baseName).trim()
+        val match = seasonPattern.matchEntire(normalized) ?: return null
+        return match.groupValues.drop(1).firstOrNull { it.isNotBlank() }?.toIntOrNull()
+    }
+
     private fun hasBilingualTitleParts(value: String): Boolean {
         val parts = splitTitle(value) ?: return false
         return !parts.first.isNullOrBlank() && !parts.second.isNullOrBlank()

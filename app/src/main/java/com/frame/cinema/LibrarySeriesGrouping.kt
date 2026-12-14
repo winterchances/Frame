@@ -96,7 +96,13 @@ internal fun groupLibraryDisplayItems(
             )
         }
         val recognizedEpisodeCount = episodeMetadataByVideoId.values.count { it?.episodeStart != null }
-        if (recognizedEpisodeCount < 2) return@mapNotNull null
+        val standaloneSeasons = entries.mapNotNull { video ->
+            val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+            VideoFilenameParser.standaloneSeasonNumber(sourceName)
+        }
+        val isSeasonOnlyCollection = standaloneSeasons.size == entries.size &&
+            standaloneSeasons.distinct().size >= 2
+        if (recognizedEpisodeCount < 2 && !isSeasonOnlyCollection) return@mapNotNull null
 
         // Explicit episode filenames from different works prevent grouping.
         // Unnumbered extras are ignored here so their own names cannot split a work.

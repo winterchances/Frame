@@ -529,6 +529,47 @@ class LibrarySeriesGroupingTest {
 
 
     @Test
+    fun groupsStandaloneSeasonFilesInTheSameWorkFolder() {
+        val videos = listOf(
+            VideoItem(1L, "content://video/1", "第一季.mp4", size = "", date = "", addedAt = 1L),
+            VideoItem(2L, "content://video/2", "第二季.mp4", size = "", date = "", addedAt = 2L)
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://library", "去月球")
+        }
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals("去月球", series.title)
+        assertEquals(listOf(1L, 2L), series.videos.map { it.id })
+    }
+
+    @Test
+    fun doesNotGroupRepeatedStandaloneSeasonLabelsOrUnrelatedFolderFiles() {
+        val repeatedSeason = listOf(
+            VideoItem(1L, "content://video/1", "第一季.mp4", size = "", date = "", addedAt = 1L),
+            VideoItem(2L, "content://video/2", "第一季-备份.mp4", size = "", date = "", addedAt = 2L)
+        )
+        val repeatedSources = repeatedSeason.associate {
+            it.id to VideoFolderSource("tree://library", "去月球")
+        }
+        val repeatedResult = groupLibraryDisplayItems(repeatedSeason, repeatedSources)
+        assertTrue(repeatedResult.all { it is LibraryDisplayItem.Single })
+
+        val unrelated = listOf(
+            VideoItem(3L, "content://video/3", "预告片.mp4", size = "", date = "", addedAt = 3L),
+            VideoItem(4L, "content://video/4", "幕后花絮.mp4", size = "", date = "", addedAt = 4L)
+        )
+        val unrelatedSources = unrelated.associate {
+            it.id to VideoFolderSource("tree://library", "去月球")
+        }
+        val unrelatedResult = groupLibraryDisplayItems(unrelated, unrelatedSources)
+        assertTrue(unrelatedResult.all { it is LibraryDisplayItem.Single })
+    }
+
+    @Test
     fun groupsBareNumericFilesAcrossChineseSeasonFoldersAndKeepsSeasonOrder() {
         val videos = listOf(
             VideoItem(1L, "content://video/1", "02.mkv", size = "", date = "", addedAt = 1L),
