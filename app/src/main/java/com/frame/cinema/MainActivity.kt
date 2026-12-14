@@ -377,19 +377,18 @@ class MainActivity : ComponentActivity() {
         val item = repository.videoById(requestedItem.id) ?: requestedItem
         if (item.fileDeleted) return
         val iconBytes = appIconBytes
-        val playbackVideos = repository.backupVideos()
-        val playbackFolderSources = repository.backupFolderSources().associate { it.videoId to it.source }
-        val playbackIdentity = recordWorkIdentities(playbackVideos, playbackFolderSources)[item.id]
+        val playbackFolderSource = repository.videoFolderSource(item.id)
+        val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
         val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
         val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
         val englishNotificationTitle = parsedNotificationTitle?.englishTitle
-        val isFolderEpisode = playbackIdentity?.isEpisode == true &&
-            playbackFolderSources.containsKey(item.id) &&
+        val isFolderEpisode = playbackIdentity.isEpisode &&
+            playbackFolderSource != null &&
             playbackIdentity.title.isNotBlank()
-        val notificationTitle = if (isFolderEpisode) playbackIdentity!!.title
+        val notificationTitle = if (isFolderEpisode) playbackIdentity.title
             else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
             else item.name
-        val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item, playbackIdentity?.title) else null
+        val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item, playbackIdentity.title) else null
         val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
         if (isFolderEpisode && !notificationEpisode.isNullOrBlank()) {
             metadataBuilder.setSubtitle(notificationEpisode)
@@ -400,14 +399,15 @@ class MainActivity : ComponentActivity() {
             metadataBuilder.setArtworkData(iconBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         }
         val subtitlePreference = repository.subtitlePreference(item.id)
-        val matchedSubtitles = repository.findSiblingSubtitles(item.id, item.name)
+        val matchedSubtitles = if (subtitlePreference.enabled && subtitlePreference.selectedUri == null) {
+            repository.findSiblingSubtitles(item.id, item.name)
+        } else emptyList()
         val selectedSubtitle = subtitlePreference.selectedUri?.let { saved ->
-            matchedSubtitles.firstOrNull { it.first.toString() == saved }
-                ?: runCatching {
-                    val uri = Uri.parse(saved)
-                    val name = uri.lastPathSegment?.substringAfterLast('/') ?: "外部字幕"
-                    uri to name
-                }.getOrNull()
+            runCatching {
+                val uri = Uri.parse(saved)
+                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "外部字幕"
+                uri to name
+            }.getOrNull()
         } ?: if (subtitlePreference.enabled) matchedSubtitles.firstOrNull() else null
         val readableSubtitle = selectedSubtitle?.takeIf { candidate ->
             runCatching {
@@ -593,8 +593,9 @@ private fun FrameNativeApp(
         if (page == MainPage.LIBRARY) {
             val requestedRevision = folderSourcesRevision
             try {
+                val libraryVideoIds = withContext(Dispatchers.IO) { repository.videos().map { it.id } }
                 val loadedSources = withContext(Dispatchers.IO) {
-                    repository.backupFolderSources().associate { it.videoId to it.source }
+                    repository.folderSources(libraryVideoIds).associate { it.videoId to it.source }
                 }
                 libraryFolderSources = loadedSources
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -708,7 +709,7 @@ private fun FrameNativeApp(
         if (page != MainPage.RECORDS || recordsDataLoaded) return@LaunchedEffect
         val snapshot = libraryRefreshCoordinator.loadRecords(repository)
         recordFolderSources = withContext(Dispatchers.IO) {
-            repository.backupFolderSources().associate { it.videoId to it.source }
+            repository.folderSources(snapshot.videos.map { it.id }).associate { it.videoId to it.source }
         }
         recordVideos = snapshot.videos
         reviewEntries = snapshot.reviews
@@ -1098,11 +1099,11 @@ private fun FrameNativeApp(
             val candidates = if (recordsDataLoaded) {
                 recordVideos
             } else {
-                withContext(Dispatchers.IO) { repository.backupVideos() }
+                withContext(Dispatchers.IO) { repository.videosWithRecords() }
             }
             val folderSources = if (recordsDataLoaded) recordFolderSources else {
                 withContext(Dispatchers.IO) {
-                    repository.backupFolderSources().associate { it.videoId to it.source }
+                    repository.folderSources(candidates.map { it.id }).associate { it.videoId to it.source }
                 }
             }
             val identities = recordWorkIdentities(candidates, folderSources)
