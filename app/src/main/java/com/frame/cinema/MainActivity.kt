@@ -1041,7 +1041,9 @@ private fun FrameNativeApp(
         val ids = videoIds.distinct()
         if (ids.isEmpty()) return
         val loadedSources = withContext(Dispatchers.IO) {
-            repository.folderSources(ids).associate { it.videoId to it.source }
+            repository.withConsistentRead {
+                repository.folderSources(ids).associate { it.videoId to it.source }
+            }
         }
         applyFolderSourceUpdates(ids, loadedSources)
     }
@@ -1049,11 +1051,13 @@ private fun FrameNativeApp(
     fun refreshVideo(videoId: Long, refreshWatchTime: Boolean = false) {
         scope.launch {
             val (latestVideo, latestSource, latestWeeklyWatchTimeMs) = withContext(Dispatchers.IO) {
-                Triple(
-                    repository.videoById(videoId),
-                    repository.videoFolderSource(videoId),
-                    if (refreshWatchTime) repository.weeklyWatchTimeMs() else null
-                )
+                repository.withConsistentRead {
+                    Triple(
+                        repository.videoById(videoId),
+                        repository.videoFolderSource(videoId),
+                        if (refreshWatchTime) repository.weeklyWatchTimeMs() else null
+                    )
+                }
             }
             applyFolderSourceUpdates(
                 listOf(videoId),
@@ -1103,7 +1107,10 @@ private fun FrameNativeApp(
         val ids = videoIds.distinct()
         scope.launch {
             val (updated, loadedSources) = withContext(Dispatchers.IO) {
-                repository.videosByIds(ids) to repository.folderSources(ids).associate { it.videoId to it.source }
+                repository.withConsistentRead {
+                    repository.videosByIds(ids) to repository.folderSources(ids)
+                        .associate { it.videoId to it.source }
+                }
             }
             applyCachedVideoUpdates(updated)
             applyFolderSourceUpdates(ids, loadedSources)
