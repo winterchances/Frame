@@ -306,6 +306,21 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             arrayOf(id.toString())
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toVideoItem() else null }
 
+    @Synchronized fun videosByIds(ids: Collection<Long>): List<VideoItem> {
+        if (ids.isEmpty()) return emptyList()
+        return ids.distinct().chunked(900).flatMap { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            readableDatabase.rawQuery(
+                "SELECT * FROM videos WHERE id IN ($placeholders) ORDER BY added_at DESC",
+                chunk.map(Long::toString).toTypedArray()
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.toVideoItem())
+                }
+            }
+        }
+    }
+
     @Synchronized fun allVideos(): List<VideoItem> = readableDatabase.rawQuery(
         "SELECT * FROM videos ORDER BY added_at DESC", null
     ).use { cursor ->
