@@ -11,7 +11,7 @@ internal data class RecordWorkIdentity(
 
 private data class RecordFolderWorkKey(val treeUri: String, val relativePath: String)
 
-private val recordSeriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\\s*\\d*|第?\\s*\\d+\\s*季|s\\d{1,2})""")
+private val recordSeriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")
 private val recordIdentityWhitespaceRegex = Regex("\\s+")
 
 /** Derives record-card identities from the same folder/title grouping used by the library. */
@@ -93,7 +93,7 @@ internal fun recordWorkVideoIds(
 
 private fun recordFolderWorkKey(source: VideoFolderSource): RecordFolderWorkKey? {
     val segments = source.relativePath
-        .replace('\\\\', '/')
+        .replace('\\', '/')
         .split('/')
         .filter { it.isNotBlank() }
         .toMutableList()
@@ -130,7 +130,7 @@ internal fun recordWorkIdentity(
 
 private fun isRecordSeriesSubfolder(name: String): Boolean {
     val normalized = Normalizer.normalize(name, Normalizer.Form.NFKC).lowercase(Locale.ROOT).trim()
-    return normalized.matches(Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*\d+\s*季|s\d{1,2})""")) ||
+    return normalized.matches(recordSeriesSubfolderRegex) ||
         normalized in setOf("extras", "extra", "bonus", "specials", "special", "trailer", "trailers", "番外", "番外篇", "特别篇", "特典", "花絮", "预告", "预告片", "幕后", "sp", "ova", "ncop", "nced")
 }
 
