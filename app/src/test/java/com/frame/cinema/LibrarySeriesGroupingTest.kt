@@ -399,6 +399,32 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun playbackIdentityUsesOnlySelectedEpisodeFolderProvenance() {
+        val episode = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
+        val source = VideoFolderSource("tree://library", "作品集/夜之回响/Season 1")
+
+        val identity = recordWorkIdentity(episode, source)
+
+        assertTrue(identity.isEpisode)
+        assertEquals("夜之回响", identity.title)
+        assertEquals("folder:tree://library:作品集/夜之回响", identity.key)
+    }
+
+    @Test
+    fun playbackIdentityDoesNotTreatNonEpisodeFolderVideoAsSeriesEpisode() {
+        val movie = VideoItem(
+            id = 1L, uri = "content://video/1", name = "Arrival (2016).mp4",
+            size = "", date = "", addedAt = 1L
+        )
+        val source = VideoFolderSource("tree://library", "电影/Arrival")
+
+        val identity = recordWorkIdentity(movie, source)
+
+        assertTrue(!identity.isEpisode)
+        assertEquals("video:1", identity.key)
+    }
+
+    @Test
     fun newlyScannedEpisodeInheritsCategoryFromItsSeriesNotJustItsFolder() {
         val sharedSource = VideoFolderSource("tree://library", "下载")
         val existingVideos = listOf(
