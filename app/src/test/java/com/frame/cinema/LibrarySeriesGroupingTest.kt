@@ -529,10 +529,12 @@ class LibrarySeriesGroupingTest {
 
 
     @Test
-    fun groupsStandaloneSeasonFilesInTheSameWorkFolder() {
+    fun groupsStandaloneSeasonFilesAndAuxiliaryVideosInTheSameWorkFolder() {
         val videos = listOf(
             VideoItem(1L, "content://video/1", "第一季.mp4", size = "", date = "", addedAt = 1L),
-            VideoItem(2L, "content://video/2", "第二季.mp4", size = "", date = "", addedAt = 2L)
+            VideoItem(2L, "content://video/2", "第二季.mp4", size = "", date = "", addedAt = 2L),
+            VideoItem(3L, "content://video/3", "幕后花絮.mp4", size = "", date = "", addedAt = 3L),
+            VideoItem(4L, "content://video/4", "预告片.mp4", size = "", date = "", addedAt = 4L)
         )
         val sources = videos.associate {
             it.id to VideoFolderSource("tree://library", "去月球")
@@ -543,7 +545,28 @@ class LibrarySeriesGroupingTest {
         assertEquals(1, result.size)
         val series = result.single() as LibraryDisplayItem.Series
         assertEquals("去月球", series.title)
-        assertEquals(listOf(1L, 2L), series.videos.map { it.id })
+        assertEquals(listOf(1L, 2L, 3L, 4L), series.videos.map { it.id })
+    }
+
+    @Test
+    fun keepsClearlyDifferentWorkAsSingleBesideSeasonAnchoredFolderGroup() {
+        val videos = listOf(
+            VideoItem(1L, "content://video/1", "第一季.mp4", size = "", date = "", addedAt = 1L),
+            VideoItem(2L, "content://video/2", "第二季.mp4", size = "", date = "", addedAt = 2L),
+            VideoItem(3L, "content://video/3", "幕后花絮.mp4", size = "", date = "", addedAt = 3L),
+            VideoItem(4L, "content://video/4", "另一部电影 (2016).mp4", size = "", date = "", addedAt = 4L)
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://library", "去月球")
+        }
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(2, result.size)
+        val series = result.filterIsInstance<LibraryDisplayItem.Series>().single()
+        assertEquals(listOf(1L, 2L, 3L), series.videos.map { it.id })
+        val unrelated = result.filterIsInstance<LibraryDisplayItem.Single>().single()
+        assertEquals(4L, unrelated.video.id)
     }
 
     @Test

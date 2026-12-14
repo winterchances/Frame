@@ -96,16 +96,19 @@ internal fun groupLibraryDisplayItems(
             )
         }
         val recognizedEpisodeCount = episodeMetadataByVideoId.values.count { it?.episodeStart != null }
-        val standaloneSeasons = entries.mapNotNull { video ->
+        val standaloneSeasonByVideoId = entries.associate { video ->
             val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-            VideoFilenameParser.standaloneSeasonNumber(sourceName)
+            video.id to VideoFilenameParser.standaloneSeasonNumber(sourceName)
         }
-        val isSeasonOnlyCollection = standaloneSeasons.size == entries.size &&
-            standaloneSeasons.distinct().size >= 2
-        if (recognizedEpisodeCount < 2 && !isSeasonOnlyCollection) return@mapNotNull null
+        val distinctStandaloneSeasons = standaloneSeasonByVideoId.values.filterNotNull().distinct()
+        // Two different standalone season labels establish the work folder.
+        // Other files in the same folder are evaluated separately below.
+        val isSeasonAnchoredCollection = distinctStandaloneSeasons.size >= 2
+        if (recognizedEpisodeCount < 2 && !isSeasonAnchoredCollection) return@mapNotNull null
 
-        // Explicit episode filenames from different works prevent grouping.
-        // Unnumbered extras are ignored here so their own names cannot split a work.
+        // Explicit episode filenames from different works prevent ordinary
+        // episode-based folder grouping. Season-anchored folders instead use
+        // the directory title to separate foreign works from extras.
         val parsedWorkTitles = entries.mapNotNull { video ->
             sourceMetadataByVideoId[video.id]
                 ?.takeIf { it.episodeStart != null }
@@ -113,7 +116,7 @@ internal fun groupLibraryDisplayItems(
                 ?.takeIf { it.isNotBlank() }
                 ?.let(::normalizeSeriesTitle)
         }.distinct()
-        if (parsedWorkTitles.size > 1) return@mapNotNull null
+        if (parsedWorkTitles.size > 1 && !isSeasonAnchoredCollection) return@mapNotNull null
 
         // At a single directory level, an EP-only collection has no evidence
         // distinguishing a work folder from a production-group folder.
@@ -124,7 +127,23 @@ internal fun groupLibraryDisplayItems(
             parsedWorkTitles.isEmpty()
         ) return@mapNotNull null
 
-        val ordered = entries.sortedWith(
+        val groupedEntries = if (isSeasonAnchoredCollection) {
+            val normalizedDirectoryTitle = normalizeSeriesTitle(directoryTitle)
+            entries.filter { video ->
+                val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+                val parsedTitle = sourceMetadataByVideoId[video.id]?.displayTitle
+                    ?.takeIf { it.isNotBlank() }
+                standaloneSeasonByVideoId[video.id] != null ||
+                    isLikelyAuxiliaryVideo(sourceName) ||
+                    parsedTitle == null ||
+                    normalizeSeriesTitle(parsedTitle) == normalizedDirectoryTitle
+            }
+        } else {
+            entries
+        }
+        if (groupedEntries.size < 2) return@mapNotNull null
+
+        val ordered = groupedEntries.sortedWith(
             compareBy<VideoItem> { episodeMetadataByVideoId[it.id]?.season ?: 1 }
                 .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
                 .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
@@ -229,6 +248,13 @@ private fun isLikelyGenericLibraryContainer(name: String): Boolean {
         "storage", "internalstorage"
     ) || listOf("电影", "影片", "视频", "下载", "媒体").any(normalized::contains)
 }
+
+private val seriesAuxiliaryContentRegex = Regex(
+    """(?i)(?:花絮|幕后|预告|特典|番外|制作特辑|制作花絮|访谈|采访|删减片段|导演剪辑|片尾彩蛋|trailer|teaser|featurette|behind[ ._-]*the[ ._-]*scenes|making[ ._-]*of|bonus|extras|interview|deleted[ ._-]*scenes|post[ ._-]*credit|pv|ncop|nced)"""
+)
+
+private fun isLikelyAuxiliaryVideo(fileName: String): Boolean =
+    seriesAuxiliaryContentRegex.containsMatchIn(fileName)
 
 private fun isSeriesSubfolder(name: String): Boolean {
     val normalized = normalizeSeriesTitle(name)
