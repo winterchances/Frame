@@ -235,7 +235,7 @@ internal fun LibrarySeriesDrawer(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        episodeDrawerTitle(video),
+                                        episodeDrawerTitle(video, currentSeries.title),
                                         modifier = Modifier.weight(1f),
                                         color = MainText,
                                         fontSize = 15.sp,
