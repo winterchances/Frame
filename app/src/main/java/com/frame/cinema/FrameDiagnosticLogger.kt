@@ -5,7 +5,6 @@ import android.net.Uri
 import android.util.Log
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -23,6 +22,7 @@ internal object FrameDiagnosticLogger {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_DETAILED = "detailed"
     private const val MAX_FILE_BYTES = 2L * 1024L * 1024L
+    private const val MAX_CRASH_FILE_BYTES = 1024L * 1024L
     private const val MAX_FILES = 5
     private const val TAG = "FrameDiag"
 
@@ -49,7 +49,12 @@ internal object FrameDiagnosticLogger {
             val previous = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, error ->
                 writeCrashSynchronously(thread, error)
-                previous?.uncaughtException(thread, error)
+                if (previous != null) {
+                    previous.uncaughtException(thread, error)
+                } else {
+                    android.os.Process.killProcess(android.os.Process.myPid())
+                    kotlin.system.exitProcess(10)
+                }
             }
             handlerInstalled = true
         }
@@ -63,7 +68,11 @@ internal object FrameDiagnosticLogger {
         enabled = value
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_ENABLED, value).apply()
-        if (!value) detailed = false
+        if (!value) {
+            detailed = false
+            context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_DETAILED, false).apply()
+        }
     }
 
     fun setDetailedEnabled(context: Context, value: Boolean) {
@@ -93,10 +102,11 @@ internal object FrameDiagnosticLogger {
     }
 
     fun exportTo(context: Context, destination: Uri) {
+        writer.submit { }.get(5, TimeUnit.SECONDS)
         val directory = logDirectory(context.applicationContext)
         synchronized(fileLock) {
             val files = directory.listFiles()
-                ?.filter { it.isFile && (it.name.endsWith(".jsonl") || it.name == "crash.log") }
+                ?.filter { it.isFile && (it.name.endsWith(".jsonl") || it.name.startsWith("crash")) }
                 ?.sortedBy { it.name }
                 .orEmpty()
             val output = context.contentResolver.openOutputStream(destination)
@@ -139,7 +149,12 @@ internal object FrameDiagnosticLogger {
         runCatching {
             synchronized(fileLock) {
                 val directory = logDirectory(context)
-                File(directory, "crash.log").appendText(
+                val crashFile = File(directory, "crash.log")
+                if (crashFile.exists() && crashFile.length() > MAX_CRASH_FILE_BYTES) {
+                    File(directory, "crash.previous.log").delete()
+                    crashFile.renameTo(File(directory, "crash.previous.log"))
+                }
+                crashFile.appendText(
                     buildString {
                         append("time=").append(System.currentTimeMillis()).append('\n')
                         append("thread=").append(thread.name).append('\n')
