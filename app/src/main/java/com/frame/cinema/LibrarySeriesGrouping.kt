@@ -197,7 +197,7 @@ private fun folderEpisodeMetadata(
     val parsed = episodeMetadataForVideo(video)?.takeIf { it.episodeStart != null }
         ?: run {
             val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
-            VideoFilenameParser.parse("$directoryTitle $sourceName")?.metadata
+            VideoFilenameParser.parseWithWorkTitle(sourceName, directoryTitle)?.metadata
         }
     return parsed?.let { metadata ->
         if (metadata.season == null && folderSeason != null) metadata.copy(season = folderSeason)
