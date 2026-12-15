@@ -1020,9 +1020,9 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
-        // Include the selected root folder in provenance so selecting a
-        // work folder itself (rather than its parent) still identifies that work.
-        collect(root, root.name.orEmpty())
+        // Store paths relative to the selected tree root, matching
+        // registerVideoFolderSource(), deleteFolderVideo() and subtitle lookup.
+        collect(root, "")
         return importUris(files, onMetadataReady, folderSources)
     }
 
