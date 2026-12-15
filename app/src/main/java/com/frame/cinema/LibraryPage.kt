@@ -679,7 +679,7 @@ internal fun LibraryBatchActionBar(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
                         Text(
-                            "合并为手动合集",
+                            "合并为合集",
                             modifier = Modifier.fillMaxWidth(),
                             color = MainText,
                             fontSize = 20.sp,
@@ -701,7 +701,7 @@ internal fun LibraryBatchActionBar(
                             textStyle = TextStyle(color = MainText, fontSize = 16.sp),
                             modifier = Modifier.fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
+                                .background(Color.White)
                                 .padding(horizontal = 14.dp, vertical = 13.dp),
                             decorationBox = { inner ->
                                 if (mergeTitle.isBlank()) {
@@ -710,6 +710,7 @@ internal fun LibraryBatchActionBar(
                                 inner()
                             }
                         )
+                        Spacer(Modifier.height(12.dp))
                         SheetActionPair(
                             confirmText = "确认合并",
                             confirmOnRight = true,
