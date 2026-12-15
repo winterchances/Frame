@@ -3099,7 +3099,18 @@ private fun FrameNativeApp(
                             replaceVideoPicker.launch(arrayOf("video/*"))
                         }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingSeriesTitleRenameKey = null; pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
-                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
+                        ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
+                            if (contextMenuFromRecords && contextMenuGroupVideos.size > 1) {
+                                val identityKey = recordsPageData?.recordIdentityKeysByCardId?.get(video.id)
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: "title:${normalizeSeriesTitle(libraryEpisodeWorkTitle(video))}"
+                                val title = seriesTitleOverrides[identityKey]?.takeIf { it.isNotBlank() }
+                                    ?: libraryEpisodeWorkTitle(video)
+                                openSeriesDetails(LibraryDisplayItem.Series(title, contextMenuGroupVideos, identityKey))
+                            } else {
+                                openVideoDetails(video, contextMenuGroupVideos)
+                            }
+                        }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
                             val removedId = video.id
