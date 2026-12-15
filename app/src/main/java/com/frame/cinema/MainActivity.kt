@@ -913,13 +913,15 @@ private fun FrameNativeApp(
     }
     val sortedLibraryVideos = sortedLibraryState.first
     val librarySortReady = sortedLibraryState.second
-    val seriesTitleByVideoId = rememberLibrarySeriesTitleMap(
+    val librarySeriesProjection = rememberLibrarySeriesProjection(
         videos = sortedLibraryVideos,
         folderSources = libraryFolderSources,
         enabled = libraryVideosLoaded && libraryFolderSourcesLoaded && librarySortReady,
         manualGroups = manualSeriesGroups,
         titleOverrides = seriesTitleOverrides
     )
+    val seriesTitleByVideoId = librarySeriesProjection.titleByVideoId
+    val seriesItemsForSearch = librarySeriesProjection.seriesItems
     var allowBackground by remember { mutableStateOf(true) }
     var keepAwake by remember { mutableStateOf(true) }
     val preferences = remember { context.getSharedPreferences("frame_preferences", android.content.Context.MODE_PRIVATE) }
@@ -3493,18 +3495,27 @@ if (playing == null) {
                             },
                             textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, color = MainText)
                         )
-                        val searchResults = remember(search, videos) {
-                            val query = search.trim()
-                            if (query.isBlank()) emptyList()
-                            else videos.asSequence()
-                                .filter { matchesVideoLibrarySearch(it, query) }
-                                .distinctBy { it.id }
-                                .take(30)
-                                .toList()
+                        val searchResults = remember(search, videos, seriesItemsForSearch, seriesTitleByVideoId) {
+                            buildLibrarySearchResults(
+                                query = search,
+                                videos = videos,
+                                seriesItems = seriesItemsForSearch,
+                                seriesTitleByVideoId = seriesTitleByVideoId
+                            )
                         }
-                        searchResults.forEach { video ->
-                            key(video.id) {
-                                var searchCardBounds by remember(video.id) { mutableStateOf(Rect.Zero) }
+                        searchResults.forEach { result ->
+                            val video = when (result) {
+                                is LibrarySearchResult.Series -> result.series.allVideos.firstOrNull()
+                                is LibrarySearchResult.Video -> result.video
+                            } ?: return@forEach
+                            val series = (result as? LibrarySearchResult.Series)?.series
+                            val displayTitle = series?.title ?: (result as? LibrarySearchResult.Video)?.seriesTitle ?: video.name
+                            val episodeSubtitle = when (result) {
+                                is LibrarySearchResult.Series -> "共 ${result.series.allVideos.size} 个视频"
+                                is LibrarySearchResult.Video -> result.seriesTitle?.let { episodeCardSubtitleText(video, it) }
+                            }
+                            key(result.stableKey) {
+                                var searchCardBounds by remember(result.stableKey) { mutableStateOf(Rect.Zero) }
                                 AnimatedVisibility(
                                     visible = true,
                                     enter = fadeIn(tween(260, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, .2f, 1f))) +
@@ -3515,24 +3526,42 @@ if (playing == null) {
                                             .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                             .clip(RoundedCornerShape(16.dp))
                                             .onGloballyPositioned { searchCardBounds = it.boundsInRoot() }
-                                            .pointerInput(video.id) {
+                                            .pointerInput(result.stableKey) {
                                                 detectTapGestures(
                                                     onTap = {
-                                                        selected = video
-                                                        sheet = SheetType.NONE
-                                                        sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
-                                                        playVideo(video)
+                                                        if (series != null) {
+                                                            page = MainPage.LIBRARY
+                                                            selectedLibrarySeries = series.copy(videos = series.allVideos)
+                                                            showCategoryDrawer = false
+                                                            sheet = SheetType.NONE
+                                                            sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
+                                                        } else {
+                                                            selected = video
+                                                            sheet = SheetType.NONE
+                                                            sheetVisibility = androidx.compose.animation.core.MutableTransitionState(false)
+                                                            playVideo(video)
+                                                        }
                                                     },
                                                     onLongPress = {
                                                         if (searchCardBounds != Rect.Zero) {
+                                                            if (series != null) {
+                                                                val fullSeries = series.copy(videos = series.allVideos)
+                                                                contextMenuSeries = fullSeries
+                                                                contextMenuFromSeriesCard = true
+                                                                contextMenuGroupVideos = fullSeries.allVideos
+                                                            } else {
+                                                                contextMenuSeries = null
+                                                                contextMenuFromSeriesCard = false
+                                                                contextMenuGroupVideos = emptyList()
+                                                            }
                                                             selected = video
                                                             pendingStandaloneRenameId = null
+                                                            pendingSeriesTitleRenameKey = null
                                                             contextMenuStandaloneEntry = null
                                                             contextMenuFromRecords = false
                                                             contextMenuFromSearchResults = true
                                                             contextMenuNavigationBounds = null
                                                             contextMenuFabBounds = null
-                                                            contextMenuGroupVideos = emptyList()
                                                             contextMenuRecordVideoBounds = null
                                                             contextMenuVideo = video
                                                             contextMenuBounds = searchCardBounds
@@ -3562,7 +3591,7 @@ if (playing == null) {
                                             }
                                             Column(Modifier.weight(1f)) {
                                                 VideoCardTitleWithEnglishFallback(
-                                                    video.name,
+                                                    displayTitle,
                                                     color = MainText,
                                                     fontSize = 16.sp,
                                                     englishFontSize = 14.sp,
@@ -3573,7 +3602,18 @@ if (playing == null) {
                                                     showEnglish = true,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
-                                                val matchingDetailValues = videoLibraryDetailDisplayValues(video)
+                                                if (!episodeSubtitle.isNullOrBlank()) {
+                                                    Text(
+                                                        episodeSubtitle,
+                                                        color = MutedText,
+                                                        fontSize = 11.sp,
+                                                        lineHeight = 16.sp,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                        modifier = Modifier.padding(top = 2.dp)
+                                                    )
+                                                }
+                                                val matchingDetailValues = if (series == null) videoLibraryDetailDisplayValues(video) else emptyList()
                                                 if (matchingDetailValues.isNotEmpty()) {
                                                     Text(
                                                         matchingDetailValues.joinToString(" · "),
@@ -3582,7 +3622,7 @@ if (playing == null) {
                                                         lineHeight = 19.sp,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
-                                                        modifier = Modifier.padding(top = 3.dp)
+                                                        modifier = Modifier.padding(top = if (episodeSubtitle == null) 3.dp else 2.dp)
                                                     )
                                                 }
                                             }

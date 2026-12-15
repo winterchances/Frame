@@ -7,42 +7,52 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Projects cached library grouping titles onto video IDs for lightweight card
- * presentation without querying the database or grouping on the UI thread.
+ * One asynchronous projection feeds all series-title surfaces and search.
+ * Grouping is shared with the library cache; no database or UI-thread scan is
+ * introduced by opening the search sheet or typing a query.
  */
+internal data class LibrarySeriesProjection(
+    val titleByVideoId: Map<Long, String>,
+    val seriesItems: List<LibraryDisplayItem.Series>
+)
+
 @Composable
-internal fun rememberLibrarySeriesTitleMap(
+internal fun rememberLibrarySeriesProjection(
     videos: List<VideoItem>,
     folderSources: Map<Long, VideoFolderSource>,
     enabled: Boolean,
     manualGroups: List<ManualSeriesGroup> = emptyList(),
     titleOverrides: Map<String, String> = emptyMap()
-): Map<Long, String> {
-    val titleMap = produceState(
-        initialValue = emptyMap<Long, Pair<String, String>>(),
+): LibrarySeriesProjection {
+    val groupedSeries = produceState(
+        initialValue = emptyList<LibraryDisplayItem.Series>(),
         videos,
         folderSources,
         enabled,
         manualGroups
     ) {
         if (!enabled || videos.isEmpty()) {
-            value = emptyMap()
+            value = emptyList()
             return@produceState
         }
-
         value = withContext(Dispatchers.Default) {
             val cache = LibrarySeriesGroupingCaches.library
-            val groupedItems = cache.cachedGroup(videos, folderSources, manualGroups)
+            cache.cachedGroup(videos, folderSources, manualGroups)
                 ?: cache.group(videos, folderSources, manualGroups = manualGroups)
-            buildMap {
-                groupedItems.filterIsInstance<LibraryDisplayItem.Series>().forEach { series ->
-                    val title = series.title.trim().takeIf { it.isNotBlank() } ?: return@forEach
-                    series.videos.forEach { video -> put(video.id, series.identityKey to title) }
-                }
+        }.filterIsInstance<LibraryDisplayItem.Series>()
+    }
+    val displayedSeries = remember(groupedSeries.value, titleOverrides) {
+        groupedSeries.value.map { series ->
+            series.copy(title = titleOverrides[series.identityKey]?.takeIf { it.isNotBlank() } ?: series.title)
+        }
+    }
+    val titleMap = remember(displayedSeries) {
+        buildMap {
+            displayedSeries.forEach { series ->
+                val title = series.title.trim().takeIf { it.isNotBlank() } ?: return@forEach
+                series.allVideos.forEach { video -> put(video.id, title) }
             }
         }
     }
-    return remember(titleMap.value, titleOverrides) {
-        titleMap.value.mapValues { (_, pair) -> titleOverrides[pair.first]?.takeIf { it.isNotBlank() } ?: pair.second }
-    }
+    return LibrarySeriesProjection(titleMap, displayedSeries)
 }

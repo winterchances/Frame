@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(23, upgradedStore.readableDatabase.version)
+            assertEquals(24, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -215,7 +215,7 @@ class VideoStoreIntegrationTest {
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
             assertEquals(listOf(73L), upgradedStore.libraryVideos().map { it.id })
-            assertEquals(23, upgradedStore.readableDatabase.version)
+            assertEquals(24, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
         }
@@ -1397,7 +1397,7 @@ class VideoStoreIntegrationTest {
 
         val upgradedStore = VideoStore(context)
         try {
-            assertEquals(23, upgradedStore.readableDatabase.version)
+            assertEquals(24, upgradedStore.readableDatabase.version)
             assertEquals(listOf(203L), upgradedStore.libraryVideos().map { it.id })
             upgradedStore.readableDatabase.rawQuery(
                 "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') AND name LIKE 'library_cache_%' OR name LIKE 'videos_library_cache_%'",
