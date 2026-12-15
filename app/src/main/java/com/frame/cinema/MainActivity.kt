@@ -2426,12 +2426,11 @@ private fun FrameNativeApp(
                                 try {
                                     val automaticAliases = withContext(Dispatchers.Default) {
                                         LibrarySeriesGroupingCaches.library
-                                            .cachedAutomaticSeriesMemberships(libraryVideosSnapshot, folderSourcesSnapshot)
-                                            .orEmpty()
-                                            .filter { (_, memberIds) ->
-                                                memberIds.isNotEmpty() && memberIds.all { it in selectedIds }
-                                            }
-                                            .map { it.first }
+                                            .cachedAutomaticSeriesKeysFullySelectedBy(
+                                                libraryVideosSnapshot,
+                                                folderSourcesSnapshot,
+                                                selectedIds
+                                            )
                                     }
                                     val updatedGroups = withContext(Dispatchers.IO) {
                                         repository.mergeManualSeries(title, orderedIds, automaticAliases)

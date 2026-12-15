@@ -130,6 +130,20 @@ internal class LibrarySeriesGroupingCache(
         }
     }
 
+    @Synchronized
+    fun cachedAutomaticSeriesKeysFullySelectedBy(
+        videos: List<VideoItem>,
+        folderSources: Map<Long, VideoFolderSource>,
+        selectedVideoIds: Set<Long>
+    ): List<String> {
+        if (previousInput != inputFor(videos, folderSources)) return emptyList()
+        return automaticTemplates.mapNotNull { template ->
+            (template as? Template.Series)?.takeIf { series ->
+                series.videoIds.isNotEmpty() && series.videoIds.all { it in selectedVideoIds }
+            }?.identityKey
+        }
+    }
+
     fun group(
         videos: List<VideoItem>,
         folderSources: Map<Long, VideoFolderSource>,
