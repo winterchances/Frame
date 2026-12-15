@@ -100,11 +100,8 @@ internal class LibrarySeriesGroupingCache(
         folderSources: Map<Long, VideoFolderSource>,
         manualGroups: List<ManualSeriesGroup> = emptyList()
     ): List<LibraryDisplayItem>? {
-        if (previousInput != inputFor(videos, folderSources)) return null
-        if (previousManualGroups != manualGroups) {
-            val automatic = rebind(videos, automaticTemplates)
-            templates = toTemplates(applyManualSeriesGroups(automatic, videos, manualGroups))
-            previousManualGroups = manualGroups.toList()
+        if (previousInput != inputFor(videos, folderSources) || previousManualGroups != manualGroups) {
+            return null
         }
         return rebind(videos, templates)
     }
@@ -116,6 +113,21 @@ internal class LibrarySeriesGroupingCache(
     ): List<LibraryDisplayItem>? {
         if (previousInput != inputFor(videos, folderSources)) return null
         return rebind(videos, automaticTemplates)
+    }
+
+    /**
+     * Returns only the cached automatic group keys and member IDs. The caller
+     * validates the current input on a background dispatcher before using them.
+     */
+    @Synchronized
+    fun cachedAutomaticSeriesMemberships(
+        videos: List<VideoItem>,
+        folderSources: Map<Long, VideoFolderSource>
+    ): List<Pair<String, List<Long>>>? {
+        if (previousInput != inputFor(videos, folderSources)) return null
+        return automaticTemplates.mapNotNull { template ->
+            (template as? Template.Series)?.let { it.identityKey to it.videoIds }
+        }
     }
 
     fun group(

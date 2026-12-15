@@ -2419,18 +2419,20 @@ private fun FrameNativeApp(
                         },
                         onBatchMerge = { ids, title ->
                             val selectedIds = ids.toSet()
-                            val orderedIds = sortedLibraryVideos.filter { it.id in selectedIds }.map { it.id }
-                            val automaticAliases = LibrarySeriesGroupingCaches.library
-                                .cachedAutomaticGroup(sortedLibraryVideos, libraryFolderSources)
-                                .orEmpty()
-                                .filterIsInstance<LibraryDisplayItem.Series>()
-                                .filter { series ->
-                                    series.allVideos.isNotEmpty() &&
-                                        series.allVideos.all { it.id in selectedIds }
-                                }
-                                .map { it.identityKey }
+                            val libraryVideosSnapshot = sortedLibraryVideos
+                            val folderSourcesSnapshot = libraryFolderSources
+                            val orderedIds = libraryVideosSnapshot.filter { it.id in selectedIds }.map { it.id }
                             scope.launch {
                                 try {
+                                    val automaticAliases = withContext(Dispatchers.Default) {
+                                        LibrarySeriesGroupingCaches.library
+                                            .cachedAutomaticSeriesMemberships(libraryVideosSnapshot, folderSourcesSnapshot)
+                                            .orEmpty()
+                                            .filter { (_, memberIds) ->
+                                                memberIds.isNotEmpty() && memberIds.all { it in selectedIds }
+                                            }
+                                            .map { it.first }
+                                    }
                                     val updatedGroups = withContext(Dispatchers.IO) {
                                         repository.mergeManualSeries(title, orderedIds, automaticAliases)
                                         repository.manualSeriesGroups()
@@ -3014,7 +3016,7 @@ private fun FrameNativeApp(
                                 scope.launch {
                                     try {
                                         val updatedGroups = withContext(Dispatchers.IO) {
-                                            repository.dissolveManualSeries(groupId)
+                                            check(repository.dissolveManualSeries(groupId)) { "合集已不存在" }
                                             repository.manualSeriesGroups()
                                         }
                                         manualSeriesGroups = updatedGroups

@@ -666,6 +666,7 @@ class LibrarySeriesGroupingTest {
         assertEquals("manual:manual-b", (projected.first() as LibraryDisplayItem.Series).identityKey)
         val cachedAutomatic = cache.cachedAutomaticGroup(videos, emptyMap())!!
         assertEquals(listOf(1L, 2L, 3L), (cachedAutomatic.single() as LibraryDisplayItem.Series).videos.map { it.id })
+        assertEquals(listOf(1L, 2L, 3L), cache.cachedAutomaticSeriesMemberships(videos, emptyMap())!!.single().second)
         assertEquals(listOf(1L, 2L, 3L), (automatic.single() as LibraryDisplayItem.Series).videos.map { it.id })
     }
 

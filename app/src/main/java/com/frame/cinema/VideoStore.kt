@@ -670,6 +670,10 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             "备份手动合集信息无效"
         }
         val manualMemberIds = manualSeriesGroups.flatMap { it.videoIds.orEmpty() }
+        val manualAliasKeys = manualSeriesGroups.flatMap { it.recordIdentityKeys.orEmpty() }
+        require(manualAliasKeys.distinct().size == manualAliasKeys.size) {
+            "备份手动合集记录归属重复"
+        }
         require(manualSeriesGroups.all { group ->
             group.videoIds.orEmpty().size >= 2 &&
                 group.videoIds.orEmpty().distinct().size == group.videoIds.orEmpty().size &&
@@ -1313,13 +1317,13 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             val placeholders = orderedIds.joinToString(",") { "?" }
             val existingCount = db.rawQuery(
                 "SELECT COUNT(*) FROM videos WHERE id IN ($placeholders)",
-                orderedIds.map(Long::toString).toTypedArray()
+                orderedIds.map { it.toString() }.toTypedArray()
             ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
             require(existingCount == orderedIds.size) { "部分视频已不存在，无法合并" }
 
             val oldGroupIds = db.rawQuery(
                 "SELECT DISTINCT group_id FROM manual_series_members WHERE video_id IN ($placeholders)",
-                orderedIds.map(Long::toString).toTypedArray()
+                orderedIds.map { it.toString() }.toTypedArray()
             ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
             val aliases = automaticRecordIdentityKeys.filter { it.isNotBlank() }.toMutableSet()
             oldGroupIds.forEach { oldGroupId ->
@@ -1337,7 +1341,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 db.delete(
                     "manual_series_members",
                     "group_id=? AND video_id IN ($placeholders)",
-                    (listOf(oldGroupId) + orderedIds.map(Long::toString)).toTypedArray()
+                    (listOf(oldGroupId) + orderedIds.map { it.toString() }).toTypedArray()
                 )
                 val remaining = db.rawQuery(
                     "SELECT COUNT(*) FROM manual_series_members WHERE group_id=?",
