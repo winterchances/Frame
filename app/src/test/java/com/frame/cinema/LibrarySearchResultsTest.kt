@@ -1,8 +1,8 @@
 package com.frame.cinema
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertIs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class LibrarySearchResultsTest {
     private fun video(id: Long, name: String) = VideoItem(
@@ -32,7 +32,9 @@ class LibrarySearchResultsTest {
         )
 
         assertEquals(1, results.size)
-        assertEquals(series.identityKey, assertIs<LibrarySearchResult.Series>(results.single()).series.identityKey)
+        val result = results.single() as? LibrarySearchResult.Series
+        assertTrue(result != null)
+        assertEquals(series.identityKey, result?.series?.identityKey)
     }
 
     @Test
@@ -53,8 +55,9 @@ class LibrarySearchResultsTest {
         )
 
         assertEquals(1, results.size)
-        val result = assertIs<LibrarySearchResult.Video>(results.single())
-        assertEquals(second.id, result.video.id)
-        assertEquals(series.title, result.seriesTitle)
+        val result = results.single() as? LibrarySearchResult.Video
+        assertTrue(result != null)
+        assertEquals(second.id, result?.video?.id)
+        assertEquals(series.title, result?.seriesTitle)
     }
 }
