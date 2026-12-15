@@ -614,7 +614,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null,
         manualSeriesGroups: List<ManualSeriesGroup> = emptyList(),
-        seriesTitleOverrides: Map<String, String> = emptyMap()
+        seriesTitleOverrides: Map<String, String> = emptyMap(),
+        seriesDetails: Map<String, String?> = emptyMap()
     ) {
         val restoredReviews = reviews ?: videos.filter { it.review.isNotBlank() }.map {
             ReviewEntry(0L, it.id, it.review, it.rating, it.lastPlayedAt.takeIf { time -> time > 0L } ?: it.addedAt)
@@ -845,6 +846,12 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             seriesTitleOverrides.forEach { (identityKey, title) ->
                 insertChecked("series_title_overrides", ContentValues().apply {
                     put("identity_key", identityKey); put("title", title.trim())
+                })
+            }
+            seriesDetails.forEach { (identityKey, detailsJson) ->
+                insertChecked("series_details", ContentValues().apply {
+                    put("identity_key", identityKey)
+                    if (detailsJson == null) putNull("details_json") else put("details_json", detailsJson)
                 })
             }
             db.setTransactionSuccessful()
@@ -1278,6 +1285,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             writableDatabase.delete("manual_series_members", null, null)
             writableDatabase.delete("manual_series_groups", null, null)
             writableDatabase.delete("series_title_overrides", null, null)
+            writableDatabase.delete("series_details", null, null)
             writableDatabase.delete("videos", null, null)
             writableDatabase.delete("video_folder_sources", null, null)
             writableDatabase.delete("subtitle_preferences", null, null)
