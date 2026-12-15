@@ -6,6 +6,7 @@ on:
       - feature/library-series-drawer
       - feature/page-data-snapshot-cache
       - 诊断日志
+      - 手动合并
   workflow_dispatch:
 
 permissions:

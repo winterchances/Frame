@@ -6,6 +6,7 @@ on:
       - fix/audit-data-integrity
       - native-android
       - fix/move-category-sheet-sizing-measured-list
+      - 手动合并
   workflow_dispatch:
 
 permissions:
