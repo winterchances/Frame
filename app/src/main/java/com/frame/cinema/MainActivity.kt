@@ -648,6 +648,7 @@ private fun FrameNativeApp(
     val videoDetailsUiState = rememberVideoDetailsUiState()
     var videoDetailsTarget by videoDetailsUiState.target
     var videoDetailsStandaloneReviewId by videoDetailsUiState.standaloneReviewId
+    var videoDetailsSeriesKey by remember { mutableStateOf<String?>(null) }
     var videoDetailsGroupVideos by videoDetailsUiState.groupVideos
     val videoDetailsSwipeOffset = videoDetailsUiState.swipeOffset
     var videoDetailsSwipeWidthPx by videoDetailsUiState.swipeWidthPx
@@ -1381,7 +1382,35 @@ private fun FrameNativeApp(
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
+    fun openSeriesDetails(series: LibraryDisplayItem.Series) {
+        val representative = series.videos.firstOrNull() ?: return
+        sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
+        videoDetailsStandaloneReviewId = null
+        videoDetailsSeriesKey = series.identityKey
+        videoDetailsGroupVideos = listOf(representative)
+        videoDetailsTarget = representative
+        videoDetailsSwipeSettling = false
+        scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
+        contextMenuGroupVideos = emptyList()
+        videoDetailsDraft = VideoDetailsDraft.fromJson(repository.seriesDetails(series.identityKey))
+        videoDetailsTagInput = ""
+        videoDetailsEditing = false
+        selected = representative
+        contextMenuOpen = false
+        contextMenuVideo = null
+        contextMenuStandaloneEntry = null
+        contextMenuFromRecords = false
+        contextMenuFromSearchResults = false
+        contextMenuBounds = null
+        contextMenuStartBounds = null
+        contextMenuViewportBounds = null
+        contextMenuStickyHeaderBounds = null
+        contextMenuNavigationBounds = null
+        contextMenuFabBounds = null
+        sheet = SheetType.VIDEO_DETAILS
+    }
     fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
+        videoDetailsSeriesKey = null
         sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
         videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
@@ -1419,6 +1448,7 @@ private fun FrameNativeApp(
             detailsJson = entry.detailsJson
         )
         videoDetailsStandaloneReviewId = entry.id
+        videoDetailsSeriesKey = null
         videoDetailsGroupVideos = listOf(detailVideo)
         videoDetailsTarget = detailVideo
         videoDetailsSwipeSettling = false
@@ -3028,7 +3058,7 @@ private fun FrameNativeApp(
                             coverPicker.launch("image/*")
                         }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
-                            if (series != null) openVideoDetails(video, groupVideos)
+                            if (series != null) openSeriesDetails(series)
                         }
                         if (series?.identityKey?.startsWith("manual:") == true) {
                             ContextMenuAction(Icons.Outlined.RemoveCircleOutline, "解除合并", compact = true) {
@@ -4554,7 +4584,7 @@ if (playing == null) {
                                         mutedTextColor = MutedText,
                                         accentColor = ActiveAccent,
                                         onCancel = {
-                                            videoDetailsDraft = VideoDetailsDraft.fromJson(detailVideo.detailsJson)
+                                            videoDetailsDraft = VideoDetailsDraft.fromJson(videoDetailsSeriesKey?.let(repository::seriesDetails) ?: detailVideo.detailsJson)
                                             videoDetailsTagInput = ""
                                             videoDetailsEditing = false
                                             sheetKeyboardUp = false
@@ -4562,7 +4592,13 @@ if (playing == null) {
                                         onSave = {
                                             val json = VideoDetailsDraft.toJson(videoDetailsDraft)
                                             val standaloneId = videoDetailsStandaloneReviewId
-                                            if (standaloneId != null) {
+                                            val seriesKey = videoDetailsSeriesKey
+                                            if (seriesKey != null) {
+                                                scope.launch {
+                                                    val saved = withContext(Dispatchers.IO) { repository.saveSeriesDetails(seriesKey, json) }
+                                                    if (saved) notify("合集详情已保存") else notify("保存合集详情失败")
+                                                }
+                                            } else if (standaloneId != null) {
                                                 recordMutationCoordinator.updateStandaloneReviewDetails(standaloneId, json)
                                                 reviewEntries = reviewEntries.map { entry ->
                                                     if (entry.id == standaloneId) entry.copy(detailsJson = json) else entry
