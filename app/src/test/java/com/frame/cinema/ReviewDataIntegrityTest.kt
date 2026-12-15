@@ -214,11 +214,11 @@ class ReviewDataIntegrityTest {
         assertTrue(isSupportedLibraryBackupSchemaVersion(legacy.schemaVersion))
 
         val current = LibraryBackup(videos = emptyList(), reviews = emptyList())
-        assertEquals(3, CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION)
+        assertEquals(4, CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION)
         assertEquals(CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION, current.schemaVersion)
         assertTrue(isSupportedLibraryBackupSchemaVersion(1))
         assertTrue(isSupportedLibraryBackupSchemaVersion(current.schemaVersion))
-        assertTrue(gson.toJson(current).contains("\"schemaVersion\":3"))
+        assertTrue(gson.toJson(current).contains("\"schemaVersion\":4"))
 
         assertFalse(
             isSupportedLibraryBackupSchemaVersion(

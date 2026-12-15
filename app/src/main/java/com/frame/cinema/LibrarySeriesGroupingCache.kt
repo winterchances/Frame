@@ -3,13 +3,13 @@ package com.frame.cinema
 import java.util.concurrent.CompletableFuture
 
 /**
- * Keeps the expensive filename/folder grouping independent from playback-only
- * VideoItem refreshes. Cached templates contain IDs, never stale VideoItem
- * instances; each read is rebound to the latest list.
+ * Caches automatic filename/folder grouping separately from the cheap manual
+ * membership overlay. Editing a manual group therefore never reruns the full
+ * automatic grouping pass.
  */
 internal class LibrarySeriesGroupingCache(
     private val grouping: (List<VideoItem>, Map<Long, VideoFolderSource>) -> List<LibraryDisplayItem> =
-        ::groupLibraryDisplayItems
+        ::groupLibraryDisplayItemsAutomatically
 ) {
     private data class Input(
         val id: Long,
@@ -30,6 +30,8 @@ internal class LibrarySeriesGroupingCache(
     }
 
     private var previousInput: List<Input>? = null
+    private var previousManualGroups: List<ManualSeriesGroup> = emptyList()
+    private var automaticTemplates: List<Template> = emptyList()
     private var templates: List<Template> = emptyList()
     private var requestGeneration: Long = 0L
     private val inFlight = mutableMapOf<List<Input>, CompletableFuture<List<Template>>>()
@@ -59,7 +61,7 @@ internal class LibrarySeriesGroupingCache(
 
     private fun rebind(
         videos: List<VideoItem>,
-        sourceTemplates: List<Template> = templates
+        sourceTemplates: List<Template>
     ): List<LibraryDisplayItem> {
         val latestById = videos.associateBy(VideoItem::id)
         return sourceTemplates.mapNotNull { template ->
@@ -95,25 +97,55 @@ internal class LibrarySeriesGroupingCache(
     @Synchronized
     fun cachedGroup(
         videos: List<VideoItem>,
+        folderSources: Map<Long, VideoFolderSource>,
+        manualGroups: List<ManualSeriesGroup> = emptyList()
+    ): List<LibraryDisplayItem>? {
+        if (previousInput != inputFor(videos, folderSources)) return null
+        if (previousManualGroups != manualGroups) {
+            val automatic = rebind(videos, automaticTemplates)
+            templates = toTemplates(applyManualSeriesGroups(automatic, videos, manualGroups))
+            previousManualGroups = manualGroups.toList()
+        }
+        return rebind(videos, templates)
+    }
+
+    @Synchronized
+    fun cachedAutomaticGroup(
+        videos: List<VideoItem>,
         folderSources: Map<Long, VideoFolderSource>
     ): List<LibraryDisplayItem>? {
         if (previousInput != inputFor(videos, folderSources)) return null
-        return rebind(videos)
+        return rebind(videos, automaticTemplates)
     }
 
     fun group(
         videos: List<VideoItem>,
         folderSources: Map<Long, VideoFolderSource>,
-        requestId: Long? = null
+        requestId: Long? = null,
+        manualGroups: List<ManualSeriesGroup> = emptyList()
     ): List<LibraryDisplayItem> {
         val input = inputFor(videos, folderSources)
+        val alreadyComputed = synchronized(this) {
+            if (requestId != null && requestGeneration != requestId) return@synchronized true
+            if (previousInput == input) {
+                if (previousManualGroups != manualGroups) {
+                    val automatic = rebind(videos, automaticTemplates)
+                    templates = toTemplates(applyManualSeriesGroups(automatic, videos, manualGroups))
+                    previousManualGroups = manualGroups.toList()
+                }
+                return rebind(videos, templates)
+            }
+            false
+        }
+        if (alreadyComputed) return emptyList()
+
         var ownsComputation = false
         val pendingOrCached = synchronized(this) {
             if (requestId != null && requestGeneration != requestId) {
                 return@synchronized CompletableFuture.completedFuture(emptyList())
             }
             if (previousInput == input) {
-                return@synchronized CompletableFuture.completedFuture(templates)
+                return@synchronized CompletableFuture.completedFuture(automaticTemplates)
             }
             inFlight[input] ?: CompletableFuture<List<Template>>().also {
                 inFlight[input] = it
@@ -124,32 +156,36 @@ internal class LibrarySeriesGroupingCache(
         if (!ownsComputation) {
             val sharedTemplates = pendingOrCached.join()
             val accepted = synchronized(this) {
-                if (requestId != null && requestGeneration != requestId) {
-                    false
-                } else {
-                    if (requestId != null && previousInput != input) {
+                if (requestId != null && requestGeneration != requestId) false
+                else {
+                    if (previousInput != input) {
                         previousInput = input
-                        templates = sharedTemplates
+                        automaticTemplates = sharedTemplates
                     }
+                    val automatic = rebind(videos, automaticTemplates)
+                    templates = toTemplates(applyManualSeriesGroups(automatic, videos, manualGroups))
+                    previousManualGroups = manualGroups.toList()
                     true
                 }
             }
-            return if (accepted) rebind(videos, sharedTemplates) else emptyList()
+            return if (accepted) rebind(videos, templates) else emptyList()
         }
 
         try {
-            val computedTemplates = toTemplates(grouping(videos, folderSources))
+            val computedAutomatic = toTemplates(grouping(videos, folderSources))
             val accepted = synchronized(this) {
-                if (requestId != null && requestGeneration != requestId) {
-                    false
-                } else {
+                if (requestId != null && requestGeneration != requestId) false
+                else {
                     previousInput = input
-                    templates = computedTemplates
+                    automaticTemplates = computedAutomatic
+                    val automatic = rebind(videos, computedAutomatic)
+                    templates = toTemplates(applyManualSeriesGroups(automatic, videos, manualGroups))
+                    previousManualGroups = manualGroups.toList()
                     true
                 }
             }
-            pendingOrCached.complete(computedTemplates)
-            return if (accepted) rebind(videos, computedTemplates) else emptyList()
+            pendingOrCached.complete(computedAutomatic)
+            return if (accepted) rebind(videos, templates) else emptyList()
         } catch (failure: Throwable) {
             pendingOrCached.completeExceptionally(failure)
             throw failure

@@ -250,7 +250,8 @@ internal data class NativeLibraryRecordsSnapshot(
     val videos: List<VideoItem>,
     val reviews: List<ReviewEntry>,
     val movieReviews: List<MovieReviewEntry>,
-    val folderSources: Map<Long, VideoFolderSource>
+    val folderSources: Map<Long, VideoFolderSource>,
+    val manualGroups: List<ManualSeriesGroup>
 )
 
 data class NativeLibraryImportResult(
@@ -380,6 +381,14 @@ class NativeLibraryRepository(context: Context) {
     }
 
     fun backupMovieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
+    fun backupManualSeriesGroups(): List<ManualSeriesGroup> = store.manualSeriesGroups()
+    fun manualSeriesGroups(): List<ManualSeriesGroup> = store.manualSeriesGroups()
+    fun mergeManualSeries(title: String, videoIds: List<Long>, automaticRecordIdentityKeys: List<String>) =
+        withMutation { store.mergeManualSeries(title, videoIds, automaticRecordIdentityKeys) }
+    fun renameManualSeries(groupId: String, title: String) =
+        withMutation { store.renameManualSeries(groupId, title) }
+    fun dissolveManualSeries(groupId: String) =
+        withMutation { store.dissolveManualSeries(groupId) }
     fun categories(): List<String> = store.categories()
 
     /**
@@ -394,7 +403,8 @@ class NativeLibraryRepository(context: Context) {
             reviews = store.allReviews(),
             movieReviews = store.allMovieReviews(),
             folderSources = store.folderSources(videos.map { it.id })
-                .associate { it.videoId to it.source }
+                .associate { it.videoId to it.source },
+            manualGroups = store.manualSeriesGroups()
         )
     }
 
@@ -1203,7 +1213,8 @@ class NativeLibraryRepository(context: Context) {
         subtitlePreferences: List<BackupSubtitlePreference> = emptyList(),
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
         assets: List<BackupAsset> = emptyList(),
-        movieReviews: List<MovieReviewEntry>? = null
+        movieReviews: List<MovieReviewEntry>? = null,
+        manualSeriesGroups: List<ManualSeriesGroup> = emptyList()
     ) = dataMutationLock.write {
         if (!beginImport()) return@write
         try {
@@ -1331,7 +1342,8 @@ class NativeLibraryRepository(context: Context) {
                 flushWatchTime()
                 store.replaceAll(
                     restored, restoredCategories, restoredReviews,
-                    watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews
+                    watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews,
+                    manualSeriesGroups
                 )
                 pendingWatchTimes.clear()
                 pendingWatchTimeTotalMs = 0L

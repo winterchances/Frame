@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(22, upgradedStore.readableDatabase.version)
+            assertEquals(23, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -215,7 +215,7 @@ class VideoStoreIntegrationTest {
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
             assertEquals(listOf(73L), upgradedStore.libraryVideos().map { it.id })
-            assertEquals(22, upgradedStore.readableDatabase.version)
+            assertEquals(23, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
         }
@@ -253,7 +253,7 @@ class VideoStoreIntegrationTest {
         val newerDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         newerDb.execSQL("CREATE TABLE preserved_data (value TEXT NOT NULL)")
         newerDb.execSQL("INSERT INTO preserved_data(value) VALUES ('keep-me')")
-        newerDb.version = 23
+        newerDb.version = 24
         newerDb.close()
 
         var downgradeRejected = false
@@ -269,7 +269,7 @@ class VideoStoreIntegrationTest {
         assertTrue("SQLiteOpenHelper must reject an unsupported downgrade", downgradeRejected)
         val verifyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         try {
-            assertEquals(23, verifyDb.version)
+            assertEquals(24, verifyDb.version)
             verifyDb.rawQuery("SELECT value FROM preserved_data", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("keep-me", cursor.getString(0))
@@ -1397,7 +1397,7 @@ class VideoStoreIntegrationTest {
 
         val upgradedStore = VideoStore(context)
         try {
-            assertEquals(22, upgradedStore.readableDatabase.version)
+            assertEquals(23, upgradedStore.readableDatabase.version)
             assertEquals(listOf(203L), upgradedStore.libraryVideos().map { it.id })
             upgradedStore.readableDatabase.rawQuery(
                 "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') AND name LIKE 'library_cache_%' OR name LIKE 'videos_library_cache_%'",
@@ -1422,4 +1422,96 @@ class VideoStoreIntegrationTest {
     companion object {
         private const val DATABASE_NAME = "frame_library.db"
     }
+
+    @Test
+    fun manualSeriesMergeTransfersAliasesOnlyWhenTheWholeOldGroupMoves() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = (1L..4L).map(::video),
+                categories = listOf("我的最爱", "全部分类")
+            )
+            val oldGroup = store.mergeManualSeries(
+                title = "旧合集",
+                videoIds = listOf(1L, 2L),
+                automaticRecordIdentityKeys = listOf("title:old-work")
+            )
+            val merged = store.mergeManualSeries(
+                title = "新合集",
+                videoIds = listOf(1L, 2L, 3L, 4L),
+                automaticRecordIdentityKeys = listOf("title:new-work")
+            )
+
+            assertEquals(listOf(1L, 2L, 3L, 4L), merged.videoIds)
+            assertEquals(
+                setOf("manual:${oldGroup.id}", "title:old-work", "title:new-work"),
+                merged.recordIdentityKeys.toSet()
+            )
+            val restoredGroups = store.manualSeriesGroups()
+            assertEquals(1, restoredGroups.size)
+            assertEquals(merged.id, restoredGroups.single().id)
+            assertEquals(merged.videoIds, restoredGroups.single().videoIds)
+            assertEquals(merged.recordIdentityKeys.toSet(), restoredGroups.single().recordIdentityKeys.toSet())
+            assertTrue(store.renameManualSeries(merged.id, "改名后的合集"))
+            assertEquals("改名后的合集", store.manualSeriesGroups().single().title)
+            assertTrue(store.dissolveManualSeries(merged.id))
+            assertTrue(store.manualSeriesGroups().isEmpty())
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun partialManualMergeLeavesUnselectedOldMembersAndAliasesInTheirOriginalGroup() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = (1L..4L).map(::video),
+                categories = listOf("我的最爱", "全部分类")
+            )
+            val oldGroup = store.mergeManualSeries(
+                title = "原合集",
+                videoIds = listOf(1L, 2L, 3L),
+                automaticRecordIdentityKeys = listOf("title:original-work")
+            )
+            val newGroup = store.mergeManualSeries(
+                title = "新合集",
+                videoIds = listOf(1L, 4L),
+                automaticRecordIdentityKeys = listOf("title:new-work")
+            )
+
+            val groupsById = store.manualSeriesGroups().associateBy { it.id }
+            assertEquals(listOf(2L, 3L), groupsById.getValue(oldGroup.id).videoIds)
+            assertEquals(listOf("title:original-work"), groupsById.getValue(oldGroup.id).recordIdentityKeys)
+            assertEquals(listOf(1L, 4L), groupsById.getValue(newGroup.id).videoIds)
+            assertEquals(listOf("title:new-work"), groupsById.getValue(newGroup.id).recordIdentityKeys)
+        } finally {
+            store.close()
+        }
+    }
+
+    @Test
+    fun manualSeriesGroupsSurviveBackupReplacement() {
+        val store = VideoStore(context)
+        try {
+            val videos = listOf(video(81L), video(82L))
+            val manual = ManualSeriesGroup(
+                id = "backup-group",
+                title = "备份合集",
+                videoIds = listOf(81L, 82L),
+                recordIdentityKeys = listOf("title:backup-work"),
+                createdAt = 1234L
+            )
+            store.replaceAll(
+                videos = videos,
+                categories = listOf("我的最爱", "全部分类"),
+                manualSeriesGroups = listOf(manual)
+            )
+
+            assertEquals(listOf(manual), store.manualSeriesGroups())
+        } finally {
+            store.close()
+        }
+    }
+
 }

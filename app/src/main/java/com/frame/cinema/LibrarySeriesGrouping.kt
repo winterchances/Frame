@@ -49,6 +49,70 @@ private val seriesSubfolderRegex = Regex("""(?i)(?:(?:season|series|disc|disk|cd
  */
 internal fun groupLibraryDisplayItems(
     videos: List<VideoItem>,
+    folderSources: Map<Long, VideoFolderSource> = emptyMap(),
+    manualGroups: List<ManualSeriesGroup> = emptyList()
+): List<LibraryDisplayItem> = applyManualSeriesGroups(
+    automaticItems = groupLibraryDisplayItemsAutomatically(videos, folderSources),
+    videos = videos,
+    manualGroups = manualGroups
+)
+
+internal fun applyManualSeriesGroups(
+    automaticItems: List<LibraryDisplayItem>,
+    videos: List<VideoItem>,
+    manualGroups: List<ManualSeriesGroup>
+): List<LibraryDisplayItem> {
+    if (manualGroups.isEmpty()) return automaticItems
+    val videoById = videos.associateBy(VideoItem::id)
+    val activeGroups = manualGroups.mapNotNull { group ->
+        val members = group.videoIds.orEmpty().mapNotNull(videoById::get)
+        if (members.size < 2) null
+        else group to LibraryDisplayItem.Series(
+            title = group.title,
+            videos = members,
+            identityKey = "manual:${group.id}",
+            allVideos = members
+        )
+    }
+    if (activeGroups.isEmpty()) return automaticItems
+    val manualVideoIds = activeGroups.flatMapTo(mutableSetOf()) { (_, series) ->
+        series.allVideos.map(VideoItem::id)
+    }
+    val remainingAutomatic = automaticItems.mapNotNull { item ->
+        when (item) {
+            is LibraryDisplayItem.Single ->
+                item.takeUnless { it.video.id in manualVideoIds }
+            is LibraryDisplayItem.Series -> {
+                val remaining = item.allVideos.filterNot { it.id in manualVideoIds }
+                when (remaining.size) {
+                    0 -> null
+                    1 -> LibraryDisplayItem.Single(remaining.single())
+                    else -> item.copy(videos = remaining, allVideos = remaining)
+                }
+            }
+        }
+    }
+    val itemByVideoId = mutableMapOf<Long, LibraryDisplayItem>()
+    remainingAutomatic.forEach { item ->
+        when (item) {
+            is LibraryDisplayItem.Single -> itemByVideoId[item.video.id] = item
+            is LibraryDisplayItem.Series -> item.allVideos.forEach { itemByVideoId[it.id] = item }
+        }
+    }
+    activeGroups.forEach { (_, series) ->
+        series.allVideos.forEach { itemByVideoId[it.id] = series }
+    }
+    val emitted = mutableSetOf<String>()
+    return buildList {
+        videos.forEach { video ->
+            val item = itemByVideoId[video.id] ?: LibraryDisplayItem.Single(video)
+            if (emitted.add(item.stableId)) add(item)
+        }
+    }
+}
+
+internal fun groupLibraryDisplayItemsAutomatically(
+    videos: List<VideoItem>,
     folderSources: Map<Long, VideoFolderSource> = emptyMap()
 ): List<LibraryDisplayItem> {
     val sourceIndex = videos.withIndex().associate { it.value.id to it.index }

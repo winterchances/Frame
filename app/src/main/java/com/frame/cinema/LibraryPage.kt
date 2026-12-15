@@ -186,7 +186,7 @@ internal fun LibraryPage(
     listState: androidx.compose.foundation.lazy.grid.LazyGridState,
     stickyCategoryScrollState: androidx.compose.foundation.ScrollState,
     floatingCategoryScrollState: androidx.compose.foundation.ScrollState,
-    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, folderSourcesLoaded: Boolean, categories: List<String>, status: String, category: String, compact: Boolean,
+    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, folderSourcesLoaded: Boolean, manualGroups: List<ManualSeriesGroup>, categories: List<String>, status: String, category: String, compact: Boolean,
     sort: SortMode, sortDirection: SortDirection,
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
@@ -257,10 +257,10 @@ internal fun LibraryPage(
     // map briefly turns valid series into individual cards.
     val groupingCache = LibrarySeriesGroupingCaches.library
     var groupedItems by remember {
-        mutableStateOf(groupingCache.cachedGroup(videos, folderSources)
+        mutableStateOf(groupingCache.cachedGroup(videos, folderSources, manualGroups)
             ?: videos.map { LibraryDisplayItem.Single(it) })
     }
-    LaunchedEffect(videos, folderSources, folderSourcesLoaded, videosLoaded) {
+    LaunchedEffect(videos, folderSources, folderSourcesLoaded, videosLoaded, manualGroups) {
         if (!folderSourcesLoaded || !videosLoaded) {
             FrameDiagnosticLogger.event(
                 "library_ui",
@@ -290,11 +290,11 @@ internal fun LibraryPage(
         // A request token prevents an older background projection from publishing
         // after a newer video/folder snapshot has arrived.
         val requestId = groupingCache.beginRequest()
-        groupingCache.cachedGroup(videos, folderSources)?.let { groupedItems = it }
+        groupingCache.cachedGroup(videos, folderSources, manualGroups)?.let { groupedItems = it }
         val groupingStartedAt = SystemClock.elapsedRealtime()
         try {
             val result = withContext(Dispatchers.Default) {
-                groupingCache.group(videos, folderSources, requestId)
+                groupingCache.group(videos, folderSources, requestId, manualGroups)
             }
             FrameDiagnosticLogger.event(
                 "library_ui",
@@ -542,13 +542,17 @@ internal fun LibraryBatchActionBar(
     onBatchMove: (Set<Long>, String) -> Unit,
     onBatchFavorite: (Set<Long>, Boolean) -> Unit,
     onBatchStatus: (Set<Long>, String) -> Unit,
-    onBatchRemove: (Set<Long>) -> Unit
+    onBatchRemove: (Set<Long>) -> Unit,
+    onBatchMerge: (Set<Long>, String) -> Unit
 ) {
     var selectedVideoIds by selectedVideoIdsState
     var showMoveDialog by remember { mutableStateOf(false) }
     var showStatusDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
+    var showMergeDialog by remember { mutableStateOf(false) }
+    var mergeTitle by remember { mutableStateOf("") }
     val selectedCount = selectedVideoIds.size
+    val canMerge = selectedCount >= 2
     val selectedVideos = videos.filter { it.id in selectedVideoIds }
     val selectedAreAllFavorite = selectedVideos.let { it.isNotEmpty() && it.all { video -> video.isFav } }
     val commonSelectedCategory = selectedVideos.map { it.category }.distinct().singleOrNull()
@@ -615,6 +619,17 @@ internal fun LibraryBatchActionBar(
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Column(Modifier.fillMaxSize().noRippleClickable {
+                        if (canMerge) {
+                            mergeTitle = selectedVideos.firstOrNull()?.let { displayVideoName(it.name) }.orEmpty()
+                            showMergeDialog = true
+                        }
+                    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Icon(Icons.Outlined.Collections, null, tint = if (canMerge) MainText else MutedText, modifier = Modifier.size(19.dp))
+                        Text("合并", fontSize = 11.sp, color = if (canMerge) MainText else MutedText, modifier = Modifier.padding(top = 1.dp))
+                    }
+                }
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     Column(Modifier.fillMaxSize().noRippleClickable { showStatusDialog = true }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                         Icon(Icons.Outlined.CheckCircleOutline, null, tint = MainText, modifier = Modifier.size(19.dp))
                         Text("修改状态", fontSize = 11.sp, color = MainText, modifier = Modifier.padding(top = 1.dp))
@@ -653,6 +668,66 @@ internal fun LibraryBatchActionBar(
                 }
             }
         }
+        }
+        if (showMergeDialog) {
+            Dialog(onDismissRequest = { showMergeDialog = false }) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(30.dp),
+                    color = PageBg,
+                    shadowElevation = 0.dp
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp)) {
+                        Text(
+                            "合并为手动合集",
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MainText,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            "所选的 $selectedCount 个视频会成为一个合集。原视频文件、播放进度和随记不会被改动。",
+                            modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
+                            color = MutedText,
+                            fontSize = 14.sp,
+                            lineHeight = 21.sp,
+                            textAlign = TextAlign.Center
+                        )
+                        BasicTextField(
+                            value = mergeTitle,
+                            onValueChange = { mergeTitle = it },
+                            singleLine = true,
+                            textStyle = TextStyle(color = MainText, fontSize = 16.sp),
+                            modifier = Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .55f))
+                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                            decorationBox = { inner ->
+                                if (mergeTitle.isBlank()) {
+                                    Text("输入合集名称", color = MutedText, fontSize = 16.sp)
+                                }
+                                inner()
+                            }
+                        )
+                        SheetActionPair(
+                            confirmText = "确认合并",
+                            confirmOnRight = true,
+                            spacing = 12.dp,
+                            onConfirm = {
+                                val title = mergeTitle.trim()
+                                if (selectedVideoIds.size >= 2 && title.isNotBlank()) {
+                                    onBatchMerge(selectedVideoIds, title)
+                                    selectedVideoIds = emptySet()
+                                    onMultiSelectModeChange(false)
+                                    showMergeDialog = false
+                                }
+                            },
+                            onCancel = { showMergeDialog = false }
+                        )
+                    }
+                }
+            }
         }
         if (showDeleteDialog) {
             Dialog(onDismissRequest = { showDeleteDialog = false }) {

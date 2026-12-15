@@ -62,6 +62,7 @@ data class LibraryBackup(
     val movieReviews: List<MovieReviewEntry>? = null,
     val hiddenVideoIds: List<Long>? = null,
     val hiddenStandaloneReviewIds: List<Long>? = null,
+    val manualSeriesGroups: List<ManualSeriesGroup>? = null,
     // Missing values identify backups created before explicit schema versioning.
     val schemaVersion: Int? = CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
 )
@@ -100,7 +101,15 @@ data class SubtitlePreference(val selectedUri: String? = null, val enabled: Bool
 data class SubtitleTrackEntry(val uri: String, val name: String, val manual: Boolean = true)
 data class VideoFolderSource(val treeUri: String, val relativePath: String)
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 22) {
+data class ManualSeriesGroup(
+    val id: String,
+    val title: String,
+    val videoIds: List<Long>,
+    val recordIdentityKeys: List<String> = emptyList(),
+    val createdAt: Long = 0L
+)
+
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 23) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -160,6 +169,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             cover_path TEXT,
             rating REAL NOT NULL DEFAULT 0
         )""".trimIndent())
+        createManualSeriesTables(db)
         listOf("全部分类", "我的最爱").forEachIndexed { index, name ->
             val values = ContentValues().apply { put("name", name); put("position", index) }
             db.insert("categories", null, values)
@@ -294,6 +304,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             }
             if (!hasSeriesKey) db.execSQL("ALTER TABLE reviews ADD COLUMN series_key TEXT")
         }
+        if (oldVersion < 23) createManualSeriesTables(db)
+    }
+
+    private fun createManualSeriesTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS manual_series_groups (group_id TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL, created_at INTEGER NOT NULL)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS manual_series_members (group_id TEXT NOT NULL, video_id INTEGER NOT NULL UNIQUE, position INTEGER NOT NULL, PRIMARY KEY(group_id, video_id))")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_manual_series_members_group_position ON manual_series_members(group_id, position)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS manual_series_aliases (group_id TEXT NOT NULL, series_key TEXT NOT NULL, PRIMARY KEY(group_id, series_key))")
     }
 
     @Synchronized fun containsVideo(id: Long): Boolean =
@@ -580,7 +598,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         folderSources: List<BackupFolderSource> = emptyList(),
         subtitlePreferences: List<BackupSubtitlePreference> = emptyList(),
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
-        movieReviews: List<MovieReviewEntry>? = null
+        movieReviews: List<MovieReviewEntry>? = null,
+        manualSeriesGroups: List<ManualSeriesGroup> = emptyList()
     ) {
         val restoredReviews = reviews ?: videos.filter { it.review.isNotBlank() }.map {
             ReviewEntry(0L, it.id, it.review, it.rating, it.lastPlayedAt.takeIf { time -> time > 0L } ?: it.addedAt)
@@ -646,6 +665,19 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         require(watchTimes.all {
             it.dayKey.isNotBlank() && it.durationMs >= 0L && (it.videoId == -1L || it.videoId in videoIds)
         }) { "备份观看时长记录关联无效" }
+        require(manualSeriesGroups.map { it.id }.distinct().size == manualSeriesGroups.size &&
+            manualSeriesGroups.all { it.id.isNotBlank() && it.title.isNotBlank() }) {
+            "备份手动合集信息无效"
+        }
+        val manualMemberIds = manualSeriesGroups.flatMap { it.videoIds.orEmpty() }
+        require(manualSeriesGroups.all { group ->
+            group.videoIds.orEmpty().size >= 2 &&
+                group.videoIds.orEmpty().distinct().size == group.videoIds.orEmpty().size &&
+                group.recordIdentityKeys.orEmpty().all { it.isNotBlank() } &&
+                group.recordIdentityKeys.orEmpty().distinct().size == group.recordIdentityKeys.orEmpty().size
+        } && manualMemberIds.distinct().size == manualMemberIds.size && manualMemberIds.all { it in videoIds }) {
+            "备份手动合集成员关联无效"
+        }
 
         val db = writableDatabase
         db.beginTransaction()
@@ -665,6 +697,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             db.delete("watch_time_daily", null, null)
             db.delete("reviews", null, null)
             db.delete("movie_reviews", null, null)
+            db.delete("manual_series_aliases", null, null)
+            db.delete("manual_series_members", null, null)
+            db.delete("manual_series_groups", null, null)
             db.delete("categories", null, null)
 
             val legacyRatings = restoredReviews
@@ -763,6 +798,26 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                         put("rating", review.rating.coerceIn(0f, 5f))
                     }
                 insertChecked("movie_reviews", values, SQLiteDatabase.CONFLICT_REPLACE)
+            }
+            manualSeriesGroups.forEach { group ->
+                insertChecked("manual_series_groups", ContentValues().apply {
+                    put("group_id", group.id)
+                    put("title", group.title.trim())
+                    put("created_at", group.createdAt)
+                })
+                group.videoIds.forEachIndexed { index, videoId ->
+                    insertChecked("manual_series_members", ContentValues().apply {
+                        put("group_id", group.id)
+                        put("video_id", videoId)
+                        put("position", index)
+                    })
+                }
+                group.recordIdentityKeys.orEmpty().distinct().forEach { seriesKey ->
+                    insertChecked("manual_series_aliases", ContentValues().apply {
+                        put("group_id", group.id)
+                        put("series_key", seriesKey)
+                    })
+                }
             }
             db.setTransactionSuccessful()
         } finally {
@@ -1191,6 +1246,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         try {
             writableDatabase.delete("reviews", null, null)
             writableDatabase.delete("movie_reviews", null, null)
+            writableDatabase.delete("manual_series_aliases", null, null)
+            writableDatabase.delete("manual_series_members", null, null)
+            writableDatabase.delete("manual_series_groups", null, null)
             writableDatabase.delete("videos", null, null)
             writableDatabase.delete("video_folder_sources", null, null)
             writableDatabase.delete("subtitle_preferences", null, null)
@@ -1198,6 +1256,150 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             writableDatabase.delete("watch_time_daily", null, null)
             writableDatabase.setTransactionSuccessful()
         } finally { writableDatabase.endTransaction() }
+    }
+
+
+    @Synchronized fun manualSeriesGroups(): List<ManualSeriesGroup> {
+        val db = readableDatabase
+        val headers = db.rawQuery(
+            "SELECT group_id, title, created_at FROM manual_series_groups ORDER BY created_at, group_id",
+            null
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(
+                    Triple(cursor.getString(0), cursor.getString(1), cursor.getLong(2))
+                )
+            }
+        }
+        if (headers.isEmpty()) return emptyList()
+        val membersByGroup = mutableMapOf<String, MutableList<Pair<Int, Long>>>()
+        db.rawQuery(
+            "SELECT group_id, position, video_id FROM manual_series_members ORDER BY group_id, position",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                membersByGroup.getOrPut(cursor.getString(0)) { mutableListOf() } +=
+                    cursor.getInt(1) to cursor.getLong(2)
+            }
+        }
+        val aliasesByGroup = mutableMapOf<String, MutableList<String>>()
+        db.rawQuery(
+            "SELECT group_id, series_key FROM manual_series_aliases ORDER BY group_id, series_key",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                aliasesByGroup.getOrPut(cursor.getString(0)) { mutableListOf() } += cursor.getString(1)
+            }
+        }
+        return headers.mapNotNull { (id, title, createdAt) ->
+            val memberIds = membersByGroup[id].orEmpty().sortedBy { it.first }.map { it.second }
+            if (memberIds.size < 2) null
+            else ManualSeriesGroup(id, title, memberIds, aliasesByGroup[id].orEmpty(), createdAt)
+        }
+    }
+
+    @Synchronized fun mergeManualSeries(
+        title: String,
+        videoIds: List<Long>,
+        automaticRecordIdentityKeys: List<String> = emptyList()
+    ): ManualSeriesGroup {
+        val cleanTitle = title.trim()
+        val orderedIds = videoIds.distinct()
+        require(cleanTitle.isNotBlank()) { "合集名称不能为空" }
+        require(orderedIds.size >= 2) { "至少选择两个视频才能合并" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val placeholders = orderedIds.joinToString(",") { "?" }
+            val existingCount = db.rawQuery(
+                "SELECT COUNT(*) FROM videos WHERE id IN ($placeholders)",
+                orderedIds.map(Long::toString).toTypedArray()
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+            require(existingCount == orderedIds.size) { "部分视频已不存在，无法合并" }
+
+            val oldGroupIds = db.rawQuery(
+                "SELECT DISTINCT group_id FROM manual_series_members WHERE video_id IN ($placeholders)",
+                orderedIds.map(Long::toString).toTypedArray()
+            ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+            val aliases = automaticRecordIdentityKeys.filter { it.isNotBlank() }.toMutableSet()
+            oldGroupIds.forEach { oldGroupId ->
+                val oldMemberIds = db.rawQuery(
+                    "SELECT video_id FROM manual_series_members WHERE group_id=? ORDER BY position",
+                    arrayOf(oldGroupId)
+                ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+                if (oldMemberIds.isNotEmpty() && oldMemberIds.all { it in orderedIds }) {
+                    aliases += "manual:$oldGroupId"
+                    db.rawQuery(
+                        "SELECT series_key FROM manual_series_aliases WHERE group_id=?",
+                        arrayOf(oldGroupId)
+                    ).use { cursor -> while (cursor.moveToNext()) aliases += cursor.getString(0) }
+                }
+                db.delete(
+                    "manual_series_members",
+                    "group_id=? AND video_id IN ($placeholders)",
+                    (listOf(oldGroupId) + orderedIds.map(Long::toString)).toTypedArray()
+                )
+                val remaining = db.rawQuery(
+                    "SELECT COUNT(*) FROM manual_series_members WHERE group_id=?",
+                    arrayOf(oldGroupId)
+                ).use { cursor -> if (cursor.moveToFirst()) cursor.getInt(0) else 0 }
+                if (remaining < 2) {
+                    db.delete("manual_series_aliases", "group_id=?", arrayOf(oldGroupId))
+                    db.delete("manual_series_members", "group_id=?", arrayOf(oldGroupId))
+                    db.delete("manual_series_groups", "group_id=?", arrayOf(oldGroupId))
+                }
+            }
+
+            val groupId = java.util.UUID.randomUUID().toString()
+            val createdAt = System.currentTimeMillis()
+            db.insertOrThrow("manual_series_groups", null, ContentValues().apply {
+                put("group_id", groupId)
+                put("title", cleanTitle)
+                put("created_at", createdAt)
+            })
+            orderedIds.forEachIndexed { index, videoId ->
+                db.insertOrThrow("manual_series_members", null, ContentValues().apply {
+                    put("group_id", groupId)
+                    put("video_id", videoId)
+                    put("position", index)
+                })
+            }
+            aliases.forEach { seriesKey ->
+                db.insertOrThrow("manual_series_aliases", null, ContentValues().apply {
+                    put("group_id", groupId)
+                    put("series_key", seriesKey)
+                })
+            }
+            db.setTransactionSuccessful()
+            return ManualSeriesGroup(groupId, cleanTitle, orderedIds, aliases.toList(), createdAt)
+        } finally {
+            db.endTransaction()
+        }
+    }
+
+    @Synchronized fun renameManualSeries(groupId: String, title: String): Boolean {
+        val cleanTitle = title.trim()
+        if (cleanTitle.isBlank()) return false
+        return writableDatabase.update(
+            "manual_series_groups",
+            ContentValues().apply { put("title", cleanTitle) },
+            "group_id=?",
+            arrayOf(groupId)
+        ) == 1
+    }
+
+    @Synchronized fun dissolveManualSeries(groupId: String): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        return try {
+            db.delete("manual_series_aliases", "group_id=?", arrayOf(groupId))
+            db.delete("manual_series_members", "group_id=?", arrayOf(groupId))
+            val changed = db.delete("manual_series_groups", "group_id=?", arrayOf(groupId)) == 1
+            db.setTransactionSuccessful()
+            changed
+        } finally {
+            db.endTransaction()
+        }
     }
 
     @Synchronized fun categories(): List<String> = readableDatabase.rawQuery(

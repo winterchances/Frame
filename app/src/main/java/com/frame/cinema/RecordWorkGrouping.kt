@@ -17,10 +17,11 @@ private val recordIdentityWhitespaceRegex = Regex("\\s+")
 /** Derives record-card identities from the same folder/title grouping used by the library. */
 internal fun recordWorkIdentities(
     videos: List<VideoItem>,
-    folderSources: Map<Long, VideoFolderSource> = emptyMap()
+    folderSources: Map<Long, VideoFolderSource> = emptyMap(),
+    manualGroups: List<ManualSeriesGroup> = emptyList()
 ): Map<Long, RecordWorkIdentity> {
     val identities = linkedMapOf<Long, RecordWorkIdentity>()
-    groupLibraryDisplayItems(videos, folderSources).forEach { displayItem ->
+    groupLibraryDisplayItems(videos, folderSources, manualGroups).forEach { displayItem ->
         when (displayItem) {
             is LibraryDisplayItem.Single ->
                 identities[displayItem.video.id] = filenameRecordWorkIdentity(displayItem.video)
@@ -48,8 +49,12 @@ internal fun recordWorkIdentities(
 internal fun recordWorkVideoIds(
     video: VideoItem,
     videos: List<VideoItem>,
-    folderSources: Map<Long, VideoFolderSource> = emptyMap()
+    folderSources: Map<Long, VideoFolderSource> = emptyMap(),
+    manualGroups: List<ManualSeriesGroup> = emptyList()
 ): List<Long> {
+    manualGroups.firstOrNull { video.id in it.videoIds.orEmpty() }?.let { group ->
+        return group.videoIds.orEmpty()
+    }
     val candidates = if (videos.any { it.id == video.id }) videos else videos + video
     val relevantIds = linkedSetOf(video.id)
 

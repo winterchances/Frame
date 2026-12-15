@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /**
  * Pure data-integrity rules shared by production code and JVM tests.
  */
-internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 3
+internal const val CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION = 4
 
 internal fun isSupportedLibraryBackupSchemaVersion(version: Int?): Boolean =
     version == null || version in 1..CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION

@@ -13,13 +13,15 @@ import kotlinx.coroutines.withContext
 internal fun rememberLibrarySeriesTitleMap(
     videos: List<VideoItem>,
     folderSources: Map<Long, VideoFolderSource>,
-    enabled: Boolean
+    enabled: Boolean,
+    manualGroups: List<ManualSeriesGroup> = emptyList()
 ): Map<Long, String> {
     val titleMap = produceState(
         initialValue = emptyMap<Long, String>(),
         videos,
         folderSources,
-        enabled
+        enabled,
+        manualGroups
     ) {
         if (!enabled || videos.isEmpty()) {
             value = emptyMap()
@@ -28,8 +30,8 @@ internal fun rememberLibrarySeriesTitleMap(
 
         value = withContext(Dispatchers.Default) {
             val cache = LibrarySeriesGroupingCaches.library
-            val groupedItems = cache.cachedGroup(videos, folderSources)
-                ?: cache.group(videos, folderSources)
+            val groupedItems = cache.cachedGroup(videos, folderSources, manualGroups)
+                ?: cache.group(videos, folderSources, manualGroups = manualGroups)
             buildMap {
                 groupedItems.filterIsInstance<LibraryDisplayItem.Series>().forEach { series ->
                     val title = series.title.trim().takeIf { it.isNotBlank() } ?: return@forEach

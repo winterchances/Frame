@@ -636,6 +636,7 @@ private fun FrameNativeApp(
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
     }
     var libraryFolderSourcesLoaded by remember { mutableStateOf(false) }
+    var manualSeriesGroups by remember { mutableStateOf<List<ManualSeriesGroup>>(emptyList()) }
     var recordFolderSources by remember {
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
     }
@@ -740,6 +741,7 @@ private fun FrameNativeApp(
         val startup = libraryRefreshCoordinator.loadStartupSnapshot(repository)
         videos = startup.videos
         libraryFolderSources = startup.folderSources
+        manualSeriesGroups = startup.manualGroups
         libraryVideosLoaded = true
         libraryFolderSourcesLoaded = true
         FrameDiagnosticLogger.event(
@@ -772,6 +774,7 @@ private fun FrameNativeApp(
                 val snapshot = libraryRefreshCoordinator.loadRecords(repository)
                 if (requestGeneration != recordsDataRequestGeneration) return@launch
                 recordFolderSources = snapshot.folderSources
+                manualSeriesGroups = snapshot.manualGroups
                 recordVideos = snapshot.videos
                 reviewEntries = snapshot.reviews
                 movieReviewEntries = snapshot.movieReviews
@@ -853,6 +856,7 @@ private fun FrameNativeApp(
         System.identityHashCode(reviewEntries),
         System.identityHashCode(movieReviewEntries),
         recordFolderSources,
+        manualSeriesGroups,
         recordSortMode,
         recordSortDirection
     ) {
@@ -865,7 +869,8 @@ private fun FrameNativeApp(
             movieReviews = movieReviewEntries,
             sortMode = recordSortMode,
             sortDirection = recordSortDirection,
-            folderSources = recordFolderSources
+            folderSources = recordFolderSources,
+            manualGroups = manualSeriesGroups
         )
     }
     var editName by remember { mutableStateOf("") }
@@ -913,7 +918,8 @@ private fun FrameNativeApp(
     val seriesTitleByVideoId = rememberLibrarySeriesTitleMap(
         videos = sortedLibraryVideos,
         folderSources = libraryFolderSources,
-        enabled = libraryVideosLoaded && libraryFolderSourcesLoaded && librarySortReady
+        enabled = libraryVideosLoaded && libraryFolderSourcesLoaded && librarySortReady,
+        manualGroups = manualSeriesGroups
     )
     var allowBackground by remember { mutableStateOf(true) }
     var keepAwake by remember { mutableStateOf(true) }
@@ -1232,6 +1238,7 @@ private fun FrameNativeApp(
             val storedCategories = snapshot.library.categories
             videos = snapshot.library.videos
             libraryFolderSources = snapshot.library.folderSources
+            manualSeriesGroups = snapshot.library.manualGroups
             libraryFolderSourcesLoaded = true
             weeklyWatchTimeMs = snapshot.library.weeklyWatchTimeMs
             val orderedCategories = listOf("我的最爱") +
@@ -1244,6 +1251,7 @@ private fun FrameNativeApp(
             snapshot.records?.let { records ->
                 if (recordsRequestGeneration == recordsDataRequestGeneration) {
                     recordFolderSources = records.folderSources
+                    manualSeriesGroups = records.manualGroups
                     recordVideos = records.videos
                     reviewEntries = records.reviews
                     movieReviewEntries = records.movieReviews
@@ -1286,8 +1294,9 @@ private fun FrameNativeApp(
                 }
             }
             val identityStartedAt = SystemClock.elapsedRealtime()
+            val manualGroups = manualSeriesGroups
             val workVideoIds = withContext(Dispatchers.Default) {
-                recordWorkVideoIds(video, candidates, folderSources)
+                recordWorkVideoIds(video, candidates, folderSources, manualGroups)
             }
             FrameDiagnosticLogger.event(
                 "record_card_restore",
@@ -1613,6 +1622,7 @@ private fun FrameNativeApp(
                         assets = repository.backupAssets(),
                         hiddenVideoIds = hiddenVideoIdsSnapshot,
                         hiddenStandaloneReviewIds = hiddenStandaloneIdsSnapshot,
+                        manualSeriesGroups = repository.backupManualSeriesGroups(),
                         appPreferences = BackupAppPreferences(
                             allowBackground = appPreferences.getBoolean("allow_background", true),
                             keepAwake = appPreferences.getBoolean("keep_awake", true),
@@ -1722,7 +1732,8 @@ private fun FrameNativeApp(
                         backup.subtitlePreferences.orEmpty(),
                         backup.subtitleTracks.orEmpty(),
                         backup.assets.orEmpty(),
-                        backup.movieReviews
+                        backup.movieReviews,
+                        backup.manualSeriesGroups.orEmpty()
                     )
                     backup
                 }
@@ -1944,6 +1955,7 @@ private fun FrameNativeApp(
                                 videosLoaded = libraryVideosLoaded,
                                 folderSources = libraryFolderSources,
                                 folderSourcesLoaded = libraryFolderSourcesLoaded,
+                                manualGroups = manualSeriesGroups,
                                 categories = categories,
                                 status = status,
                                 category = category,
@@ -2404,6 +2416,32 @@ private fun FrameNativeApp(
                                     }
                                 }
                             }
+                        },
+                        onBatchMerge = { ids, title ->
+                            val selectedIds = ids.toSet()
+                            val orderedIds = sortedLibraryVideos.filter { it.id in selectedIds }.map { it.id }
+                            val automaticAliases = LibrarySeriesGroupingCaches.library
+                                .cachedAutomaticGroup(sortedLibraryVideos, libraryFolderSources)
+                                .orEmpty()
+                                .filterIsInstance<LibraryDisplayItem.Series>()
+                                .filter { series ->
+                                    series.allVideos.isNotEmpty() &&
+                                        series.allVideos.all { it.id in selectedIds }
+                                }
+                                .map { it.identityKey }
+                            scope.launch {
+                                try {
+                                    val updatedGroups = withContext(Dispatchers.IO) {
+                                        repository.mergeManualSeries(title, orderedIds, automaticAliases)
+                                        repository.manualSeriesGroups()
+                                    }
+                                    manualSeriesGroups = updatedGroups
+                                    notify("已合并为手动合集")
+                                } catch (error: Exception) {
+                                    Log.e("FrameLibrary", "Unable to merge selected videos", error)
+                                    notify(error.message?.takeIf { it.isNotBlank() } ?: "合并失败")
+                                }
+                            }
                         }
                         )
                     }
@@ -2565,7 +2603,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
                     contextMenuFromRecords -> 38.dp * 5 + 12.dp
-                    contextMenuFromSeriesCard -> 38.dp * 5 + 12.dp
+                    contextMenuFromSeriesCard -> 38.dp * (if (contextMenuSeries?.identityKey?.startsWith("manual:") == true) 6 else 5) + 12.dp
                     else -> 38.dp * 9 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
@@ -2968,6 +3006,25 @@ private fun FrameNativeApp(
                         }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
                             if (series != null) openVideoDetails(video, groupVideos)
+                        }
+                        if (series?.identityKey?.startsWith("manual:") == true) {
+                            ContextMenuAction(Icons.Outlined.RemoveCircleOutline, "解除合并", compact = true) {
+                                val groupId = series.identityKey.removePrefix("manual:")
+                                contextMenuOpen = false
+                                scope.launch {
+                                    try {
+                                        val updatedGroups = withContext(Dispatchers.IO) {
+                                            repository.dissolveManualSeries(groupId)
+                                            repository.manualSeriesGroups()
+                                        }
+                                        manualSeriesGroups = updatedGroups
+                                        notify("已解除手动合并")
+                                    } catch (error: Exception) {
+                                        Log.e("FrameLibrary", "Unable to dissolve manual series", error)
+                                        notify("解除合并失败")
+                                    }
+                                }
+                            }
                         }
                     } else {
                         ContextMenuAction(if (video.isFav) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder, if (video.isFav) "取消收藏" else "加入收藏", compact = true) { repository.favorite(video.id); refreshVideo(video.id); contextMenuOpen = false }

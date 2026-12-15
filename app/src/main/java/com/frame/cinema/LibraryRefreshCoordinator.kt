@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicLong
 internal data class NativeLibraryStartupSnapshot(
     val videos: List<VideoItem>,
     val folderSources: Map<Long, VideoFolderSource>,
+    val manualGroups: List<ManualSeriesGroup>,
     val categories: List<String>,
     val weeklyWatchTimeMs: Long
 )
@@ -52,6 +53,7 @@ internal class LibraryRefreshCoordinator {
                         "duration_ms" to (SystemClock.elapsedRealtime() - sourcesStartedAt).toString()
                     )
                 )
+                val manualGroups = repository.manualSeriesGroups()
                 val categories = repository.categories()
                 val watchTimeStartedAt = SystemClock.elapsedRealtime()
                 val weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
@@ -69,6 +71,7 @@ internal class LibraryRefreshCoordinator {
                 NativeLibraryStartupSnapshot(
                     videos = videos,
                     folderSources = folderSources,
+                    manualGroups = manualGroups,
                     categories = categories,
                     weeklyWatchTimeMs = weeklyWatchTimeMs
                 )
@@ -104,6 +107,7 @@ internal class LibraryRefreshCoordinator {
                 val library = NativeLibraryStartupSnapshot(
                     videos = videos,
                     folderSources = folderSources,
+                    manualGroups = repository.manualSeriesGroups(),
                     categories = repository.categories(),
                     weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
                 )

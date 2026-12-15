@@ -30,14 +30,27 @@ internal fun buildRecordsPageData(
     targetReviewId: Long?,
     sortMode: RecordSortMode,
     sortDirection: SortDirection,
-    folderSources: Map<Long, VideoFolderSource> = emptyMap()
+    folderSources: Map<Long, VideoFolderSource> = emptyMap(),
+    manualGroups: List<ManualSeriesGroup> = emptyList()
 ): RecordsPageData {
-    val identityByVideoId = recordWorkIdentities(videos, folderSources)
+    val identityByVideoId = recordWorkIdentities(videos, folderSources, manualGroups)
     fun identityFor(video: VideoItem): RecordWorkIdentity =
         identityByVideoId[video.id] ?: recordWorkIdentity(video)
-    val knownSeriesKeys = identityByVideoId.values.groupBy { it.key }
-        .filterValues { identities -> identities.size > 1 && identities.any { it.isEpisode } }
-        .keys
+    val videoIds = videos.mapTo(mutableSetOf()) { it.id }
+    val activeManualGroups = manualGroups.filter { group ->
+        group.videoIds.orEmpty().count { it in videoIds } >= 2
+    }
+    val seriesReviewKeysByIdentityKey = activeManualGroups.associate { group ->
+        val key = "manual:${group.id}"
+        key to (listOf(key) + group.recordIdentityKeys.orEmpty()).distinct()
+    }
+    fun seriesReviewKeysFor(identityKey: String): List<String> =
+        seriesReviewKeysByIdentityKey[identityKey] ?: listOf(identityKey)
+    val knownSeriesKeys = (
+        identityByVideoId.values.groupBy { it.key }
+            .filterValues { identities -> identities.size > 1 && identities.any { it.isEpisode } }
+            .keys + seriesReviewKeysByIdentityKey.values.flatten()
+        ).toSet()
     val seriesReviewsByKey = reviews.asSequence()
         .filter {
             it.videoId == null && it.standaloneGroupId == null &&
@@ -61,12 +74,14 @@ internal fun buildRecordsPageData(
     fun videoHasRecords(video: VideoItem): Boolean =
         reviewsByVideo[video.id].orEmpty().isNotEmpty() ||
             movieReviewsByVideo[video.id].orEmpty().isNotEmpty() ||
-            seriesReviewsByKey.containsKey(identityFor(video).key)
+            seriesReviewKeysFor(identityFor(video).key).any { seriesReviewsByKey.containsKey(it) }
 
     fun videoRecordTime(video: VideoItem): Long = maxOf(
         reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
         movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-        seriesReviewsByKey[identityFor(video).key].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
+        seriesReviewKeysFor(identityFor(video).key)
+            .mapNotNull { key -> seriesReviewsByKey[key]?.maxOfOrNull { it.createdAt } }
+            .maxOrNull() ?: 0L
     )
 
     val displayVideos = videos.filter { video ->
@@ -127,13 +142,13 @@ internal fun buildRecordsPageData(
     val recordTitlesByCardId = videosByWork.entries.associate { (key, group) ->
         group.first().id to workIdentityByKey.getValue(key).title
     }
-    val mappedSeriesKeys = videosByWork.keys.filterTo(mutableSetOf()) {
-        it in seriesReviewsByKey
+    val mappedSeriesKeys = videosByWork.keys.flatMapTo(mutableSetOf()) { identityKey ->
+        seriesReviewKeysFor(identityKey).filter { it in seriesReviewsByKey }
     }
     val sortedReviewsByRecordCard = videosByWork.entries.associate { (key, group) ->
         group.first().id to (
             group.flatMap { sortedReviewsByVideo[it.id].orEmpty() } +
-                seriesReviewsByKey[key].orEmpty()
+                seriesReviewKeysFor(key).flatMap { seriesReviewsByKey[it].orEmpty() }
             ).sortedByDescending { it.createdAt }
     }
     val movieReviewCountsByRecordCard = videosByWork.values.associate { group ->
@@ -244,7 +259,9 @@ internal fun buildRecordsPageData(
         movieReviews.filter { it.standaloneReviewId == null }.forEach { review ->
             videoById[review.videoId]?.let { add(identityFor(it).key) } ?: add("video:" + review.videoId)
         }
-        mappedSeriesKeys.forEach(::add)
+        videosByWork.keys.filter { identityKey ->
+            seriesReviewKeysFor(identityKey).any { it in seriesReviewsByKey }
+        }.forEach(::add)
     }
     val recordedWorksCount = recordedWorkKeys.size +
         reviews.count {
@@ -294,7 +311,8 @@ internal class RecordsPageDataCache {
         movieReviews: List<MovieReviewEntry>,
         sortMode: RecordSortMode,
         sortDirection: SortDirection,
-        folderSources: Map<Long, VideoFolderSource> = emptyMap()
+        folderSources: Map<Long, VideoFolderSource> = emptyMap(),
+        manualGroups: List<ManualSeriesGroup> = emptyList()
     ) {
         val request = ++generation
         val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
@@ -307,7 +325,8 @@ internal class RecordsPageDataCache {
                 targetReviewId = null,
                 sortMode = sortMode,
                 sortDirection = sortDirection,
-                folderSources = folderSources
+                folderSources = folderSources,
+                manualGroups = manualGroups
             )
         }
         if (request == generation) {

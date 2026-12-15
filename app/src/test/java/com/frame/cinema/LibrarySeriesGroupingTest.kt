@@ -621,4 +621,52 @@ class LibrarySeriesGroupingTest {
         })
     }
 
+
+    @Test
+    fun manualGroupOverridesOnlyItsSelectedMembersOfAnAutomaticSeries() {
+        val videos = listOf(
+            video(1, "剧名 Series", "1"),
+            video(2, "剧名 Series", "2"),
+            video(3, "剧名 Series", "3"),
+            video(4, "剧名 Series", "4")
+        )
+        val manual = ManualSeriesGroup("manual-a", "精选合集", listOf(1L, 3L))
+
+        val result = groupLibraryDisplayItems(videos, manualGroups = listOf(manual))
+
+        assertEquals(2, result.size)
+        val manualSeries = result[0] as LibraryDisplayItem.Series
+        assertEquals("精选合集", manualSeries.title)
+        assertEquals("manual:manual-a", manualSeries.identityKey)
+        assertEquals(listOf(1L, 3L), manualSeries.videos.map { it.id })
+        val remainingAutomatic = result[1] as LibraryDisplayItem.Series
+        assertEquals(listOf(2L, 4L), remainingAutomatic.videos.map { it.id })
+        assertTrue(remainingAutomatic.identityKey.startsWith("title:"))
+    }
+
+    @Test
+    fun changingManualMembershipReusesCachedAutomaticGrouping() {
+        var computationCount = 0
+        val cache = LibrarySeriesGroupingCache { videos, sources ->
+            computationCount++
+            groupLibraryDisplayItemsAutomatically(videos, sources)
+        }
+        val videos = listOf(
+            video(1, "剧名 Series", "1"),
+            video(2, "剧名 Series", "2"),
+            video(3, "剧名 Series", "3")
+        )
+        val automatic = cache.group(videos, emptyMap())
+        assertEquals(1, computationCount)
+        val manual = ManualSeriesGroup("manual-b", "手动合集", listOf(1L, 3L))
+
+        val projected = cache.group(videos, emptyMap(), manualGroups = listOf(manual))
+
+        assertEquals(1, computationCount)
+        assertEquals("manual:manual-b", (projected.first() as LibraryDisplayItem.Series).identityKey)
+        val cachedAutomatic = cache.cachedAutomaticGroup(videos, emptyMap())!!
+        assertEquals(listOf(1L, 2L, 3L), (cachedAutomatic.single() as LibraryDisplayItem.Series).videos.map { it.id })
+        assertEquals(listOf(1L, 2L, 3L), (automatic.single() as LibraryDisplayItem.Series).videos.map { it.id })
+    }
+
 }
