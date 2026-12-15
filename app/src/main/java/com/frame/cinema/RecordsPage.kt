@@ -376,7 +376,12 @@ internal fun RecordsPage(
                                 onOpenMovieReviews = { onOpenMovieReviews(movieReviewVideo) },
                                 onPlayVideo = onPlayVideo,
                                 onCreate = onCreate,
-                                onCreateSeries = { onCreateSeries(pageData.recordIdentityKeysByCardId[video.id].orEmpty(), recordTitlesByCardId[video.id] ?: video.name, workVideos) },
+                                onCreateSeries = {
+                                    val title = recordTitlesByCardId[video.id] ?: video.name
+                                    val identityKey = pageData.recordIdentityKeysByCardId[video.id].orEmpty()
+                                        .ifBlank { "title:${normalizeSeriesTitle(title)}" }
+                                    onCreateSeries(identityKey, title, workVideos)
+                                },
                                 onLongRecordCard = onLongRecordCard,
                                 onTargetHandled = onTargetHandled,
                                 onEdit = onEdit,
