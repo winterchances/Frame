@@ -649,6 +649,7 @@ private fun FrameNativeApp(
     var videoDetailsTarget by videoDetailsUiState.target
     var videoDetailsStandaloneReviewId by videoDetailsUiState.standaloneReviewId
     var videoDetailsSeriesKey by remember { mutableStateOf<String?>(null) }
+    var videoDetailsSeriesTitle by remember { mutableStateOf<String?>(null) }
     var videoDetailsGroupVideos by videoDetailsUiState.groupVideos
     val videoDetailsSwipeOffset = videoDetailsUiState.swipeOffset
     var videoDetailsSwipeWidthPx by videoDetailsUiState.swipeWidthPx
@@ -1387,6 +1388,7 @@ private fun FrameNativeApp(
         sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
         videoDetailsSeriesKey = series.identityKey
+        videoDetailsSeriesTitle = series.title
         videoDetailsGroupVideos = listOf(representative)
         videoDetailsTarget = representative
         videoDetailsSwipeSettling = false
@@ -1411,6 +1413,7 @@ private fun FrameNativeApp(
     }
     fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
         videoDetailsSeriesKey = null
+        videoDetailsSeriesTitle = null
         sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
         videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
@@ -1449,6 +1452,7 @@ private fun FrameNativeApp(
         )
         videoDetailsStandaloneReviewId = entry.id
         videoDetailsSeriesKey = null
+        videoDetailsSeriesTitle = null
         videoDetailsGroupVideos = listOf(detailVideo)
         videoDetailsTarget = detailVideo
         videoDetailsSwipeSettling = false
@@ -4645,7 +4649,7 @@ if (playing == null) {
                                         onEdit = { videoDetailsEditing = true }
                                     )
                                     Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = detailImeBottomPadding).verticalScroll(detailScrollState).padding(horizontal = 18.dp).padding(bottom = 24.dp)) {
-                                        VideoCardTitleWithEnglishFallback(name = detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                                        VideoCardTitleWithEnglishFallback(name = videoDetailsSeriesTitle ?: detailVideo.name, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                                             fontSize = 20.sp, color = MainText, englishFontSize = 16.sp, englishColor = MutedText,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = Int.MAX_VALUE, showEnglish = true, lineHeight = 26.sp, englishSpacing = 2.dp)
