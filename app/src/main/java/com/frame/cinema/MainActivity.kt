@@ -435,9 +435,6 @@ class MainActivity : ComponentActivity() {
             val item = preparation.item
             val playbackFolderSource = preparation.folderSource
             val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
-            val notificationTitleMetadata = VideoFilenameParser.parse(notificationWorkTitle ?: item.name)?.metadata
-            val chineseNotificationTitle = notificationTitleMetadata?.chineseTitle
-            val englishNotificationTitle = notificationTitleMetadata?.englishTitle
             // A title supplied by the already-computed library projection proves
             // this item belongs to a recognized series, including season-only files.
             val projectedSeriesTitle = knownSeriesTitle?.trim()?.takeIf { it.isNotBlank() }
@@ -446,6 +443,9 @@ class MainActivity : ComponentActivity() {
                 playbackIdentity.title.isNotBlank()
             val notificationWorkTitle = projectedSeriesTitle
                 ?: playbackIdentity.title.takeIf { isFolderEpisode }
+            val notificationTitleMetadata = VideoFilenameParser.parse(notificationWorkTitle ?: item.name)?.metadata
+            val chineseNotificationTitle = notificationTitleMetadata?.chineseTitle
+            val englishNotificationTitle = notificationTitleMetadata?.englishTitle
             val notificationTitle = chineseNotificationTitle?.takeIf { it.isNotBlank() } ?: notificationWorkTitle ?: item.name
             val notificationEpisode = notificationWorkTitle?.let {
                 groupedPlaybackSubtitle(item, it)
