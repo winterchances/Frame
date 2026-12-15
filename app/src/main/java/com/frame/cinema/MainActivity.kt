@@ -650,6 +650,7 @@ private fun FrameNativeApp(
     var videoDetailsStandaloneReviewId by videoDetailsUiState.standaloneReviewId
     var videoDetailsSeriesKey by remember { mutableStateOf<String?>(null) }
     var videoDetailsSeriesTitle by remember { mutableStateOf<String?>(null) }
+    var videoDetailsSeriesDetailsJson by remember { mutableStateOf<String?>(null) }
     var videoDetailsGroupVideos by videoDetailsUiState.groupVideos
     val videoDetailsSwipeOffset = videoDetailsUiState.swipeOffset
     var videoDetailsSwipeWidthPx by videoDetailsUiState.swipeWidthPx
@@ -1394,7 +1395,15 @@ private fun FrameNativeApp(
         videoDetailsSwipeSettling = false
         scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
         contextMenuGroupVideos = emptyList()
-        videoDetailsDraft = VideoDetailsDraft.fromJson(repository.seriesDetails(series.identityKey))
+        videoDetailsSeriesDetailsJson = null
+        videoDetailsDraft = VideoDetailsDraft()
+        scope.launch {
+            val savedDetails = withContext(Dispatchers.IO) { repository.seriesDetails(series.identityKey) }
+            if (videoDetailsSeriesKey == series.identityKey) {
+                videoDetailsSeriesDetailsJson = savedDetails
+                videoDetailsDraft = VideoDetailsDraft.fromJson(savedDetails)
+            }
+        }
         videoDetailsTagInput = ""
         videoDetailsEditing = false
         selected = representative
@@ -1414,6 +1423,7 @@ private fun FrameNativeApp(
     fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
         videoDetailsSeriesKey = null
         videoDetailsSeriesTitle = null
+        videoDetailsSeriesDetailsJson = null
         sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
         videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
@@ -1453,6 +1463,7 @@ private fun FrameNativeApp(
         videoDetailsStandaloneReviewId = entry.id
         videoDetailsSeriesKey = null
         videoDetailsSeriesTitle = null
+        videoDetailsSeriesDetailsJson = null
         videoDetailsGroupVideos = listOf(detailVideo)
         videoDetailsTarget = detailVideo
         videoDetailsSwipeSettling = false
@@ -4606,7 +4617,7 @@ if (playing == null) {
                                         mutedTextColor = MutedText,
                                         accentColor = ActiveAccent,
                                         onCancel = {
-                                            videoDetailsDraft = VideoDetailsDraft.fromJson(videoDetailsSeriesKey?.let(repository::seriesDetails) ?: detailVideo.detailsJson)
+                                            videoDetailsDraft = VideoDetailsDraft.fromJson(if (videoDetailsSeriesKey != null) videoDetailsSeriesDetailsJson else detailVideo.detailsJson)
                                             videoDetailsTagInput = ""
                                             videoDetailsEditing = false
                                             sheetKeyboardUp = false
@@ -4618,7 +4629,10 @@ if (playing == null) {
                                             if (seriesKey != null) {
                                                 scope.launch {
                                                     val saved = withContext(Dispatchers.IO) { repository.saveSeriesDetails(seriesKey, json) }
-                                                    if (saved) notify("合集详情已保存") else notify("保存合集详情失败")
+                                                    if (saved) {
+                                                        videoDetailsSeriesDetailsJson = json
+                                                        notify("合集详情已保存")
+                                                    } else notify("保存合集详情失败")
                                                 }
                                             } else if (standaloneId != null) {
                                                 recordMutationCoordinator.updateStandaloneReviewDetails(standaloneId, json)
