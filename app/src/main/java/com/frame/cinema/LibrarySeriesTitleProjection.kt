@@ -2,6 +2,7 @@ package com.frame.cinema
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -14,10 +15,11 @@ internal fun rememberLibrarySeriesTitleMap(
     videos: List<VideoItem>,
     folderSources: Map<Long, VideoFolderSource>,
     enabled: Boolean,
-    manualGroups: List<ManualSeriesGroup> = emptyList()
+    manualGroups: List<ManualSeriesGroup> = emptyList(),
+    titleOverrides: Map<String, String> = emptyMap()
 ): Map<Long, String> {
     val titleMap = produceState(
-        initialValue = emptyMap<Long, String>(),
+        initialValue = emptyMap<Long, Pair<String, String>>(),
         videos,
         folderSources,
         enabled,
@@ -35,10 +37,12 @@ internal fun rememberLibrarySeriesTitleMap(
             buildMap {
                 groupedItems.filterIsInstance<LibraryDisplayItem.Series>().forEach { series ->
                     val title = series.title.trim().takeIf { it.isNotBlank() } ?: return@forEach
-                    series.videos.forEach { video -> put(video.id, title) }
+                    series.videos.forEach { video -> put(video.id, series.identityKey to title) }
                 }
             }
         }
     }
-    return titleMap.value
+    return remember(titleMap.value, titleOverrides) {
+        titleMap.value.mapValues { (_, pair) -> titleOverrides[pair.first]?.takeIf { it.isNotBlank() } ?: pair.second }
+    }
 }

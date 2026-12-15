@@ -63,6 +63,7 @@ data class LibraryBackup(
     val hiddenVideoIds: List<Long>? = null,
     val hiddenStandaloneReviewIds: List<Long>? = null,
     val manualSeriesGroups: List<ManualSeriesGroup>? = null,
+    val seriesTitleOverrides: Map<String, String>? = null,
     // Missing values identify backups created before explicit schema versioning.
     val schemaVersion: Int? = CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
 )
@@ -109,7 +110,7 @@ data class ManualSeriesGroup(
     val createdAt: Long = 0L
 )
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 23) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 24) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -170,6 +171,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             rating REAL NOT NULL DEFAULT 0
         )""".trimIndent())
         createManualSeriesTables(db)
+        createSeriesTitleOverrideTable(db)
         listOf("全部分类", "我的最爱").forEachIndexed { index, name ->
             val values = ContentValues().apply { put("name", name); put("position", index) }
             db.insert("categories", null, values)
@@ -305,6 +307,11 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             if (!hasSeriesKey) db.execSQL("ALTER TABLE reviews ADD COLUMN series_key TEXT")
         }
         if (oldVersion < 23) createManualSeriesTables(db)
+        if (oldVersion < 24) createSeriesTitleOverrideTable(db)
+    }
+
+    private fun createSeriesTitleOverrideTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS series_title_overrides (identity_key TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL)")
     }
 
     private fun createManualSeriesTables(db: SQLiteDatabase) {
@@ -599,7 +606,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         subtitlePreferences: List<BackupSubtitlePreference> = emptyList(),
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null,
-        manualSeriesGroups: List<ManualSeriesGroup> = emptyList()
+        manualSeriesGroups: List<ManualSeriesGroup> = emptyList(),
+        seriesTitleOverrides: Map<String, String> = emptyMap()
     ) {
         val restoredReviews = reviews ?: videos.filter { it.review.isNotBlank() }.map {
             ReviewEntry(0L, it.id, it.review, it.rating, it.lastPlayedAt.takeIf { time -> time > 0L } ?: it.addedAt)
@@ -665,6 +673,9 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         require(watchTimes.all {
             it.dayKey.isNotBlank() && it.durationMs >= 0L && (it.videoId == -1L || it.videoId in videoIds)
         }) { "备份观看时长记录关联无效" }
+        require(seriesTitleOverrides.all { (key, title) -> key.isNotBlank() && title.isNotBlank() }) {
+            "备份合集标题无效"
+        }
         require(manualSeriesGroups.map { it.id }.distinct().size == manualSeriesGroups.size &&
             manualSeriesGroups.all { it.id.isNotBlank() && it.title.isNotBlank() }) {
             "备份手动合集信息无效"
@@ -704,6 +715,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             db.delete("manual_series_aliases", null, null)
             db.delete("manual_series_members", null, null)
             db.delete("manual_series_groups", null, null)
+            db.delete("series_title_overrides", null, null)
             db.delete("categories", null, null)
 
             val legacyRatings = restoredReviews
@@ -822,6 +834,11 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                         put("series_key", seriesKey)
                     })
                 }
+            }
+            seriesTitleOverrides.forEach { (identityKey, title) ->
+                insertChecked("series_title_overrides", ContentValues().apply {
+                    put("identity_key", identityKey); put("title", title.trim())
+                })
             }
             db.setTransactionSuccessful()
         } finally {
@@ -1253,6 +1270,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             writableDatabase.delete("manual_series_aliases", null, null)
             writableDatabase.delete("manual_series_members", null, null)
             writableDatabase.delete("manual_series_groups", null, null)
+            writableDatabase.delete("series_title_overrides", null, null)
             writableDatabase.delete("videos", null, null)
             writableDatabase.delete("video_folder_sources", null, null)
             writableDatabase.delete("subtitle_preferences", null, null)
@@ -1392,10 +1410,24 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         ) == 1
     }
 
+    @Synchronized fun seriesTitleOverrides(): Map<String, String> =
+        readableDatabase.rawQuery("SELECT identity_key, title FROM series_title_overrides", null).use { cursor ->
+            buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) }
+        }
+
+    @Synchronized fun saveSeriesTitleOverride(identityKey: String, title: String): Boolean {
+        val key = identityKey.trim(); val cleanTitle = title.trim()
+        if (key.isBlank() || cleanTitle.isBlank()) return false
+        return writableDatabase.insertWithOnConflict("series_title_overrides", null,
+            ContentValues().apply { put("identity_key", key); put("title", cleanTitle) },
+            SQLiteDatabase.CONFLICT_REPLACE) != -1L
+    }
+
     @Synchronized fun dissolveManualSeries(groupId: String): Boolean {
         val db = writableDatabase
         db.beginTransaction()
         return try {
+            db.delete("series_title_overrides", "identity_key=?", arrayOf("manual:$groupId"))
             db.delete("manual_series_aliases", "group_id=?", arrayOf(groupId))
             db.delete("manual_series_members", "group_id=?", arrayOf(groupId))
             val changed = db.delete("manual_series_groups", "group_id=?", arrayOf(groupId)) == 1

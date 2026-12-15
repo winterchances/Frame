@@ -50,6 +50,7 @@ internal fun RecordsPage(
     hazeState: HazeState,
     listState: LazyListState,
     pageData: RecordsPageData,
+    seriesTitleOverrides: Map<String, String> = emptyMap(),
     dataLoaded: Boolean,
     loadingError: Boolean,
     videos: List<VideoItem>,
@@ -200,7 +201,9 @@ internal fun RecordsPage(
     val sortedReviewsByVideo = pageData.sortedReviewsByVideo
     val sortedReviewsByRecordCard = pageData.sortedReviewsByRecordCard
     val recordVideosByCardId = pageData.recordVideosByCardId
-    val recordTitlesByCardId = pageData.recordTitlesByCardId
+    val recordTitlesByCardId = remember(pageData.recordTitlesByCardId, pageData.recordIdentityKeysByCardId, seriesTitleOverrides) {
+        pageData.recordTitlesByCardId.mapValues { (id, title) -> seriesTitleOverrides[pageData.recordIdentityKeysByCardId[id]]?.takeIf { it.isNotBlank() } ?: title }
+    }
     val movieReviewCountsByRecordCard = pageData.movieReviewCountsByRecordCard
     val sortedReviewsByStandaloneGroup = pageData.sortedReviewsByStandaloneGroup
     val targetReviewStandaloneGroupId = targetReviewId?.let { id ->

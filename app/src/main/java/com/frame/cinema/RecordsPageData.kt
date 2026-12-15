@@ -9,6 +9,7 @@ internal data class RecordsPageData(
     val sortedReviewsByRecordCard: Map<Long, List<ReviewEntry>>,
     val recordVideosByCardId: Map<Long, List<VideoItem>>,
     val recordTitlesByCardId: Map<Long, String>,
+    val recordIdentityKeysByCardId: Map<Long, String>,
     val movieReviewCountsByRecordCard: Map<Long, Int>,
     val sortedReviewsByStandaloneGroup: Map<Long, List<ReviewEntry>>,
     val targetReviewStandaloneGroupId: Long?,
@@ -139,9 +140,8 @@ internal fun buildRecordsPageData(
     val recordVideosByCardId = videosByWork.values.associate { group ->
         group.first().id to group
     }
-    val recordTitlesByCardId = videosByWork.entries.associate { (key, group) ->
-        group.first().id to workIdentityByKey.getValue(key).title
-    }
+    val recordTitlesByCardId = videosByWork.entries.associate { (key, group) -> group.first().id to workIdentityByKey.getValue(key).title }
+    val recordIdentityKeysByCardId = videosByWork.entries.associate { (key, group) -> group.first().id to key }
     val mappedSeriesKeys = videosByWork.keys.flatMapTo(mutableSetOf()) { identityKey ->
         seriesReviewKeysFor(identityKey).filter { it in seriesReviewsByKey }
     }
@@ -278,6 +278,7 @@ internal fun buildRecordsPageData(
         sortedReviewsByRecordCard = sortedReviewsByRecordCard,
         recordVideosByCardId = recordVideosByCardId,
         recordTitlesByCardId = recordTitlesByCardId,
+        recordIdentityKeysByCardId = recordIdentityKeysByCardId,
         movieReviewCountsByRecordCard = movieReviewCountsByRecordCard,
         sortedReviewsByStandaloneGroup = sortedReviewsByStandaloneGroup,
         targetReviewStandaloneGroupId = targetReviewStandaloneGroupId,
@@ -355,6 +356,7 @@ private fun emptyRecordsPageData() = RecordsPageData(
     sortedReviewsByRecordCard = emptyMap(),
     recordVideosByCardId = emptyMap(),
     recordTitlesByCardId = emptyMap(),
+    recordIdentityKeysByCardId = emptyMap(),
     movieReviewCountsByRecordCard = emptyMap(),
     sortedReviewsByStandaloneGroup = emptyMap(),
     targetReviewStandaloneGroupId = null,

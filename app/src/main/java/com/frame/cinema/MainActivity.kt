@@ -435,9 +435,9 @@ class MainActivity : ComponentActivity() {
             val item = preparation.item
             val playbackFolderSource = preparation.folderSource
             val playbackIdentity = recordWorkIdentity(item, playbackFolderSource)
-            val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
-            val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
-            val englishNotificationTitle = parsedNotificationTitle?.englishTitle
+            val notificationTitleMetadata = VideoFilenameParser.parse(notificationWorkTitle ?: item.name)?.metadata
+            val chineseNotificationTitle = notificationTitleMetadata?.chineseTitle
+            val englishNotificationTitle = notificationTitleMetadata?.englishTitle
             // A title supplied by the already-computed library projection proves
             // this item belongs to a recognized series, including season-only files.
             val projectedSeriesTitle = knownSeriesTitle?.trim()?.takeIf { it.isNotBlank() }
@@ -446,18 +446,13 @@ class MainActivity : ComponentActivity() {
                 playbackIdentity.title.isNotBlank()
             val notificationWorkTitle = projectedSeriesTitle
                 ?: playbackIdentity.title.takeIf { isFolderEpisode }
-            val notificationTitle = notificationWorkTitle
-                ?: if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
-                else item.name
+            val notificationTitle = chineseNotificationTitle?.takeIf { it.isNotBlank() } ?: notificationWorkTitle ?: item.name
             val notificationEpisode = notificationWorkTitle?.let {
                 groupedPlaybackSubtitle(item, it)
             }
             val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
-            if (notificationWorkTitle != null && !notificationEpisode.isNullOrBlank()) {
-                metadataBuilder.setSubtitle(notificationEpisode)
-            } else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
-                metadataBuilder.setArtist(englishNotificationTitle)
-            }
+            if (notificationWorkTitle != null && !notificationEpisode.isNullOrBlank()) metadataBuilder.setSubtitle(notificationEpisode)
+            if (!englishNotificationTitle.isNullOrBlank()) metadataBuilder.setArtist(englishNotificationTitle)
             if (iconBytes != null) {
                 metadataBuilder.setArtworkData(iconBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             }
@@ -637,6 +632,8 @@ private fun FrameNativeApp(
     }
     var libraryFolderSourcesLoaded by remember { mutableStateOf(false) }
     var manualSeriesGroups by remember { mutableStateOf<List<ManualSeriesGroup>>(emptyList()) }
+    var seriesTitleOverrides by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var pendingSeriesTitleRenameKey by remember { mutableStateOf<String?>(null) }
     var recordFolderSources by remember {
         mutableStateOf<Map<Long, VideoFolderSource>>(emptyMap())
     }
@@ -742,6 +739,7 @@ private fun FrameNativeApp(
         videos = startup.videos
         libraryFolderSources = startup.folderSources
         manualSeriesGroups = startup.manualGroups
+        seriesTitleOverrides = startup.seriesTitleOverrides
         libraryVideosLoaded = true
         libraryFolderSourcesLoaded = true
         FrameDiagnosticLogger.event(
@@ -919,7 +917,8 @@ private fun FrameNativeApp(
         videos = sortedLibraryVideos,
         folderSources = libraryFolderSources,
         enabled = libraryVideosLoaded && libraryFolderSourcesLoaded && librarySortReady,
-        manualGroups = manualSeriesGroups
+        manualGroups = manualSeriesGroups,
+        titleOverrides = seriesTitleOverrides
     )
     var allowBackground by remember { mutableStateOf(true) }
     var keepAwake by remember { mutableStateOf(true) }
@@ -1239,6 +1238,7 @@ private fun FrameNativeApp(
             videos = snapshot.library.videos
             libraryFolderSources = snapshot.library.folderSources
             manualSeriesGroups = snapshot.library.manualGroups
+            seriesTitleOverrides = snapshot.library.seriesTitleOverrides
             libraryFolderSourcesLoaded = true
             weeklyWatchTimeMs = snapshot.library.weeklyWatchTimeMs
             val orderedCategories = listOf("我的最爱") +
@@ -1623,6 +1623,7 @@ private fun FrameNativeApp(
                         hiddenVideoIds = hiddenVideoIdsSnapshot,
                         hiddenStandaloneReviewIds = hiddenStandaloneIdsSnapshot,
                         manualSeriesGroups = repository.backupManualSeriesGroups(),
+                        seriesTitleOverrides = repository.backupSeriesTitleOverrides(),
                         appPreferences = BackupAppPreferences(
                             allowBackground = appPreferences.getBoolean("allow_background", true),
                             keepAwake = appPreferences.getBoolean("keep_awake", true),
@@ -1733,7 +1734,8 @@ private fun FrameNativeApp(
                         backup.subtitleTracks.orEmpty(),
                         backup.assets.orEmpty(),
                         backup.movieReviews,
-                        backup.manualSeriesGroups.orEmpty()
+                        backup.manualSeriesGroups.orEmpty(),
+                        backup.seriesTitleOverrides.orEmpty()
                     )
                     backup
                 }
@@ -1956,6 +1958,7 @@ private fun FrameNativeApp(
                                 folderSources = libraryFolderSources,
                                 folderSourcesLoaded = libraryFolderSourcesLoaded,
                                 manualGroups = manualSeriesGroups,
+                                seriesTitleOverrides = seriesTitleOverrides,
                                 categories = categories,
                                 status = status,
                                 category = category,
@@ -1979,6 +1982,7 @@ private fun FrameNativeApp(
                                     val representative = fullSeries.videos.firstOrNull() ?: return@LibraryPage
                                     selected = representative
                                     pendingStandaloneRenameId = null
+                                    pendingSeriesTitleRenameKey = null
                                     contextMenuStandaloneEntry = null
                                     contextMenuFromRecords = false
                                     contextMenuFromSearchResults = false
@@ -2077,6 +2081,7 @@ private fun FrameNativeApp(
                                         hazeState = hazeState,
                                         listState = recordsListState,
                                         pageData = recordsPageData,
+                                        seriesTitleOverrides = seriesTitleOverrides,
                                         dataLoaded = recordsPageDataLoaded,
                                         loadingError = recordsDataLoadError,
                                         videos = recordVideos,
@@ -2281,6 +2286,8 @@ private fun FrameNativeApp(
           } else {
             NativePlayerOverlay(
                 item = targetPlaying,
+                knownSeriesTitle = seriesTitleByVideoId[targetPlaying.id],
+                knownFolderSource = libraryFolderSources[targetPlaying.id],
                 player = player,
                 repository = repository,
                 speeds = speeds,
@@ -2604,7 +2611,7 @@ private fun FrameNativeApp(
                 val menuHeight = when {
                     contextMenuStandaloneEntry != null -> 38.dp * 5 + 12.dp
                     contextMenuFromRecords -> 38.dp * 5 + 12.dp
-                    contextMenuFromSeriesCard -> 38.dp * (if (contextMenuSeries?.identityKey?.startsWith("manual:") == true) 6 else 5) + 12.dp
+                    contextMenuFromSeriesCard -> 38.dp * (if (contextMenuSeries?.identityKey?.startsWith("manual:") == true) 7 else 6) + 12.dp
                     else -> 38.dp * 9 + 9.dp
                 }
                 val menuX = (menuAnchorLeft + menuAnchorWidth / 2f - menuWidth / 2f)
@@ -2921,6 +2928,7 @@ private fun FrameNativeApp(
                                 coverPicker.launch("image/*")
                             },
                             onRename = {
+                                pendingSeriesTitleRenameKey = null
                                 if (entry != null) {
                                     pendingStandaloneRenameId = entry.id
                                     editName = entry.title
@@ -2994,6 +3002,16 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             sheet = SheetType.MOVE
                         }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改合集标题", compact = true) {
+                            if (series != null) {
+                                pendingSeriesTitleRenameKey = series.identityKey
+                                editName = seriesTitleOverrides[series.identityKey] ?: series.title
+                                parentSheet = SheetType.NONE
+                                sheetKeyboardUp = false
+                                contextMenuOpen = false
+                                sheet = SheetType.RENAME
+                            }
+                        }
                         ContextMenuAction(Icons.Outlined.EditNote, "记录感想", compact = true) {
                             contextMenuOpen = false
                             series?.let(::startNewSeriesReview)
@@ -3039,7 +3057,7 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             replaceVideoPicker.launch(arrayOf("video/*"))
                         }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingSeriesTitleRenameKey = null; pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) { openVideoDetails(video, contextMenuGroupVideos) }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
                         ContextMenuAction(Icons.Outlined.DeleteOutline, "移出片库", compact = true) {
@@ -3576,7 +3594,7 @@ if (playing == null) {
                         }
                     }
                     SheetType.RENAME -> Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-                        SheetHeading("重命名")
+                        SheetHeading(if (pendingSeriesTitleRenameKey != null) "修改合集标题" else "重命名")
                         Row(
                             Modifier.fillMaxWidth()
                                 .height(52.dp)
@@ -3611,6 +3629,19 @@ if (playing == null) {
                                     val newName = editName.trim()
                                     if (newName.isEmpty()) notify("名称不能为空")
                                     else {
+                                        val seriesKey = pendingSeriesTitleRenameKey
+                                        if (seriesKey != null) {
+                                            scope.launch {
+                                                val renamed = runCatching { withContext(Dispatchers.IO) { repository.saveSeriesTitleOverride(seriesKey, newName) } }.getOrDefault(false)
+                                                if (renamed) {
+                                                    seriesTitleOverrides = seriesTitleOverrides + (seriesKey to newName)
+                                                    selectedLibrarySeries = selectedLibrarySeries?.let { if (it.identityKey == seriesKey) it.copy(title = newName) else it }
+                                                    contextMenuSeries = contextMenuSeries?.let { if (it.identityKey == seriesKey) it.copy(title = newName) else it }
+                                                    notify("合集标题已更新")
+                                                } else notify("修改合集标题失败，请重试")
+                                            }
+                                            pendingSeriesTitleRenameKey = null
+                                        } else {
                                         val standaloneId = pendingStandaloneRenameId
                                         if (standaloneId != null) {
                                             scope.launch {
@@ -3645,6 +3676,7 @@ if (playing == null) {
                                                     }
                                                 }
                                             }
+                                        }
                                         }
                                         pendingStandaloneRenameId = null
                                         sheet = SheetType.NONE
@@ -4760,6 +4792,8 @@ if (playing == null) {
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     NativePlayerOverlay(
                         item = overlayVideo,
+                        knownSeriesTitle = seriesTitleByVideoId[overlayVideo.id],
+                        knownFolderSource = libraryFolderSources[overlayVideo.id],
                         player = player,
                         repository = repository,
                         speeds = speeds,

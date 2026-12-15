@@ -186,7 +186,7 @@ internal fun LibraryPage(
     listState: androidx.compose.foundation.lazy.grid.LazyGridState,
     stickyCategoryScrollState: androidx.compose.foundation.ScrollState,
     floatingCategoryScrollState: androidx.compose.foundation.ScrollState,
-    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, folderSourcesLoaded: Boolean, manualGroups: List<ManualSeriesGroup>, categories: List<String>, status: String, category: String, compact: Boolean,
+    videos: List<VideoItem>, videosLoaded: Boolean, folderSources: Map<Long, VideoFolderSource>, folderSourcesLoaded: Boolean, manualGroups: List<ManualSeriesGroup>, seriesTitleOverrides: Map<String, String>, categories: List<String>, status: String, category: String, compact: Boolean,
     sort: SortMode, sortDirection: SortDirection,
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
@@ -322,7 +322,7 @@ internal fun LibraryPage(
             }
         }
     }
-    val displayItems = remember(groupedItems, filtered, multiSelectMode) {
+    val displayItems = remember(groupedItems, filtered, multiSelectMode, seriesTitleOverrides) {
         if (multiSelectMode) {
             filtered.map { LibraryDisplayItem.Single(it) }
         } else {
@@ -333,7 +333,8 @@ internal fun LibraryPage(
                         item.takeIf { it.video.id in visibleVideoIds }
                     is LibraryDisplayItem.Series -> {
                         val visibleEpisodes = item.allVideos.filter { it.id in visibleVideoIds }
-                        item.copy(videos = visibleEpisodes).takeIf { visibleEpisodes.isNotEmpty() }
+                        item.copy(title = seriesTitleOverrides[item.identityKey] ?: item.title, videos = visibleEpisodes)
+                            .takeIf { visibleEpisodes.isNotEmpty() }
                     }
                 }
             }

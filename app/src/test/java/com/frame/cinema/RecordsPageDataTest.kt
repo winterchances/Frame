@@ -34,6 +34,7 @@ class RecordsPageDataTest {
         val card = result.recordItems.single().first!!
         assertEquals(listOf(seriesReview), result.sortedReviewsByRecordCard.getValue(card.id))
         assertEquals(2, result.recordVideosByCardId.getValue(card.id).size)
+        assertEquals(seriesKey, result.recordIdentityKeysByCardId.getValue(card.id))
         assertEquals(1, result.recordedWorksCount)
     }
 

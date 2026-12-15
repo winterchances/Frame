@@ -185,6 +185,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun NativePlayerOverlay(
     item: VideoItem, player: Player, repository: NativeLibraryRepository, speeds: List<Float>, speedIndex: Int, locked: Boolean, controlsVisible: Boolean,
+    knownSeriesTitle: String? = null,
+    knownFolderSource: VideoFolderSource? = null,
     onClose: () -> Unit, onToggleControls: () -> Unit, onAutoHideControls: () -> Unit, onToggleLock: () -> Unit,
     onSpeed: () -> Unit, onOrientation: () -> Unit, onEnded: () -> Unit,
     onWatchTime: (Long) -> Unit,
@@ -302,20 +304,8 @@ internal fun NativePlayerOverlay(
     var timestampNoteSheetVisible by remember(item.id) { mutableStateOf(false) }
     var timestampNoteText by remember(item.id) { mutableStateOf("") }
     var timestampPositionMs by remember(item.id) { mutableLongStateOf(0L) }
-    val playerWorkTitle by produceState<String?>(
-        initialValue = null,
-        item.id,
-        item.name,
-        item.originalFileName,
-        item.filenameMetadataJson
-    ) {
-        value = withContext(Dispatchers.IO) {
-            val allVideos = repository.backupVideos()
-            val folderSources = repository.backupFolderSources().associate { it.videoId to it.source }
-            recordWorkIdentities(allVideos, folderSources)[item.id]
-                ?.takeIf { it.isEpisode && folderSources.containsKey(item.id) }
-                ?.title
-        }
+    val playerWorkTitle = remember(item.id, knownSeriesTitle, knownFolderSource) {
+        knownSeriesTitle?.takeIf { it.isNotBlank() } ?: knownFolderSource?.let { source -> recordWorkIdentity(item, source).takeIf { it.isEpisode }?.title }
     }
     val playerEpisodeLabel by produceState<String?>(
         initialValue = null,
@@ -671,21 +661,10 @@ internal fun NativePlayerOverlay(
                     horizontalArrangement = Arrangement.spacedBy(15.dp)
                 ) {
                     PlayerIconButton(Icons.Outlined.ArrowBack, "返回", onClose)
-                    Text(
-                        buildString {
-                            append(playerWorkTitle?.takeIf { it.isNotBlank() } ?: displayVideoName(item.name))
-                            playerEpisodeLabel?.takeIf { it.isNotBlank() }?.let {
-                                append(" · ")
-                                append(it)
-                            }
-                        },
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        VideoCardTitleWithEnglishFallback(name = playerWorkTitle?.takeIf { it.isNotBlank() } ?: displayVideoName(item.name), color = Color.White, englishColor = Color.White.copy(alpha = .78f), fontSize = 15.sp, englishFontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 2, showEnglish = true)
+                        playerEpisodeLabel?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = .82f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    }
                     PlayerIconButton(Icons.Outlined.ScreenRotation, "旋转屏幕", 18, onOrientation)
                     PlayerIconButton(Icons.Outlined.Lock, "锁定屏幕", onToggleLock)
                 }

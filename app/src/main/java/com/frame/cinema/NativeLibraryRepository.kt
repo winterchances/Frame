@@ -382,6 +382,9 @@ class NativeLibraryRepository(context: Context) {
 
     fun backupMovieReviews(): List<MovieReviewEntry> = store.allMovieReviews()
     fun backupManualSeriesGroups(): List<ManualSeriesGroup> = store.manualSeriesGroups()
+    fun backupSeriesTitleOverrides(): Map<String, String> = store.seriesTitleOverrides()
+    fun seriesTitleOverrides(): Map<String, String> = store.seriesTitleOverrides()
+    fun saveSeriesTitleOverride(identityKey: String, title: String) = withMutation { store.saveSeriesTitleOverride(identityKey, title) }
     fun manualSeriesGroups(): List<ManualSeriesGroup> = store.manualSeriesGroups()
     fun mergeManualSeries(title: String, videoIds: List<Long>, automaticRecordIdentityKeys: List<String>) =
         withMutation { store.mergeManualSeries(title, videoIds, automaticRecordIdentityKeys) }
@@ -1214,7 +1217,8 @@ class NativeLibraryRepository(context: Context) {
         subtitleTracks: List<BackupSubtitleTrack> = emptyList(),
         assets: List<BackupAsset> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null,
-        manualSeriesGroups: List<ManualSeriesGroup> = emptyList()
+        manualSeriesGroups: List<ManualSeriesGroup> = emptyList(),
+        seriesTitleOverrides: Map<String, String> = emptyMap()
     ) = dataMutationLock.write {
         if (!beginImport()) return@write
         try {
@@ -1343,7 +1347,7 @@ class NativeLibraryRepository(context: Context) {
                 store.replaceAll(
                     restored, restoredCategories, restoredReviews,
                     watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews,
-                    manualSeriesGroups
+                    manualSeriesGroups, seriesTitleOverrides
                 )
                 pendingWatchTimes.clear()
                 pendingWatchTimeTotalMs = 0L

@@ -10,6 +10,7 @@ internal data class NativeLibraryStartupSnapshot(
     val videos: List<VideoItem>,
     val folderSources: Map<Long, VideoFolderSource>,
     val manualGroups: List<ManualSeriesGroup>,
+    val seriesTitleOverrides: Map<String, String>,
     val categories: List<String>,
     val weeklyWatchTimeMs: Long
 )
@@ -54,6 +55,7 @@ internal class LibraryRefreshCoordinator {
                     )
                 )
                 val manualGroups = repository.manualSeriesGroups()
+                val seriesTitleOverrides = repository.seriesTitleOverrides()
                 val categories = repository.categories()
                 val watchTimeStartedAt = SystemClock.elapsedRealtime()
                 val weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
@@ -72,6 +74,7 @@ internal class LibraryRefreshCoordinator {
                     videos = videos,
                     folderSources = folderSources,
                     manualGroups = manualGroups,
+                    seriesTitleOverrides = seriesTitleOverrides,
                     categories = categories,
                     weeklyWatchTimeMs = weeklyWatchTimeMs
                 )
@@ -108,6 +111,7 @@ internal class LibraryRefreshCoordinator {
                     videos = videos,
                     folderSources = folderSources,
                     manualGroups = repository.manualSeriesGroups(),
+                    seriesTitleOverrides = repository.seriesTitleOverrides(),
                     categories = repository.categories(),
                     weeklyWatchTimeMs = repository.weeklyWatchTimeMs()
                 )
