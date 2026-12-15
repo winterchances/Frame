@@ -1462,6 +1462,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         db.beginTransaction()
         return try {
             db.delete("series_title_overrides", "identity_key=?", arrayOf("manual:$groupId"))
+            db.delete("series_details", "identity_key=?", arrayOf("manual:$groupId"))
             db.delete("manual_series_aliases", "group_id=?", arrayOf(groupId))
             db.delete("manual_series_members", "group_id=?", arrayOf(groupId))
             val changed = db.delete("manual_series_groups", "group_id=?", arrayOf(groupId)) == 1
