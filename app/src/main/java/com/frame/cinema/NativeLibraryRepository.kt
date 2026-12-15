@@ -1023,9 +1023,10 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
-        // Store paths relative to the selected tree root, matching
-        // registerVideoFolderSource(), deleteFolderVideo() and subtitle lookup.
-        collect(root, "")
+        // Keep the selected root name in provenance so selecting a work folder
+        // itself still provides a grouping title. Delete/subtitle lookup strips
+        // this optional root prefix before traversing from the tree root.
+        collect(root, root.name.orEmpty())
         return importUris(files, onMetadataReady, folderSources)
     }
 
