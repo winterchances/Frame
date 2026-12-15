@@ -339,6 +339,44 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun recordTimelineLabelIncludesSeasonSpecialKindAndSeasonOnlyFiles() {
+        val seasonOnly = videoWithMetadata(null).copy(
+            name = "第一季.mp4",
+            originalFileName = "第一季.mp4"
+        )
+        assertEquals("第1季", recordTimelineEntryLabel(seasonOnly, "去月球"))
+
+        val seasonEpisode = videoWithMetadata(
+            """{"season":2,"episodeStart":3,"episodeEnd":3}"""
+        )
+        assertEquals("第2季 EP3", recordTimelineEntryLabel(seasonEpisode, "夜之回响"))
+
+        val folderSeasonEpisode = videoWithMetadata(null).copy(
+            name = "EP03.mkv",
+            originalFileName = "EP03.mkv"
+        )
+        assertEquals(
+            "第2季 EP3",
+            recordTimelineEntryLabel(
+                folderSeasonEpisode,
+                "夜之回响",
+                VideoFolderSource("tree://series", "夜之回响/第二季")
+            )
+        )
+
+        val specialCases = listOf(
+            """{"episodeType":"SP","episodeStart":1,"episodeEnd":1}""" to "SP1",
+            """{"episodeType":"OVA","episodeStart":2,"episodeEnd":2}""" to "OVA2",
+            """{"episodeType":"OAD","episodeStart":1,"episodeEnd":1}""" to "OAD1",
+            """{"episodeType":"番外","episodeStart":2,"episodeEnd":2}""" to "番外篇2",
+            """{"episodeType":"特别篇","episodeStart":3,"episodeEnd":3}""" to "特别篇3"
+        )
+        specialCases.forEach { (metadata, expected) ->
+            assertEquals(expected, recordTimelineEntryLabel(videoWithMetadata(metadata), "夜之回响"))
+        }
+    }
+
+    @Test
     fun seasonOnlyMarkerIsNotMistakenForAnEpisode() {
         val parsed = VideoFilenameParser.parse("夜之回响 第一季.mkv")!!
         assertEquals("夜之回响", parsed.displayTitle)

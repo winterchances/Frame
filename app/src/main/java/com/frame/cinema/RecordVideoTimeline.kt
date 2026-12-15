@@ -47,6 +47,7 @@ internal fun RecordVideoTimeline(
     targetEntryBringIntoViewRequester: BringIntoViewRequester?,
     videos: List<VideoItem>,
     workTitle: String,
+    folderSources: Map<Long, VideoFolderSource>,
     onEdit: (ReviewEntry) -> Unit,
     onPlayEpisode: (VideoItem) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit
@@ -54,10 +55,13 @@ internal fun RecordVideoTimeline(
     val videosById = remember(videos) { videos.associateBy { it.id } }
     val episodeLabelsByVideoId by produceState<Map<Long, String?>>(
         initialValue = emptyMap(),
-        videos
+        videos,
+        folderSources
     ) {
         value = withContext(Dispatchers.Default) {
-            videos.associate { video -> video.id to episodeBadgeText(video, workTitle) }
+            videos.associate { video ->
+                video.id to recordTimelineEntryLabel(video, workTitle, folderSources[video.id])
+            }
         }
     }
     AnimatedVisibility(

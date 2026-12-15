@@ -15,6 +15,7 @@ internal data class RecordsPageData(
     val standaloneReviews: List<ReviewEntry>,
     val recordItems: List<Pair<VideoItem?, ReviewEntry?>>,
     val recordGroupVideos: List<VideoItem>,
+    val folderSources: Map<Long, VideoFolderSource>,
     val recordedWorksCount: Int,
     val noteCount: Int,
     val movieReviewCount: Int
@@ -31,6 +32,20 @@ internal fun buildRecordsPageData(
     sortDirection: SortDirection,
     folderSources: Map<Long, VideoFolderSource> = emptyMap()
 ): RecordsPageData {
+    val identityByVideoId = recordWorkIdentities(videos, folderSources)
+    fun identityFor(video: VideoItem): RecordWorkIdentity =
+        identityByVideoId[video.id] ?: recordWorkIdentity(video)
+    val knownSeriesKeys = identityByVideoId.values.groupBy { it.key }
+        .filterValues { identities -> identities.size > 1 && identities.any { it.isEpisode } }
+        .keys
+    val seriesReviewsByKey = reviews.asSequence()
+        .filter {
+            it.videoId == null && it.standaloneGroupId == null &&
+                it.id !in hiddenStandaloneReviewIds && it.seriesKey in knownSeriesKeys
+        }
+        .groupBy { it.seriesKey!! }
+        .mapValues { (_, entries) -> entries.sortedByDescending { it.createdAt } }
+
     val reviewsByVideo = reviews.filter { it.videoId != null }.groupBy { it.videoId!! }
     val movieReviewsByVideo = movieReviews.filter { it.standaloneReviewId == null }.groupBy { it.videoId }
     val movieReviewsByStandalone = movieReviews.filter { it.standaloneReviewId != null }.associateBy { it.standaloneReviewId!! }
@@ -45,11 +60,13 @@ internal fun buildRecordsPageData(
     }
     fun videoHasRecords(video: VideoItem): Boolean =
         reviewsByVideo[video.id].orEmpty().isNotEmpty() ||
-            movieReviewsByVideo[video.id].orEmpty().isNotEmpty()
+            movieReviewsByVideo[video.id].orEmpty().isNotEmpty() ||
+            seriesReviewsByKey.containsKey(identityFor(video).key)
 
     fun videoRecordTime(video: VideoItem): Long = maxOf(
         reviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
-        movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
+        movieReviewsByVideo[video.id].orEmpty().maxOfOrNull { it.createdAt } ?: 0L,
+        seriesReviewsByKey[identityFor(video).key].orEmpty().maxOfOrNull { it.createdAt } ?: 0L
     )
 
     val displayVideos = videos.filter { video ->
@@ -96,9 +113,6 @@ internal fun buildRecordsPageData(
     // Group only videos with a confidently parsed episode and work title. Films
     // and ambiguous filenames remain independent cards. The first item in the
     // selected record sort remains the representative card for its work.
-    val identityByVideoId = recordWorkIdentities(videos, folderSources)
-    fun identityFor(video: VideoItem): RecordWorkIdentity =
-        identityByVideoId[video.id] ?: recordWorkIdentity(video)
     val videosByWork = linkedMapOf<String, MutableList<VideoItem>>()
     val workIdentityByKey = linkedMapOf<String, RecordWorkIdentity>()
     displayVideos.forEach { video ->
@@ -113,17 +127,23 @@ internal fun buildRecordsPageData(
     val recordTitlesByCardId = videosByWork.entries.associate { (key, group) ->
         group.first().id to workIdentityByKey.getValue(key).title
     }
-    val sortedReviewsByRecordCard = videosByWork.values.associate { group ->
-        group.first().id to group
-            .flatMap { sortedReviewsByVideo[it.id].orEmpty() }
-            .sortedByDescending { it.createdAt }
+    val mappedSeriesKeys = videosByWork.keys.filterTo(mutableSetOf()) {
+        it in seriesReviewsByKey
+    }
+    val sortedReviewsByRecordCard = videosByWork.entries.associate { (key, group) ->
+        group.first().id to (
+            group.flatMap { sortedReviewsByVideo[it.id].orEmpty() } +
+                seriesReviewsByKey[key].orEmpty()
+            ).sortedByDescending { it.createdAt }
     }
     val movieReviewCountsByRecordCard = videosByWork.values.associate { group ->
         group.first().id to group.sumOf { movieReviewCounts[it.id] ?: 0 }
     }
 
     val standaloneReviews = reviews.filter {
-        it.videoId == null && it.standaloneGroupId == null && it.id !in hiddenStandaloneReviewIds
+        it.videoId == null && it.standaloneGroupId == null &&
+            it.id !in hiddenStandaloneReviewIds &&
+            (it.seriesKey.isNullOrBlank() || it.seriesKey !in mappedSeriesKeys)
     }.sortedWith { a, b ->
         val primary = when (sortMode) {
             RecordSortMode.NAME -> compareNaturalVideoNames(a.title, b.title)
@@ -224,9 +244,13 @@ internal fun buildRecordsPageData(
         movieReviews.filter { it.standaloneReviewId == null }.forEach { review ->
             videoById[review.videoId]?.let { add(identityFor(it).key) } ?: add("video:" + review.videoId)
         }
+        mappedSeriesKeys.forEach(::add)
     }
     val recordedWorksCount = recordedWorkKeys.size +
-        reviews.count { it.videoId == null && it.standaloneGroupId == null }
+        reviews.count {
+            it.videoId == null && it.standaloneGroupId == null &&
+                (it.seriesKey.isNullOrBlank() || it.seriesKey !in mappedSeriesKeys)
+        }
 
     return RecordsPageData(
         reviewsByVideo = reviewsByVideo,
@@ -243,6 +267,7 @@ internal fun buildRecordsPageData(
         standaloneReviews = standaloneReviews,
         recordItems = recordItems,
         recordGroupVideos = recordGroupVideos,
+        folderSources = folderSources,
         recordedWorksCount = recordedWorksCount,
         noteCount = reviews.size,
         movieReviewCount = movieReviews.size
@@ -317,6 +342,7 @@ private fun emptyRecordsPageData() = RecordsPageData(
     standaloneReviews = emptyList(),
     recordItems = emptyList(),
     recordGroupVideos = emptyList(),
+    folderSources = emptyMap(),
     recordedWorksCount = 0,
     noteCount = 0,
     movieReviewCount = 0

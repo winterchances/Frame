@@ -201,6 +201,44 @@ private fun formatEpisodeBadge(metadata: ParsedFilenameMetadata?): String? {
     return resolved.season?.takeIf { it > 0 }?.let { "S$it $typedEpisode" } ?: typedEpisode
 }
 
+/**
+ * Full timeline identity for a review entry: season, episode kind/range, or
+ * a standalone season label. Folder provenance supplies a season when the
+ * filename itself only carries an episode number.
+ */
+internal fun recordTimelineEntryLabel(
+    video: VideoItem,
+    fallbackWorkTitle: String?,
+    folderSource: VideoFolderSource? = null
+): String? {
+    val sourceName = if (video.nameManuallyEdited) video.name
+        else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+    val workTitle = fallbackWorkTitle?.trim()?.takeIf { it.isNotBlank() }
+    val metadata = episodeMetadataForVideo(video)
+        ?: workTitle?.let { VideoFilenameParser.parseWithWorkTitle(sourceName, it)?.metadata }
+    val folderSeason = folderSource?.relativePath
+        ?.replace('\\', '/')
+        ?.split('/')
+        ?.asReversed()
+        ?.firstNotNullOfOrNull(VideoFilenameParser::seasonNumberFromFolder)
+    val season = metadata?.season?.takeIf { it > 0 }
+        ?: folderSeason
+        ?: VideoFilenameParser.standaloneSeasonNumber(sourceName)
+    val start = metadata?.episodeStart?.takeIf { it > 0 }
+        ?: return season?.let { "第${it}季" }
+    val end = metadata.episodeEnd?.takeIf { it >= start && it > 0 }
+    val startText = formatEpisodeNumber(start)
+    val endText = end?.let(::formatEpisodeNumber)
+    val number = if (end != null && end != start) "$startText-$endText" else startText
+    val episode = when (metadata.episodeType) {
+        "SP", "OVA", "OAD" -> "${metadata.episodeType}$number"
+        "番外" -> "番外篇$number"
+        "特别篇" -> "特别篇$number"
+        else -> "EP$number"
+    }
+    return season?.let { "第${it}季 $episode" } ?: episode
+}
+
 /** Episode row title: keep descriptive text after the episode marker, but never show the file extension. */
 internal fun episodeDrawerTitle(video: VideoItem, fallbackWorkTitle: String? = null): String =
     VideoFilenameParser.episodeDrawerTitle(video, fallbackWorkTitle)

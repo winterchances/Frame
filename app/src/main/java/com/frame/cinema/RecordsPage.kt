@@ -365,6 +365,7 @@ internal fun RecordsPage(
                                 highlightedTextColor = highlightedTextColor,
                                 targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
                                 recordGroupVideos = workVideos,
+                                recordFolderSources = pageData.folderSources,
                                 movieReviewCount = movieReviewCountsByRecordCard[video.id] ?: movieReviewCounts[video.id] ?: 0,
                                 isExporting = exportingReviewVideoId != null,
                                 onRateVideo = onRateVideo,

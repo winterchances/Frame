@@ -52,6 +52,7 @@ internal fun VideoRecordCard(
     highlightedTextColor: Color,
     targetEntryBringIntoViewRequester: BringIntoViewRequester?,
     recordGroupVideos: List<VideoItem>,
+    recordFolderSources: Map<Long, VideoFolderSource>,
     movieReviewCount: Int,
     isExporting: Boolean,
     onRateVideo: (VideoItem, Float) -> Unit,
@@ -248,6 +249,7 @@ internal fun VideoRecordCard(
             targetEntryBringIntoViewRequester = targetEntryBringIntoViewRequester,
             videos = recordGroupVideos,
             workTitle = recordTitle,
+            folderSources = recordFolderSources,
             onEdit = onEdit,
             onPlayEpisode = onPlayVideo,
             onSeekToTimestamp = onSeekToTimestamp
