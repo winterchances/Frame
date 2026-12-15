@@ -110,7 +110,7 @@ data class ManualSeriesGroup(
     val createdAt: Long = 0L
 )
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 24) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 25) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -172,6 +172,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         )""".trimIndent())
         createManualSeriesTables(db)
         createSeriesTitleOverrideTable(db)
+        createSeriesDetailsTable(db)
         listOf("全部分类", "我的最爱").forEachIndexed { index, name ->
             val values = ContentValues().apply { put("name", name); put("position", index) }
             db.insert("categories", null, values)
@@ -308,10 +309,15 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
         if (oldVersion < 23) createManualSeriesTables(db)
         if (oldVersion < 24) createSeriesTitleOverrideTable(db)
+        if (oldVersion < 25) createSeriesDetailsTable(db)
     }
 
     private fun createSeriesTitleOverrideTable(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS series_title_overrides (identity_key TEXT PRIMARY KEY NOT NULL, title TEXT NOT NULL)")
+    }
+
+    private fun createSeriesDetailsTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS series_details (identity_key TEXT PRIMARY KEY NOT NULL, details_json TEXT)")
     }
 
     private fun createManualSeriesTables(db: SQLiteDatabase) {
@@ -1420,6 +1426,25 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         if (key.isBlank() || cleanTitle.isBlank()) return false
         return writableDatabase.insertWithOnConflict("series_title_overrides", null,
             ContentValues().apply { put("identity_key", key); put("title", cleanTitle) },
+            SQLiteDatabase.CONFLICT_REPLACE) != -1L
+    }
+
+
+    @Synchronized fun seriesDetails(): Map<String, String?> =
+        readableDatabase.rawQuery("SELECT identity_key, details_json FROM series_details", null).use { cursor ->
+            buildMap { while (cursor.moveToNext()) put(cursor.getString(0), cursor.getString(1)) }
+        }
+
+    @Synchronized fun seriesDetails(identityKey: String): String? =
+        readableDatabase.rawQuery("SELECT details_json FROM series_details WHERE identity_key=?", arrayOf(identityKey)).use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+
+    @Synchronized fun saveSeriesDetails(identityKey: String, detailsJson: String?): Boolean {
+        val key = identityKey.trim()
+        if (key.isBlank()) return false
+        return writableDatabase.insertWithOnConflict("series_details", null,
+            ContentValues().apply { put("identity_key", key); if (detailsJson == null) putNull("details_json") else put("details_json", detailsJson) },
             SQLiteDatabase.CONFLICT_REPLACE) != -1L
     }
 
