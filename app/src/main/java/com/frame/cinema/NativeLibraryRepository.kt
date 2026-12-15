@@ -1221,7 +1221,8 @@ class NativeLibraryRepository(context: Context) {
         assets: List<BackupAsset> = emptyList(),
         movieReviews: List<MovieReviewEntry>? = null,
         manualSeriesGroups: List<ManualSeriesGroup> = emptyList(),
-        seriesTitleOverrides: Map<String, String> = emptyMap()
+        seriesTitleOverrides: Map<String, String> = emptyMap(),
+        seriesDetails: Map<String, String?> = emptyMap()
     ) = dataMutationLock.write {
         if (!beginImport()) return@write
         try {
