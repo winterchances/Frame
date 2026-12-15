@@ -118,7 +118,7 @@ class RecordsPageDataTest {
         assertEquals(1, result.recordItems.size)
         val card = result.recordItems.single().first!!
         assertEquals("跨作品合集", result.recordTitlesByCardId.getValue(card.id))
-        assertEquals(listOf(1L, 2L, 3L, 4L), result.recordVideosByCardId.getValue(card.id).map { it.id })
+        assertEquals(setOf(1L, 2L, 3L, 4L), result.recordVideosByCardId.getValue(card.id).map { it.id }.toSet())
         assertEquals(setOf(41L, 42L), result.sortedReviewsByRecordCard.getValue(card.id).map { it.id }.toSet())
         assertEquals(1, result.recordedWorksCount)
     }

@@ -15,7 +15,7 @@ class RecordSearchAndSortingTest {
     ) = VideoItem(
         id = id,
         uri = "content://video/" + id,
-        name = "影片 " + id,
+        name = "影片编号" + id,
         size = "",
         date = "",
         addedAt = addedAt,
