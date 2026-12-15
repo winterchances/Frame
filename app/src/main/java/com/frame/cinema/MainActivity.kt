@@ -2130,6 +2130,13 @@ private fun FrameNativeApp(
                                         onRecordSortModeChange = { recordSortMode = it },
                                         onRecordSortDirectionChange = { recordSortDirection = it },
                                         onSearch = { recordSearch = ""; sheet = SheetType.RECORD_SEARCH },
+                                        onCreateSeries = { identityKey, title, groupVideos ->
+                                            if (identityKey.isNotBlank() && groupVideos.size > 1) {
+                                                startNewSeriesReview(LibraryDisplayItem.Series(title, groupVideos, identityKey))
+                                            } else {
+                                                onCreate(groupVideos.firstOrNull())
+                                            }
+                                        },
                                         onCreate = { video ->
                                             if (video == null) {
                                                 selected = null
