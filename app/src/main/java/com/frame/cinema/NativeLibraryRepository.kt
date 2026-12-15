@@ -1351,7 +1351,7 @@ class NativeLibraryRepository(context: Context) {
                 store.replaceAll(
                     restored, restoredCategories, restoredReviews,
                     watchTimes, folderSources, subtitlePreferences, subtitleTracks, restoredMovieReviews,
-                    manualSeriesGroups, seriesTitleOverrides
+                    manualSeriesGroups, seriesTitleOverrides, seriesDetails
                 )
                 pendingWatchTimes.clear()
                 pendingWatchTimeTotalMs = 0L
