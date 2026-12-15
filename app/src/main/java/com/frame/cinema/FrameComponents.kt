@@ -326,19 +326,32 @@ internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String =
             Thumbnail(video, Modifier.fillMaxSize())
             if (video.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((video.progress / 100f).coerceIn(0f, 1f)).height(3.dp).background(ActiveAccent))
         }
-        Column(Modifier.weight(1f).padding(start = 15.dp)) {
-            VideoCardTitleWithEnglishFallback(displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
-            if (episodeSubtitle != null) {
-                Text(
-                    episodeSubtitle,
-                    fontSize = 11.sp,
-                    color = MutedText,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
+        Column(
+            Modifier.weight(1f).height(65.dp).padding(start = 15.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                VideoCardTitleWithEnglishFallback(displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
+                if (episodeSubtitle != null) {
+                    Text(
+                        episodeSubtitle,
+                        fontSize = 10.sp,
+                        lineHeight = 12.sp,
+                        color = MutedText,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
             }
-            Text(subtitle, fontSize = 11.sp, color = MutedText, modifier = Modifier.padding(top = if (episodeSubtitle == null) 6.dp else 2.dp))
+            Text(
+                subtitle,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                color = MutedText,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
         }
     }
 }
