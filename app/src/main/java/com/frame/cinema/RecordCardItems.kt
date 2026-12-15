@@ -59,6 +59,7 @@ internal fun VideoRecordCard(
     onOpenMovieReviews: (VideoItem) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onCreate: (VideoItem) -> Unit,
+    onCreateSeries: () -> Unit,
     onLongRecordCard: (VideoItem, Rect, Rect, Boolean, List<VideoItem>) -> Unit,
     onTargetHandled: () -> Unit,
     onEdit: (ReviewEntry) -> Unit,
@@ -203,7 +204,7 @@ internal fun VideoRecordCard(
                 Text(" 〡 ", color = MutedText.copy(alpha = 0.28f), fontSize = 13.sp, fontWeight = FontWeight.Medium)
                 Text(
                     "添加",
-                    modifier = Modifier.noRippleClickable { onCreate(video) },
+                    modifier = Modifier.noRippleClickable { if (recordGroupVideos.size > 1) onCreateSeries() else onCreate(video) },
                     color = MutedText,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
