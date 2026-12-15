@@ -1172,7 +1172,9 @@ class NativeLibraryRepository(context: Context) {
         return runCatching {
             val root = DocumentFile.fromTreeUri(app, Uri.parse(source.treeUri)) ?: return emptyList()
             var directory = root
-            source.relativePath.split('/').filter { it.isNotBlank() }.forEach { segment ->
+            val storedSegments = source.relativePath.split('/').filter { it.isNotBlank() }
+            val pathSegments = if (storedSegments.firstOrNull() == root.name) storedSegments.drop(1) else storedSegments
+            pathSegments.forEach { segment ->
                 directory = directory.findFile(segment) ?: return emptyList()
             }
             val siblings = directory.listFiles()
@@ -1460,7 +1462,9 @@ class NativeLibraryRepository(context: Context) {
         if (!hasWritePermission) return@withMutation false
         runCatching {
             var directory = DocumentFile.fromTreeUri(app, treeUri) ?: return@runCatching false
-            source.relativePath.split('/').filter { it.isNotBlank() }.forEach { segment ->
+            val storedSegments = source.relativePath.split('/').filter { it.isNotBlank() }
+            val pathSegments = if (storedSegments.firstOrNull() == directory.name) storedSegments.drop(1) else storedSegments
+            pathSegments.forEach { segment ->
                 directory = directory.findFile(segment) ?: return@runCatching false
             }
             val targetUri = Uri.parse(item.uri)
