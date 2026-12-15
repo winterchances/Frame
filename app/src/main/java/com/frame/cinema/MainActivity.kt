@@ -1626,6 +1626,7 @@ private fun FrameNativeApp(
                         hiddenStandaloneReviewIds = hiddenStandaloneIdsSnapshot,
                         manualSeriesGroups = repository.backupManualSeriesGroups(),
                         seriesTitleOverrides = repository.backupSeriesTitleOverrides(),
+                        seriesDetails = repository.backupSeriesDetails(),
                         appPreferences = BackupAppPreferences(
                             allowBackground = appPreferences.getBoolean("allow_background", true),
                             keepAwake = appPreferences.getBoolean("keep_awake", true),
@@ -1737,7 +1738,8 @@ private fun FrameNativeApp(
                         backup.assets.orEmpty(),
                         backup.movieReviews,
                         backup.manualSeriesGroups.orEmpty(),
-                        backup.seriesTitleOverrides.orEmpty()
+                        backup.seriesTitleOverrides.orEmpty(),
+                        backup.seriesDetails.orEmpty()
                     )
                     backup
                 }
