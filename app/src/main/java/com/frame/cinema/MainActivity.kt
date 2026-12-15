@@ -2134,7 +2134,7 @@ private fun FrameNativeApp(
                                             if (identityKey.isNotBlank() && groupVideos.size > 1) {
                                                 startNewSeriesReview(LibraryDisplayItem.Series(title, groupVideos, identityKey))
                                             } else {
-                                                onCreate(groupVideos.firstOrNull())
+                                                groupVideos.firstOrNull()?.let { startNewReview(it, showVideoActions = false, allowRating = false) }
                                             }
                                         },
                                         onCreate = { video ->
