@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(24, upgradedStore.readableDatabase.version)
+            assertEquals(25, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -215,7 +215,7 @@ class VideoStoreIntegrationTest {
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
             assertEquals(listOf(73L), upgradedStore.libraryVideos().map { it.id })
-            assertEquals(24, upgradedStore.readableDatabase.version)
+            assertEquals(25, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
         }
@@ -249,11 +249,33 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
+    fun upgradingVersion24AddsSeriesDetailsWithoutChangingExistingData() {
+        val initialStore = VideoStore(context)
+        initialStore.upsert(video(724L))
+        initialStore.close()
+
+        val version24Db = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
+        version24Db.execSQL("DROP TABLE IF EXISTS series_details")
+        version24Db.version = 24
+        version24Db.close()
+
+        val upgradedStore = VideoStore(context)
+        try {
+            assertEquals(25, upgradedStore.readableDatabase.version)
+            assertEquals(listOf(724L), upgradedStore.allVideos().map { it.id })
+            upgradedStore.saveSeriesDetails("folder:test-series", """{"type":"剧集"}""")
+            assertEquals("""{"type":"剧集"}""", upgradedStore.seriesDetails("folder:test-series"))
+        } finally {
+            upgradedStore.close()
+        }
+    }
+
+    @Test
     fun openingNewerDatabaseFailsSafelyWithoutDeletingItsData() {
         val newerDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         newerDb.execSQL("CREATE TABLE preserved_data (value TEXT NOT NULL)")
         newerDb.execSQL("INSERT INTO preserved_data(value) VALUES ('keep-me')")
-        newerDb.version = 24
+        newerDb.version = 26
         newerDb.close()
 
         var downgradeRejected = false
@@ -269,7 +291,7 @@ class VideoStoreIntegrationTest {
         assertTrue("SQLiteOpenHelper must reject an unsupported downgrade", downgradeRejected)
         val verifyDb = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         try {
-            assertEquals(24, verifyDb.version)
+            assertEquals(26, verifyDb.version)
             verifyDb.rawQuery("SELECT value FROM preserved_data", null).use { cursor ->
                 assertTrue(cursor.moveToFirst())
                 assertEquals("keep-me", cursor.getString(0))
@@ -1397,7 +1419,7 @@ class VideoStoreIntegrationTest {
 
         val upgradedStore = VideoStore(context)
         try {
-            assertEquals(24, upgradedStore.readableDatabase.version)
+            assertEquals(25, upgradedStore.readableDatabase.version)
             assertEquals(listOf(203L), upgradedStore.libraryVideos().map { it.id })
             upgradedStore.readableDatabase.rawQuery(
                 "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') AND name LIKE 'library_cache_%' OR name LIKE 'videos_library_cache_%'",
