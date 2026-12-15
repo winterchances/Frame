@@ -580,7 +580,7 @@ internal fun Thumbnail(
                 fontSize = 10.sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                style = TextStyle(fontFamily = if (episodeBadge.all { it.code < 128 }) androidx.compose.ui.text.font.FontFamily.Serif else androidx.compose.ui.text.font.FontFamily.SansSerif, platformStyle = PlatformTextStyle(includeFontPadding = false)),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(6.dp)
