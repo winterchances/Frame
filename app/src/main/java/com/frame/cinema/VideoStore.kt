@@ -64,6 +64,7 @@ data class LibraryBackup(
     val hiddenStandaloneReviewIds: List<Long>? = null,
     val manualSeriesGroups: List<ManualSeriesGroup>? = null,
     val seriesTitleOverrides: Map<String, String>? = null,
+    val seriesDetails: Map<String, String?>? = null,
     // Missing values identify backups created before explicit schema versioning.
     val schemaVersion: Int? = CURRENT_LIBRARY_BACKUP_SCHEMA_VERSION
 )
