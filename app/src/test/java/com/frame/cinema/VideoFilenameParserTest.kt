@@ -63,6 +63,36 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun standaloneSeasonFileIsShownAsCardAndNotificationSubtitle() {
+        val video = VideoItem(
+            id = 11L,
+            uri = "content://video/11",
+            name = "第一季.mp4",
+            originalFileName = "第一季.mp4",
+            size = "",
+            date = "",
+            addedAt = 11L
+        )
+
+        assertEquals("第1季", episodeCardSubtitleText(video, "去月球"))
+        assertEquals("第1季", groupedPlaybackSubtitle(video, "去月球"))
+    }
+
+    @Test
+    fun groupedPlaybackUsesProjectedWorkTitleContextForEpisodeOnlyFiles() {
+        val video = VideoItem(
+            id = 12L,
+            uri = "content://video/12",
+            name = "EP03.mkv",
+            originalFileName = "EP03.mkv",
+            size = "",
+            date = "",
+            addedAt = 12L
+        )
+        assertEquals("EP3", groupedPlaybackSubtitle(video, "去月球"))
+    }
+
+    @Test
     fun decimalEpisodeInManualTitleWithoutFileExtensionIsNotStripped() {
         val parsed = VideoFilenameParser.parse("测试作品 EP2.5")
         assertEquals(2.5, parsed?.metadata?.episodeStart)

@@ -245,9 +245,19 @@ internal fun episodeDrawerTitle(video: VideoItem, fallbackWorkTitle: String? = n
 
 /** Card subtitle prefers a descriptive episode name; otherwise it shows the parsed episode number. */
 internal fun episodeCardSubtitleText(video: VideoItem, fallbackWorkTitle: String? = null): String? {
-    val badge = episodeBadgeText(video, fallbackWorkTitle) ?: return null
+    val badge = episodeBadgeText(video, fallbackWorkTitle)
+    if (badge == null) return recordTimelineEntryLabel(video, fallbackWorkTitle)
     val drawerTitle = episodeDrawerTitle(video, fallbackWorkTitle)
     return drawerTitle.removePrefix(badge).trim().takeIf { it.isNotBlank() } ?: badge
+}
+
+/** Subtitle for a video whose membership in a series is already established by the library projection. */
+internal fun groupedPlaybackSubtitle(video: VideoItem, seriesTitle: String): String? {
+    if (seriesTitle.isBlank()) return null
+    val sourceName = if (video.nameManuallyEdited) video.name
+        else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+    VideoFilenameParser.standaloneSeasonNumber(sourceName)?.let { return "第${it}季" }
+    return episodeBadgeText(video, seriesTitle)
 }
 
 /** Conservative parser: only returns metadata when the remaining title is unambiguous. */

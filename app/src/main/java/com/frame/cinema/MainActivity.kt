@@ -331,8 +331,8 @@ class MainActivity : ComponentActivity() {
                                     getSharedPreferences("frame_preferences", Context.MODE_PRIVATE)
                                         .edit().putString("appearance_mode", mode).apply()
                                 },
-                                onPlay = { item -> startNativePlayback(item) },
-                                onPlayAt = { item, positionMs -> startNativePlayback(item, positionMs) },
+                                onPlay = { item, seriesTitle -> startNativePlayback(item, knownSeriesTitle = seriesTitle) },
+                                onPlayAt = { item, positionMs, seriesTitle -> startNativePlayback(item, positionMs, seriesTitle) },
                                 onBackgroundPlaybackChanged = { backgroundPlaybackAllowed = it },
                                 onOrientation = { requested ->
                                     requestedOrientation = if (requested) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
@@ -374,7 +374,11 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
     }
 
-    private fun startNativePlayback(requestedItem: VideoItem, positionMs: Long? = null) {
+    private fun startNativePlayback(
+        requestedItem: VideoItem,
+        positionMs: Long? = null,
+        knownSeriesTitle: String? = null
+    ) {
         if (requestedItem.fileDeleted) return
         if (player == null) return
         val requestGeneration = ++playbackRequestGeneration
@@ -434,15 +438,22 @@ class MainActivity : ComponentActivity() {
             val parsedNotificationTitle = VideoFilenameParser.parse(item.name)?.metadata
             val chineseNotificationTitle = parsedNotificationTitle?.chineseTitle
             val englishNotificationTitle = parsedNotificationTitle?.englishTitle
+            // A title supplied by the already-computed library projection proves
+            // this item belongs to a recognized series, including season-only files.
+            val projectedSeriesTitle = knownSeriesTitle?.trim()?.takeIf { it.isNotBlank() }
             val isFolderEpisode = playbackIdentity.isEpisode &&
                 playbackFolderSource != null &&
                 playbackIdentity.title.isNotBlank()
-            val notificationTitle = if (isFolderEpisode) playbackIdentity.title
-                else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
+            val notificationWorkTitle = projectedSeriesTitle
+                ?: playbackIdentity.title.takeIf { isFolderEpisode }
+            val notificationTitle = notificationWorkTitle
+                ?: if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) chineseNotificationTitle
                 else item.name
-            val notificationEpisode = if (isFolderEpisode) episodeBadgeText(item, playbackIdentity.title) else null
+            val notificationEpisode = notificationWorkTitle?.let {
+                groupedPlaybackSubtitle(item, it)
+            }
             val metadataBuilder = MediaMetadata.Builder().setTitle(notificationTitle)
-            if (isFolderEpisode && !notificationEpisode.isNullOrBlank()) {
+            if (notificationWorkTitle != null && !notificationEpisode.isNullOrBlank()) {
                 metadataBuilder.setSubtitle(notificationEpisode)
             } else if (!chineseNotificationTitle.isNullOrBlank() && !englishNotificationTitle.isNullOrBlank()) {
                 metadataBuilder.setArtist(englishNotificationTitle)
@@ -578,8 +589,8 @@ private fun FrameNativeApp(
     openPlayerRequest: State<Int>,
     appearanceMode: String,
     onAppearanceModeChange: (String) -> Unit,
-    onPlay: (VideoItem) -> Unit,
-    onPlayAt: (VideoItem, Long) -> Unit,
+    onPlay: (VideoItem, String?) -> Unit,
+    onPlayAt: (VideoItem, Long, String?) -> Unit,
     onBackgroundPlaybackChanged: (Boolean) -> Unit,
     onOrientation: (Boolean) -> Unit,
     onKeepAwake: (Boolean) -> Unit,
@@ -1431,7 +1442,7 @@ private fun FrameNativeApp(
         playerClosing = false
         playerBackgroundFading = false
         playerVisibility.targetState = true
-        onPlay(item)
+        onPlay(item, seriesTitleByVideoId[item.id])
     }
     fun playVideoAt(item: VideoItem, positionMs: Long) {
         if (item.fileDeleted) { notify("原视频已删除，无法跳转"); return }
@@ -1443,7 +1454,7 @@ private fun FrameNativeApp(
         playerClosing = false
         playerBackgroundFading = false
         playerVisibility.targetState = true
-        onPlayAt(item, positionMs)
+        onPlayAt(item, positionMs, seriesTitleByVideoId[item.id])
     }
     fun closePlayer(completed: Boolean = player.playbackState == Player.STATE_ENDED) {
         if (playing == null || !playerVisibility.targetState || playerClosing) return
