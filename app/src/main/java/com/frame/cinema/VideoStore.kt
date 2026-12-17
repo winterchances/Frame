@@ -1457,6 +1457,19 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             SQLiteDatabase.CONFLICT_REPLACE) != -1L
     }
 
+    /** Clears legacy per-video detail fields for the supplied series members only. */
+    @Synchronized fun clearVideoDetails(videoIds: Collection<Long>): Int {
+        val ids = videoIds.distinct()
+        if (ids.isEmpty()) return 0
+        val placeholders = ids.joinToString(",") { "?" }
+        return writableDatabase.update(
+            "videos",
+            ContentValues().apply { putNull("details_json") },
+            "id IN ($placeholders)",
+            ids.map { it.toString() }.toTypedArray()
+        )
+    }
+
     @Synchronized fun dissolveManualSeries(groupId: String): Boolean {
         val db = writableDatabase
         db.beginTransaction()
