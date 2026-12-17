@@ -1432,6 +1432,39 @@ class VideoStoreIntegrationTest {
         }
     }
 
+    @Test
+    fun clearingSeriesMemberDetailsDoesNotChangeOtherVideoDataOrUnrelatedDetails() {
+        val store = VideoStore(context)
+        try {
+            store.upsert(
+                video(1L).copy(
+                    progress = 42f,
+                    rating = 4.5f,
+                    playbackPositionMs = 25_000L,
+                    lastPlayedAt = 900L,
+                    thumbPath = "/covers/one.jpg",
+                    detailsJson = """{"genre":"旧单集详情"}"""
+                )
+            )
+            store.upsert(video(2L).copy(detailsJson = """{"platform":"旧单集详情"}"""))
+            store.upsert(video(3L).copy(detailsJson = """{"production":"独立视频详情"}"""))
+
+            assertEquals(2, store.clearVideoDetails(listOf(1L, 2L, 2L)))
+
+            val first = store.videoById(1L)!!
+            assertNull(first.detailsJson)
+            assertEquals(42f, first.progress, 0.001f)
+            assertEquals(4.5f, first.rating, 0.001f)
+            assertEquals(25_000L, first.playbackPositionMs)
+            assertEquals(900L, first.lastPlayedAt)
+            assertEquals("/covers/one.jpg", first.thumbPath)
+            assertNull(store.videoById(2L)!!.detailsJson)
+            assertEquals("""{"production":"独立视频详情"}""", store.videoById(3L)!!.detailsJson)
+        } finally {
+            store.close()
+        }
+    }
+
     private fun video(id: Long) = VideoItem(
         id = id,
         uri = "content://video/$id",
