@@ -651,6 +651,7 @@ private fun FrameNativeApp(
     var videoDetailsSeriesKey by remember { mutableStateOf<String?>(null) }
     var videoDetailsSeriesTitle by remember { mutableStateOf<String?>(null) }
     var videoDetailsSeriesDetailsJson by remember { mutableStateOf<String?>(null) }
+    var videoDetailsSeriesByRepresentativeId by remember { mutableStateOf<Map<Long, LibraryDisplayItem.Series>>(emptyMap()) }
     var videoDetailsGroupVideos by videoDetailsUiState.groupVideos
     val videoDetailsSwipeOffset = videoDetailsUiState.swipeOffset
     var videoDetailsSwipeWidthPx by videoDetailsUiState.swipeWidthPx
@@ -675,6 +676,7 @@ private fun FrameNativeApp(
     var contextMenuStandaloneEntry by recordContextMenuUiState.standaloneEntry
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var contextMenuDetailNavigationItems by remember { mutableStateOf<List<LibraryDisplayItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
     var contextMenuFromSearchResults by remember { mutableStateOf(false) }
     var contextMenuFromSeriesDrawer by remember { mutableStateOf(false) }
@@ -1384,17 +1386,23 @@ private fun FrameNativeApp(
         parentSheet = SheetType.NONE
         sheet = SheetType.NOTE
     }
-    fun openSeriesDetails(series: LibraryDisplayItem.Series) {
+    fun openSeriesDetails(
+        series: LibraryDisplayItem.Series,
+        navigationVideos: List<VideoItem>? = null,
+        navigationSeriesByRepresentativeId: Map<Long, LibraryDisplayItem.Series> = emptyMap()
+    ) {
         val representative = series.videos.firstOrNull() ?: return
         sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
         videoDetailsSeriesKey = series.identityKey
         videoDetailsSeriesTitle = series.title
-        videoDetailsGroupVideos = listOf(representative)
+        videoDetailsGroupVideos = navigationVideos?.takeIf { it.isNotEmpty() } ?: listOf(representative)
+        videoDetailsSeriesByRepresentativeId = navigationSeriesByRepresentativeId + (representative.id to series)
         videoDetailsTarget = representative
         videoDetailsSwipeSettling = false
         scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
         contextMenuGroupVideos = emptyList()
+        contextMenuDetailNavigationItems = emptyList()
         videoDetailsSeriesDetailsJson = null
         videoDetailsDraft = VideoDetailsDraft()
         scope.launch {
@@ -1433,17 +1441,34 @@ private fun FrameNativeApp(
         contextMenuFabBounds = null
         sheet = SheetType.VIDEO_DETAILS
     }
-    fun openVideoDetails(video: VideoItem, groupVideos: List<VideoItem>) {
+    fun openVideoDetails(
+        video: VideoItem,
+        groupVideos: List<VideoItem>,
+        navigationItems: List<LibraryDisplayItem>? = null
+    ) {
         videoDetailsSeriesKey = null
         videoDetailsSeriesTitle = null
         videoDetailsSeriesDetailsJson = null
         sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
         videoDetailsStandaloneReviewId = null
-        videoDetailsGroupVideos = (groupVideos.ifEmpty { listOf(video) }).let { group -> if (group.any { it.id == video.id }) group else group + video }
+        val navigationVideos = navigationItems?.mapNotNull { item ->
+            when (item) {
+                is LibraryDisplayItem.Single -> item.video
+                is LibraryDisplayItem.Series -> item.videos.firstOrNull()
+            }
+        }?.takeIf { it.isNotEmpty() }
+        videoDetailsSeriesByRepresentativeId = navigationItems.orEmpty().mapNotNull { item ->
+            (item as? LibraryDisplayItem.Series)?.let { series ->
+                series.videos.firstOrNull()?.let { representative -> representative.id to series }
+            }
+        }.toMap()
+        videoDetailsGroupVideos = (navigationVideos ?: groupVideos.ifEmpty { listOf(video) })
+            .let { group -> if (group.any { it.id == video.id }) group else group + video }
         videoDetailsTarget = video
         videoDetailsSwipeSettling = false
         scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
         contextMenuGroupVideos = emptyList()
+        contextMenuDetailNavigationItems = emptyList()
         videoDetailsDraft = VideoDetailsDraft.fromJson(video.detailsJson)
         videoDetailsTagInput = ""
         videoDetailsEditing = false
@@ -1477,6 +1502,7 @@ private fun FrameNativeApp(
         videoDetailsSeriesKey = null
         videoDetailsSeriesTitle = null
         videoDetailsSeriesDetailsJson = null
+        videoDetailsSeriesByRepresentativeId = emptyMap()
         videoDetailsGroupVideos = listOf(detailVideo)
         videoDetailsTarget = detailVideo
         videoDetailsSwipeSettling = false
@@ -2059,8 +2085,29 @@ private fun FrameNativeApp(
                                     contextMenuOpen = true
                                     showFab = false
                                 },
-                                onLongVideo = { item, bounds, groupVideos -> selected = item; pendingStandaloneRenameId = null; contextMenuStandaloneEntry = null; contextMenuFromRecords = false; contextMenuFromSearchResults = false; contextMenuRecordVideoBounds = null; contextMenuGroupVideos = groupVideos; contextMenuVideo = item; contextMenuBounds = bounds; contextMenuStartBounds = bounds; contextMenuFromSeriesDrawer = false; contextMenuFromSeriesCard = false; contextMenuSeries = null
-                    contextMenuOpen = true; showFab = false },
+                                onLongVideo = { item, bounds, navigationItems ->
+                                    selected = item
+                                    pendingStandaloneRenameId = null
+                                    contextMenuStandaloneEntry = null
+                                    contextMenuFromRecords = false
+                                    contextMenuFromSearchResults = false
+                                    contextMenuRecordVideoBounds = null
+                                    contextMenuDetailNavigationItems = navigationItems
+                                    contextMenuGroupVideos = navigationItems.flatMap { displayItem ->
+                                        when (displayItem) {
+                                            is LibraryDisplayItem.Single -> listOf(displayItem.video)
+                                            is LibraryDisplayItem.Series -> displayItem.videos
+                                        }
+                                    }
+                                    contextMenuVideo = item
+                                    contextMenuBounds = bounds
+                                    contextMenuStartBounds = bounds
+                                    contextMenuFromSeriesDrawer = false
+                                    contextMenuFromSeriesCard = false
+                                    contextMenuSeries = null
+                                    contextMenuOpen = true
+                                    showFab = false
+                                },
                                 onPlay = { selectedLibrarySeries = null; selected = it; playVideo(it) },
                                 contextMenuVideo = contextMenuVideo,
                                 contextMenuSeriesId = if (contextMenuFromSeriesCard) contextMenuSeries?.stableId else null,
@@ -3139,7 +3186,10 @@ private fun FrameNativeApp(
                                     ?: libraryEpisodeWorkTitle(video)
                                 openSeriesDetails(LibraryDisplayItem.Series(title, contextMenuGroupVideos, identityKey))
                             } else {
-                                openVideoDetails(video, contextMenuGroupVideos)
+                                val navigationItems = contextMenuDetailNavigationItems.takeIf {
+                                    it.isNotEmpty() && !contextMenuFromRecords && !contextMenuFromSearchResults && !contextMenuFromSeriesDrawer
+                                }
+                                openVideoDetails(video, contextMenuGroupVideos, navigationItems)
                             }
                         }
                         HorizontalDivider(color = LocalFramePalette.current.divider, thickness = 0.5.dp, modifier = Modifier.padding(horizontal = 12.dp))
@@ -4585,9 +4635,21 @@ if (playing == null) {
                                         scope = scope,
                                         onSettlingChanged = { videoDetailsSwipeSettling = it },
                                         onVideoSelected = { target ->
-                                            val latest = videos.firstOrNull { it.id == target.id } ?: target
-                                            videoDetailsTarget = latest
-                                            videoDetailsDraft = VideoDetailsDraft.fromJson(latest.detailsJson)
+                                            val targetSeries = videoDetailsSeriesByRepresentativeId[target.id]
+                                            if (targetSeries != null) {
+                                                openSeriesDetails(
+                                                    targetSeries,
+                                                    navigationVideos = videoDetailsGroupVideos,
+                                                    navigationSeriesByRepresentativeId = videoDetailsSeriesByRepresentativeId
+                                                )
+                                            } else {
+                                                val latest = videos.firstOrNull { it.id == target.id } ?: target
+                                                videoDetailsSeriesKey = null
+                                                videoDetailsSeriesTitle = null
+                                                videoDetailsSeriesDetailsJson = null
+                                                videoDetailsTarget = latest
+                                                videoDetailsDraft = VideoDetailsDraft.fromJson(latest.detailsJson)
+                                            }
                                             videoDetailsTagInput = ""
                                         }
                                     )
@@ -4607,8 +4669,9 @@ if (playing == null) {
                                             Thumbnail(item, modifier, contentScale = ContentScale.FillWidth)
                                         },
                                         titleContent = { name, modifier ->
+                                            val seriesTitle = videoDetailsSeriesByRepresentativeId[swipeNeighbor.id]?.title
                                             VideoCardTitleWithEnglishFallback(
-                                                name,
+                                                seriesTitle ?: name,
                                                 modifier = modifier,
                                                 fontSize = 20.sp,
                                                 color = MainText,
