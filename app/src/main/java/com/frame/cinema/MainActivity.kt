@@ -1398,7 +1398,20 @@ private fun FrameNativeApp(
         videoDetailsSeriesDetailsJson = null
         videoDetailsDraft = VideoDetailsDraft()
         scope.launch {
-            val savedDetails = withContext(Dispatchers.IO) { repository.seriesDetails(series.identityKey) }
+            val memberIds = series.allVideos.mapTo(mutableSetOf()) { it.id }
+            val savedDetails = withContext(Dispatchers.IO) {
+                repository.clearVideoDetails(memberIds)
+                repository.seriesDetails(series.identityKey)
+            }
+            // Remove only the legacy detail fields; preserve all other video data.
+            videos = videos.map { item ->
+                if (item.id in memberIds) item.copy(detailsJson = null) else item
+            }
+            if (recordsDataLoaded) {
+                recordVideos = recordVideos.map { item ->
+                    if (item.id in memberIds) item.copy(detailsJson = null) else item
+                }
+            }
             if (videoDetailsSeriesKey == series.identityKey) {
                 videoDetailsSeriesDetailsJson = savedDetails
                 videoDetailsDraft = VideoDetailsDraft.fromJson(savedDetails)
@@ -3115,7 +3128,10 @@ private fun FrameNativeApp(
                         }
                         ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingSeriesTitleRenameKey = null; pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
-                            if (contextMenuFromRecords && contextMenuGroupVideos.size > 1) {
+                            val drawerSeries = selectedLibrarySeries?.takeIf { contextMenuFromSeriesDrawer }
+                            if (drawerSeries != null) {
+                                openSeriesDetails(drawerSeries.copy(videos = drawerSeries.allVideos))
+                            } else if (contextMenuFromRecords && contextMenuGroupVideos.size > 1) {
                                 val identityKey = recordsPageData?.recordIdentityKeysByCardId?.get(video.id)
                                     ?.takeIf { it.isNotBlank() }
                                     ?: "title:${normalizeSeriesTitle(libraryEpisodeWorkTitle(video))}"
@@ -4641,15 +4657,13 @@ if (playing == null) {
                                                 }
                                             } else {
                                                 scope.launch {
-                                                    val updatedDetails = withContext(Dispatchers.IO) {
-                                                        detailGroup.mapNotNull { item ->
-                                                            val latest = repository.videoById(item.id) ?: return@mapNotNull null
-                                                            latest.copy(detailsJson = json).also(repository::update)
-                                                        }
+                                                    val updatedDetail = withContext(Dispatchers.IO) {
+                                                        val latest = repository.videoById(detailVideo.id) ?: return@withContext null
+                                                        latest.copy(detailsJson = json).also(repository::update)
                                                     }
-                                                    applyCachedVideoUpdates(updatedDetails)
-                                                    updatedDetails.firstOrNull { it.id == detailVideo.id }?.let {
-                                                        videoDetailsTarget = it
+                                                    if (updatedDetail != null) {
+                                                        applyCachedVideoUpdates(listOf(updatedDetail))
+                                                        videoDetailsTarget = updatedDetail
                                                     }
                                                 }
                                             }
