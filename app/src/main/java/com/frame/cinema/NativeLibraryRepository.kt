@@ -388,6 +388,7 @@ class NativeLibraryRepository(context: Context) {
     fun seriesDetails(identityKey: String): String? = store.seriesDetails(identityKey)
     fun backupSeriesDetails(): Map<String, String?> = store.seriesDetails()
     fun saveSeriesDetails(identityKey: String, detailsJson: String?) = withMutation { store.saveSeriesDetails(identityKey, detailsJson) }
+    fun clearVideoDetails(videoIds: Collection<Long>): Int = withMutation { store.clearVideoDetails(videoIds) }
     fun manualSeriesGroups(): List<ManualSeriesGroup> = store.manualSeriesGroups()
     fun mergeManualSeries(title: String, videoIds: List<Long>, automaticRecordIdentityKeys: List<String>) =
         withMutation { store.mergeManualSeries(title, videoIds, automaticRecordIdentityKeys) }
