@@ -163,6 +163,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -319,35 +321,41 @@ internal fun Stat(label: String, value: String, unit: String, modifier: Modifier
     }
 }
 
+private val episodeSubtitleLatinNumberRegex = Regex("[A-Za-z0-9]+")
+
+internal fun episodeSubtitleAnnotatedString(text: String) = buildAnnotatedString {
+    append(text)
+    episodeSubtitleLatinNumberRegex.findAll(text).forEach { match ->
+        addStyle(SpanStyle(fontFamily = FontFamily.Serif), match.range.first, match.range.last + 1)
+    }
+}
+
 @Composable
 internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String = video.name, episodeSubtitle: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable(onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable(onClick).padding(12.dp), verticalAlignment = Alignment.Top) {
         Box(Modifier.size(100.dp, 65.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex)), contentAlignment = Alignment.Center) {
             Thumbnail(video, Modifier.fillMaxSize())
             if (video.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((video.progress / 100f).coerceIn(0f, 1f)).height(3.dp).background(ActiveAccent))
         }
         Column(
-            Modifier.weight(1f).height(65.dp).padding(start = 15.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+            Modifier.weight(1f).padding(start = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Column {
-                VideoCardTitleWithEnglishFallback(displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
-                if (episodeSubtitle != null) {
-                    Text(
-                        episodeSubtitle,
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
-                        color = MutedText,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
+            VideoCardTitleWithEnglishFallback(displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
+            if (episodeSubtitle != null) {
+                Text(
+                    text = episodeSubtitleAnnotatedString(episodeSubtitle),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    color = MutedText,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                )
             }
             Text(
                 subtitle,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
                 color = MutedText,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
