@@ -331,35 +331,29 @@ internal fun episodeSubtitleAnnotatedString(text: String) = buildAnnotatedString
 }
 
 @Composable
+internal fun EpisodeCornerBadge(episodeSubtitle: String?) {
+    if (episodeSubtitle.isNullOrBlank()) return
+    Text(
+        text = episodeSubtitleAnnotatedString(episodeSubtitle),
+        modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp)
+            .clip(RoundedCornerShape(5.dp)).background(Color.Black.copy(alpha = 0.68f))
+            .padding(horizontal = 6.dp, vertical = 3.dp),
+        color = Color.White, fontSize = 10.sp, lineHeight = 12.sp,
+        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+    )
+}
+
+@Composable
 internal fun VideoRow(video: VideoItem, subtitle: String, displayTitle: String = video.name, episodeSubtitle: String? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable(onClick).padding(12.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(100.dp, 65.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex)), contentAlignment = Alignment.Center) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).shadow(6.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).noRippleClickable(onClick).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(100.dp, 65.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex))) {
             Thumbnail(video, Modifier.fillMaxSize())
+            EpisodeCornerBadge(episodeSubtitle)
             if (video.progress > 0f) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth((video.progress / 100f).coerceIn(0f, 1f)).height(3.dp).background(ActiveAccent))
         }
-        Column(
-            Modifier.weight(1f).padding(start = 15.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
+        Column(Modifier.weight(1f).height(65.dp).padding(start = 15.dp), verticalArrangement = Arrangement.SpaceBetween) {
             VideoCardTitleWithEnglishFallback(displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp, englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1, showEnglish = true, englishSpacing = 2.dp)
-            if (episodeSubtitle != null) {
-                Text(
-                    text = episodeSubtitleAnnotatedString(episodeSubtitle),
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    color = MutedText,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                )
-            }
-            Text(
-                subtitle,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                color = MutedText,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-            )
+            Text(subtitle, fontSize = 12.sp, lineHeight = 14.sp, color = MutedText, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
