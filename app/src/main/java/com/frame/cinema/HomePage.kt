@@ -369,7 +369,7 @@ internal fun HomePage(
                                         )
                                         if (episodeSubtitle != null) {
                                             Text(
-                                                episodeSubtitle,
+                                                text = episodeSubtitleAnnotatedString(episodeSubtitle),
                                                 color = Color.White.copy(alpha = .88f),
                                                 fontSize = 12.sp,
                                                 maxLines = 1,
