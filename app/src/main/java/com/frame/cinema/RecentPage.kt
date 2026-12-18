@@ -373,7 +373,7 @@ private fun RecentHistoryCard(video: VideoItem, displayTitle: String, episodeSub
         horizontalArrangement = Arrangement.spacedBy(15.dp), verticalAlignment = Alignment.Top
     ) {
         Box(Modifier.size(120.dp, 84.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex))) {
-            Thumbnail(video, Modifier.fillMaxSize())
+            Thumbnail(video, Modifier.fillMaxSize(), showEpisodeBadge = false)
             EpisodeCornerBadge(episodeSubtitle)
         }
         Box(Modifier.weight(1f).height(84.dp)) {
