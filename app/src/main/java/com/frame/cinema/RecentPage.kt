@@ -374,36 +374,18 @@ private fun RecentHistoryCard(video: VideoItem, displayTitle: String, episodeSub
     ) {
         Box(Modifier.size(120.dp, 84.dp).clip(RoundedCornerShape(10.dp)).background(PosterBrush(video.bgIndex))) {
             Thumbnail(video, Modifier.fillMaxSize())
+            EpisodeCornerBadge(episodeSubtitle)
         }
-        Box(Modifier.weight(1f).height(84.dp)) {
+        Box(Modifier.weight(1f).height(65.dp)) {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    VideoCardTitle(
-                        displayTitle,
-                        fontSize = 15.sp,
-                        color = MainText,
-                        englishFontSize = 13.sp,
-                        englishColor = MutedText,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        showEnglish = true,
-                        lineHeight = 21.sp,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (episodeSubtitle != null) {
-                        Text(
-                            text = episodeSubtitleAnnotatedString(episodeSubtitle),
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
-                            color = MutedText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+                VideoCardTitle(
+                    displayTitle, fontSize = 15.sp, color = MainText, englishFontSize = 13.sp,
+                    englishColor = MutedText, fontWeight = FontWeight.Medium, maxLines = 1,
+                    showEnglish = true, lineHeight = 21.sp, modifier = Modifier.fillMaxWidth()
+                )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("总时长${formatClock(video.durationMs)}", fontSize = 11.sp, lineHeight = 13.sp, color = MutedText, maxLines = 1, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
-                    Text("播放至${formatClock(playedMs)} · ${watchedDate}", fontSize = 11.sp, lineHeight = 13.sp, color = MutedText, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                    Text("播放至${formatClock(playedMs)} · ${watchedDate}", fontSize = 12.sp, lineHeight = 14.sp, color = MutedText, maxLines = 1, overflow = TextOverflow.Clip, softWrap = false, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                 }
             }
             Box(Modifier.align(Alignment.BottomEnd).offset(x = 4.dp).size(24.dp).noRippleClickable(onClick = onMore), contentAlignment = Alignment.BottomEnd) {
