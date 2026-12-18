@@ -392,7 +392,7 @@ private fun RecentHistoryCard(video: VideoItem, displayTitle: String, episodeSub
                     )
                     if (episodeSubtitle != null) {
                         Text(
-                            episodeSubtitle,
+                            text = episodeSubtitleAnnotatedString(episodeSubtitle),
                             fontSize = 11.sp,
                             lineHeight = 13.sp,
                             color = MutedText,
