@@ -331,7 +331,7 @@ internal fun episodeSubtitleAnnotatedString(text: String) = buildAnnotatedString
 }
 
 @Composable
-internal fun EpisodeCornerBadge(episodeSubtitle: String?) {
+internal fun BoxScope.EpisodeCornerBadge(episodeSubtitle: String?) {
     if (episodeSubtitle.isNullOrBlank()) return
     Text(
         text = episodeSubtitle,
