@@ -17,6 +17,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.sp
@@ -41,6 +43,27 @@ internal fun VideoDetailsFields(
     val visibleFields = if (editing) fields else fields.filter { it.second.isNotBlank() }
     val showTips = editing || details.tips.isNotBlank()
     val showTags = editing || details.tags.orEmpty().isNotEmpty()
+
+    // Keep text, selection and IME composition outside SubcomposeLayout slots.
+    var tipsFieldValue by remember { mutableStateOf(TextFieldValue(details.tips)) }
+    var tagFieldValue by remember { mutableStateOf(TextFieldValue(tagInput)) }
+
+    LaunchedEffect(details.tips) {
+        if (tipsFieldValue.text != details.tips) {
+            tipsFieldValue = TextFieldValue(
+                text = details.tips,
+                selection = TextRange(details.tips.length)
+            )
+        }
+    }
+    LaunchedEffect(tagInput) {
+        if (tagFieldValue.text != tagInput) {
+            tagFieldValue = TextFieldValue(
+                text = tagInput,
+                selection = TextRange(tagInput.length)
+            )
+        }
+    }
 
     visibleFields.forEachIndexed { index, field ->
         val requester = remember(field.first) { BringIntoViewRequester() }
@@ -88,8 +111,11 @@ internal fun VideoDetailsFields(
                     )
                     if (editing) {
                         BasicTextField(
-                            value = details.tips,
-                            onValueChange = onTipsChanged,
+                            value = tipsFieldValue,
+                            onValueChange = { value ->
+                                tipsFieldValue = value
+                                onTipsChanged(value.text)
+                            },
                             modifier = Modifier.weight(1f).padding(top = 12.dp)
                                 .bringIntoViewRequester(tipsRequester)
                                 .onFocusChanged { onFocusChanged(tipsRequester, it.isFocused) },
@@ -158,8 +184,11 @@ internal fun VideoDetailsFields(
                         if (editing) {
                             Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                                 BasicTextField(
-                                    value = tagInput,
-                                    onValueChange = onTagInputChanged,
+                                    value = tagFieldValue,
+                                    onValueChange = { value ->
+                                        tagFieldValue = value
+                                        onTagInputChanged(value.text)
+                                    },
                                     modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(44.dp)
                                         .bringIntoViewRequester(tagsRequester)
                                         .onFocusChanged { onFocusChanged(tagsRequester, it.isFocused) },
@@ -199,8 +228,11 @@ internal fun VideoDetailsFields(
                 androidx.compose.material3.Text("附记", Modifier.width(58.dp).padding(top = 12.dp), style = labelStyle)
                 if (editing) {
                     BasicTextField(
-                        value = details.tips,
-                        onValueChange = onTipsChanged,
+                        value = tipsFieldValue,
+                        onValueChange = { value ->
+                            tipsFieldValue = value
+                            onTipsChanged(value.text)
+                        },
                         modifier = Modifier.weight(1f).padding(top = 12.dp)
                             .bringIntoViewRequester(requester)
                             .onFocusChanged { onFocusChanged(requester, it.isFocused) },
@@ -259,8 +291,11 @@ internal fun VideoDetailsFields(
                     if (editing) {
                         Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                             BasicTextField(
-                                value = tagInput,
-                                onValueChange = onTagInputChanged,
+                                value = tagFieldValue,
+                                onValueChange = { value ->
+                                    tagFieldValue = value
+                                    onTagInputChanged(value.text)
+                                },
                                 modifier = Modifier.widthIn(min = 64.dp, max = 160.dp).height(44.dp)
                                     .bringIntoViewRequester(requester)
                                     .onFocusChanged { onFocusChanged(requester, it.isFocused) },
