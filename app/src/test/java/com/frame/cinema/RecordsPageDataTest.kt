@@ -39,6 +39,44 @@ class RecordsPageDataTest {
     }
 
     @Test
+    fun recordNameSortUsesEditedSeriesCardTitle() {
+        val seriesCard = episodeVideo(1L, 1.0).copy(name = "旧剧名")
+        val regularCard = episodeVideo(2L, 2.0).copy(name = "Beta")
+        val standalone = ReviewEntry(
+            id = 90L,
+            videoId = null,
+            content = "独立随记",
+            createdAt = 90L,
+            title = "Gamma"
+        )
+        val items = listOf(
+            Pair<VideoItem?, ReviewEntry?>(regularCard, null),
+            Pair<VideoItem?, ReviewEntry?>(null, standalone),
+            Pair<VideoItem?, ReviewEntry?>(seriesCard, null)
+        )
+
+        val ascending = sortRecordItemsByDisplayTitle(
+            items,
+            seriesTitlesByCardId = mapOf(seriesCard.id to "Alpha 合集"),
+            sortDirection = SortDirection.ASCENDING
+        )
+        assertEquals(
+            listOf("Alpha 合集", "Beta", "Gamma"),
+            ascending.map { item -> item.first?.let { if (it.id == seriesCard.id) "Alpha 合集" else it.name } ?: item.second!!.title }
+        )
+
+        val descending = sortRecordItemsByDisplayTitle(
+            items,
+            seriesTitlesByCardId = mapOf(seriesCard.id to "Alpha 合集"),
+            sortDirection = SortDirection.DESCENDING
+        )
+        assertEquals(
+            listOf("Gamma", "Beta", "Alpha 合集"),
+            descending.map { item -> item.first?.let { if (it.id == seriesCard.id) "Alpha 合集" else it.name } ?: item.second!!.title }
+        )
+    }
+
+    @Test
     fun unmatchedSeriesKeyRemainsVisibleAsStandaloneReview() {
         val review = ReviewEntry(
             id = 31L,
