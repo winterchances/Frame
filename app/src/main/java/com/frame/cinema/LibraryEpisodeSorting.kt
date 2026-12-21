@@ -100,3 +100,53 @@ internal fun libraryEpisodeWorkTitle(video: VideoItem): String {
         ?.takeIf { it.isNotBlank() }
         ?: visibleName
 }
+
+/** Sorts the final library cards by the title that is actually displayed. */
+internal fun sortLibraryDisplayItemsByName(
+    items: List<LibraryDisplayItem>,
+    sortDirection: SortDirection
+): List<LibraryDisplayItem> = items.sortedWith { first, second ->
+    val firstTitle = when (first) {
+        is LibraryDisplayItem.Single -> first.video.name
+        is LibraryDisplayItem.Series -> first.title
+    }
+    val secondTitle = when (second) {
+        is LibraryDisplayItem.Single -> second.video.name
+        is LibraryDisplayItem.Series -> second.title
+    }
+    val comparison = compareNaturalVideoNames(firstTitle, secondTitle)
+    if (sortDirection == SortDirection.ASCENDING) comparison else -comparison
+}
+
+/**
+ * Reorders the rows in a series drawer from the current editable episode metadata.
+ * Unnumbered extras stay after numbered episodes, retaining their source order.
+ */
+internal fun sortLibrarySeriesEpisodesForDrawer(videos: List<VideoItem>): List<VideoItem> {
+    data class DrawerEpisode(
+        val video: VideoItem,
+        val season: Int,
+        val episodeStart: Double,
+        val episodeEnd: Double,
+        val originalIndex: Int
+    )
+
+    return videos.mapIndexed { index, video ->
+        val metadata = episodeMetadataForVideo(video)
+        val sourceName = if (video.nameManuallyEdited) video.name
+            else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+        val season = metadata?.season
+            ?: VideoFilenameParser.standaloneSeasonNumber(sourceName)
+            ?: 1
+        val start = metadata?.episodeStart?.takeIf { it > 0.0 }
+            ?: Double.POSITIVE_INFINITY
+        val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0.0 }
+            ?: start
+        DrawerEpisode(video, season, start, end, index)
+    }.sortedWith(
+        compareBy<DrawerEpisode> { it.season }
+            .thenBy { it.episodeStart }
+            .thenBy { it.episodeEnd }
+            .thenBy { it.originalIndex }
+    ).map { it.video }
+}
