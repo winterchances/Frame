@@ -345,7 +345,10 @@ internal fun LibraryPage(
     var nameSortSnapshot by remember {
         mutableStateOf<Pair<List<LibraryDisplayItem>, List<LibraryDisplayItem>>?>(null)
     }
-    LaunchedEffect(projectedItems, sort, sortDirection) {
+    var lastNonNameDisplayItems by remember {
+        mutableStateOf(projectedItems)
+    }
+    LaunchedEffect(projectedItems, sort, sortDirection, multiSelectMode) {
         if (sort == SortMode.NAME && !multiSelectMode) {
             val sorted = withContext(Dispatchers.Default) {
                 sortLibraryDisplayItemsByName(projectedItems, sortDirection)
@@ -353,13 +356,24 @@ internal fun LibraryPage(
             nameSortSnapshot = projectedItems to sorted
         } else {
             nameSortSnapshot = null
+            lastNonNameDisplayItems = projectedItems
         }
+    }
+    val retainedDisplayItems = remember(projectedItems, lastNonNameDisplayItems, nameSortSnapshot) {
+        val previousOrder = nameSortSnapshot
+            ?.takeIf { it.first === projectedItems }
+            ?.second
+            ?: lastNonNameDisplayItems
+        val currentById = projectedItems.associateBy { it.stableId }
+        val retainedIds = previousOrder.mapTo(mutableSetOf()) { it.stableId }
+        previousOrder.mapNotNull { currentById[it.stableId] } +
+            projectedItems.filterNot { it.stableId in retainedIds }
     }
     val displayItems = when {
         multiSelectMode -> projectedItems
         sort != SortMode.NAME -> projectedItems
         nameSortSnapshot?.first === projectedItems -> nameSortSnapshot!!.second
-        else -> projectedItems
+        else -> retainedDisplayItems
     }
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
