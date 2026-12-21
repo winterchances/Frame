@@ -322,12 +322,12 @@ internal fun LibraryPage(
             }
         }
     }
-    val displayItems = remember(groupedItems, filtered, multiSelectMode, seriesTitleOverrides) {
+    val displayItems = remember(groupedItems, filtered, multiSelectMode, seriesTitleOverrides, sort, sortDirection) {
         if (multiSelectMode) {
             filtered.map { LibraryDisplayItem.Single(it) }
         } else {
             val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
-            groupedItems.mapNotNull { item ->
+            val projectedItems = groupedItems.mapNotNull { item ->
                 when (item) {
                     is LibraryDisplayItem.Single ->
                         item.takeIf { it.video.id in visibleVideoIds }
@@ -337,6 +337,11 @@ internal fun LibraryPage(
                             .takeIf { visibleEpisodes.isNotEmpty() }
                     }
                 }
+            }
+            if (sort == SortMode.NAME) {
+                sortLibraryDisplayItemsByName(projectedItems, sortDirection)
+            } else {
+                projectedItems
             }
         }
     }
