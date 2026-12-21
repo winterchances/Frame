@@ -214,7 +214,7 @@ internal fun LibrarySeriesDrawer(
                             contentPadding = PaddingValues(0.dp),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            items(currentSeries.videos, key = { it.id }) { video ->
+                            items(sortLibrarySeriesEpisodesForDrawer(currentSeries.videos), key = { it.id }) { video ->
                                 val bounds = androidx.compose.runtime.remember { arrayOf(Rect.Zero) }
                                 val isContextSelected = contextMenuVideoId == video.id
                                 Row(
