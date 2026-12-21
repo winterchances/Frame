@@ -322,20 +322,16 @@ internal fun LibraryPage(
             }
         }
     }
-    val projectedItems = remember(groupedItems, filtered, multiSelectMode, seriesTitleOverrides) {
-        if (multiSelectMode) {
-            filtered.map { LibraryDisplayItem.Single(it) }
-        } else {
-            val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
-            groupedItems.mapNotNull { item ->
-                when (item) {
-                    is LibraryDisplayItem.Single ->
-                        item.takeIf { it.video.id in visibleVideoIds }
-                    is LibraryDisplayItem.Series -> {
-                        val visibleEpisodes = item.allVideos.filter { it.id in visibleVideoIds }
-                        item.copy(title = seriesTitleOverrides[item.identityKey] ?: item.title, videos = visibleEpisodes)
-                            .takeIf { visibleEpisodes.isNotEmpty() }
-                    }
+    val projectedItems = remember(groupedItems, filtered, seriesTitleOverrides) {
+        val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
+        groupedItems.mapNotNull { item ->
+            when (item) {
+                is LibraryDisplayItem.Single ->
+                    item.takeIf { it.video.id in visibleVideoIds }
+                is LibraryDisplayItem.Series -> {
+                    val visibleEpisodes = item.allVideos.filter { it.id in visibleVideoIds }
+                    item.copy(title = seriesTitleOverrides[item.identityKey] ?: item.title, videos = visibleEpisodes)
+                        .takeIf { visibleEpisodes.isNotEmpty() }
                 }
             }
         }
@@ -499,13 +495,41 @@ internal fun LibraryPage(
                             }
                         }
                         is LibraryDisplayItem.Series -> {
-                            LibrarySeriesPosterCard(
-                                series = displayItem,
-                                compact = compact,
-                                onClick = { onOpenSeries(displayItem) },
-                                onLongClick = { bounds -> onLongSeries(displayItem, bounds) },
-                                onBoundsChanged = if (contextMenuSeriesId == displayItem.stableId) onContextMenuBoundsChanged else null
-                            )
+                            val seriesVideoIds = displayItem.videos.mapTo(mutableSetOf()) { it.id }
+                            val selectedInSeries = seriesVideoIds.count { it in selectedVideoIds }
+                            val allSeriesSelected = seriesVideoIds.isNotEmpty() && selectedInSeries == seriesVideoIds.size
+                            Box(Modifier.fillMaxWidth()) {
+                                LibrarySeriesPosterCard(
+                                    series = displayItem,
+                                    compact = compact,
+                                    onClick = {
+                                        if (multiSelectMode) {
+                                            selectedVideoIds = if (allSeriesSelected) {
+                                                selectedVideoIds - seriesVideoIds
+                                            } else {
+                                                selectedVideoIds + seriesVideoIds
+                                            }
+                                        } else onOpenSeries(displayItem)
+                                    },
+                                    onLongClick = { bounds -> onLongSeries(displayItem, bounds) },
+                                    onBoundsChanged = if (contextMenuSeriesId == displayItem.stableId) onContextMenuBoundsChanged else null
+                                )
+                                if (multiSelectMode) {
+                                    Box(
+                                        Modifier.align(Alignment.TopEnd).padding(7.dp).size(25.dp)
+                                            .clip(CircleShape)
+                                            .background(if (selectedInSeries > 0) ActiveAccent else Color.Black.copy(alpha = .42f))
+                                            .border(1.5.dp, Color.White, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (allSeriesSelected) {
+                                            Icon(Icons.Outlined.Check, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                                        } else if (selectedInSeries > 0) {
+                                            Text("–", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
