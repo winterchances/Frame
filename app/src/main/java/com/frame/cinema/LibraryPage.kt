@@ -348,8 +348,10 @@ internal fun LibraryPage(
     var lastNonNameDisplayItems by remember {
         mutableStateOf(projectedItems)
     }
-    LaunchedEffect(projectedItems, sort, sortDirection, multiSelectMode) {
-        if (sort == SortMode.NAME && !multiSelectMode) {
+    // Selection mode changes the projection from series cards to individual
+    // videos. It must not disable name sorting or discard the last sorted order.
+    LaunchedEffect(projectedItems, sort, sortDirection) {
+        if (sort == SortMode.NAME) {
             val sorted = withContext(Dispatchers.Default) {
                 sortLibraryDisplayItemsByName(projectedItems, sortDirection)
             }
@@ -360,17 +362,29 @@ internal fun LibraryPage(
         }
     }
     val retainedDisplayItems = remember(projectedItems, lastNonNameDisplayItems, nameSortSnapshot) {
-        val previousOrder = nameSortSnapshot
-            ?.takeIf { it.first === projectedItems }
-            ?.second
-            ?: lastNonNameDisplayItems
-        val currentById = projectedItems.associateBy { it.stableId }
-        val retainedIds = previousOrder.mapTo(mutableSetOf()) { it.stableId }
-        previousOrder.mapNotNull { currentById[it.stableId] } +
-            projectedItems.filterNot { it.stableId in retainedIds }
+        val previousOrder = nameSortSnapshot?.second ?: lastNonNameDisplayItems
+        // Carry ordering across Series <-> Single projections using their
+        // underlying video IDs, rather than the presentation-specific stableId.
+        val previousVideoRanks = buildMap<Long, Int> {
+            previousOrder.forEachIndexed { index, item ->
+                val videoIds = when (item) {
+                    is LibraryDisplayItem.Single -> listOf(item.video.id)
+                    is LibraryDisplayItem.Series -> item.allVideos.map { it.id }
+                }
+                videoIds.forEach { videoId -> putIfAbsent(videoId, index) }
+            }
+        }
+        projectedItems.withIndex()
+            .sortedWith(compareBy<IndexedValue<LibraryDisplayItem>> { entry ->
+                val videoIds = when (val item = entry.value) {
+                    is LibraryDisplayItem.Single -> listOf(item.video.id)
+                    is LibraryDisplayItem.Series -> item.allVideos.map { it.id }
+                }
+                videoIds.mapNotNull(previousVideoRanks::get).minOrNull() ?: Int.MAX_VALUE
+            }.thenBy { it.index })
+            .map { it.value }
     }
     val displayItems = when {
-        multiSelectMode -> projectedItems
         sort != SortMode.NAME -> projectedItems
         nameSortSnapshot?.first === projectedItems -> nameSortSnapshot!!.second
         else -> retainedDisplayItems
