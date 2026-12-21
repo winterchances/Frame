@@ -176,6 +176,9 @@ internal fun LibrarySeriesDrawer(
         ) {
             val currentSeries = series
             if (currentSeries != null) {
+                val sortedEpisodes = androidx.compose.runtime.remember(currentSeries.videos) {
+                    sortLibrarySeriesEpisodesForDrawer(currentSeries.videos)
+                }
                 BoxWithConstraints(
                     Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 ) {
@@ -214,7 +217,7 @@ internal fun LibrarySeriesDrawer(
                             contentPadding = PaddingValues(0.dp),
                             verticalArrangement = Arrangement.spacedBy(0.dp)
                         ) {
-                            items(sortLibrarySeriesEpisodesForDrawer(currentSeries.videos), key = { it.id }) { video ->
+                            items(sortedEpisodes, key = { it.id }) { video ->
                                 val bounds = androidx.compose.runtime.remember { arrayOf(Rect.Zero) }
                                 val isContextSelected = contextMenuVideoId == video.id
                                 Row(
