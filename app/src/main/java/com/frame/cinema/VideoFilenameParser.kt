@@ -127,11 +127,6 @@ internal fun prepareManualVideoTitleUpdate(
 }
 
 private fun parseEpisodeMetadataForVideo(video: VideoItem): ParsedFilenameMetadata? {
-    if (video.nameManuallyEdited) {
-        val editedTitleMetadata = VideoFilenameParser.parse(video.name)?.metadata
-        if (editedTitleMetadata?.episodeStart != null) return editedTitleMetadata
-    }
-
     val storedMetadata = video.filenameMetadataJson
         ?.takeIf { it.isNotBlank() }
         ?.let { json ->
@@ -139,6 +134,16 @@ private fun parseEpisodeMetadataForVideo(video: VideoItem): ParsedFilenameMetada
                 filenameMetadataGson.fromJson(json, ParsedFilenameMetadata::class.java)
             }.getOrNull()
         }
+
+    if (video.nameManuallyEdited) {
+        val editedTitleMetadata = VideoFilenameParser.parse(video.name)?.metadata
+        if (editedTitleMetadata?.episodeStart != null) {
+            return editedTitleMetadata.copy(
+                season = editedTitleMetadata.season ?: storedMetadata?.season
+            )
+        }
+    }
+
     if (storedMetadata != null) {
         val sourceName = video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
         if (storedMetadata.episodeStart != null) {
