@@ -131,6 +131,22 @@ class LibraryEpisodeSortingTest {
     }
 
     @Test
+    fun editedEpisodeNumberKeepsStoredSeasonWhenTitleOmitsSeason() {
+        val renamedSeasonTwoEpisode = video(
+            1, "剧集 EP01", 20, 4, 4, season = 2
+        ).copy(nameManuallyEdited = true)
+        val seasonOneEpisode = video(
+            2, "剧集 S01E02", 10, 2, 2, season = 1
+        )
+
+        val sorted = sortLibrarySeriesEpisodesForDrawer(
+            listOf(renamedSeasonTwoEpisode, seasonOneEpisode)
+        )
+
+        assertEquals(listOf(2L, 1L), sorted.map { it.id })
+    }
+
+    @Test
     fun decimalEpisodesSortBetweenAdjacentWholeNumbers() {
         val videos = listOf(
             video(1, "剧集 EP3", 40, 3, 3, title = "剧集"),
