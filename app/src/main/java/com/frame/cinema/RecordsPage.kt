@@ -211,7 +211,13 @@ internal fun RecordsPage(
         reviews.firstOrNull { it.id == id }?.standaloneGroupId
     }
     val standaloneReviews = pageData.standaloneReviews
-    val recordItems = pageData.recordItems
+    val recordItems = remember(pageData.recordItems, recordTitlesByCardId, sortMode, sortDirection) {
+        if (sortMode == RecordSortMode.NAME) {
+            sortRecordItemsByDisplayTitle(pageData.recordItems, recordTitlesByCardId, sortDirection)
+        } else {
+            pageData.recordItems
+        }
+    }
     val recordGroupVideos = pageData.recordGroupVideos
     val recordVideosByListIndex = remember(recordItems) {
         buildMap<Int, VideoItem> {
@@ -350,6 +356,11 @@ internal fun RecordsPage(
                             }?.id
                             val expanded = if (highlightedEntryId != null) true
                                 else expandedVideoReviews[video.id] ?: true
+                            LaunchedEffect(video.id, highlightedEntryId) {
+                                if (highlightedEntryId != null) {
+                                    setVideoReviewsExpanded(video.id, true)
+                                }
+                            }
                             val targetEntryBringIntoViewRequester = remember(video.id, highlightedEntryId) {
                                 if (highlightedEntryId != null) BringIntoViewRequester() else null
                             }
@@ -397,6 +408,11 @@ internal fun RecordsPage(
                             val childReviews = sortedReviewsByStandaloneGroup[entry.id].orEmpty()
                             val targetIsInStandaloneGroup = targetReviewId == entry.id ||
                                 childReviews.any { it.id == targetReviewId }
+                            LaunchedEffect(entry.id, targetIsInStandaloneGroup) {
+                                if (targetIsInStandaloneGroup) {
+                                    setStandaloneReviewExpanded(entry.id, true)
+                                }
+                            }
                             StandaloneRecordCard(
                                 entry = entry,
                                 expanded = if (targetIsInStandaloneGroup) true
