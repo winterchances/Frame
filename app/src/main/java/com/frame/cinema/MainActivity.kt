@@ -3420,7 +3420,7 @@ if (playing == null) {
                                 }
                             }
                             Box(Modifier.fillMaxWidth().height(0.5.dp).background(LocalFramePalette.current.divider))
-                            SettingRow("详细诊断模式（最长 1 小时）", detailedDiagnosticsEnabled) {
+                            SettingRow("详细诊断模式", detailedDiagnosticsEnabled) {
                                 FrameDiagnosticLogger.setDetailedEnabled(context, it)
                                 detailedDiagnosticsEnabled = FrameDiagnosticLogger.isDetailedEnabled()
                             }
