@@ -22,6 +22,19 @@ internal data class RecordsPageData(
     val movieReviewCount: Int
 )
 
+/** Applies name sorting to the final record cards, including edited series titles. */
+internal fun sortRecordItemsByDisplayTitle(
+    items: List<Pair<VideoItem?, ReviewEntry?>>,
+    seriesTitlesByCardId: Map<Long, String>,
+    sortDirection: SortDirection
+): List<Pair<VideoItem?, ReviewEntry?>> = items.sortedWith { first, second ->
+    fun title(item: Pair<VideoItem?, ReviewEntry?>): String =
+        item.first?.let { seriesTitlesByCardId[it.id] ?: it.name }
+            ?: item.second?.title.orEmpty()
+    val comparison = compareNaturalVideoNames(title(first), title(second))
+    if (sortDirection == SortDirection.ASCENDING) comparison else -comparison
+}
+
 internal fun buildRecordsPageData(
     videos: List<VideoItem>,
     hiddenVideoIds: Set<Long>,
