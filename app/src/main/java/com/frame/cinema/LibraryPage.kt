@@ -322,12 +322,12 @@ internal fun LibraryPage(
             }
         }
     }
-    val displayItems = remember(groupedItems, filtered, multiSelectMode, seriesTitleOverrides, sort, sortDirection) {
+    val projectedItems = remember(groupedItems, filtered, multiSelectMode, seriesTitleOverrides) {
         if (multiSelectMode) {
             filtered.map { LibraryDisplayItem.Single(it) }
         } else {
             val visibleVideoIds = filtered.mapTo(mutableSetOf()) { it.id }
-            val projectedItems = groupedItems.mapNotNull { item ->
+            groupedItems.mapNotNull { item ->
                 when (item) {
                     is LibraryDisplayItem.Single ->
                         item.takeIf { it.video.id in visibleVideoIds }
@@ -338,12 +338,28 @@ internal fun LibraryPage(
                     }
                 }
             }
-            if (sort == SortMode.NAME) {
-                sortLibraryDisplayItemsByName(projectedItems, sortDirection)
-            } else {
-                projectedItems
-            }
         }
+    }
+    // Name sorting can be comparatively expensive for a large library. Keep it
+    // off the UI thread so changing the sort mode does not block menu dismissal.
+    var nameSortSnapshot by remember {
+        mutableStateOf<Pair<List<LibraryDisplayItem>, List<LibraryDisplayItem>>?>(null)
+    }
+    LaunchedEffect(projectedItems, sort, sortDirection) {
+        if (sort == SortMode.NAME && !multiSelectMode) {
+            val sorted = withContext(Dispatchers.Default) {
+                sortLibraryDisplayItemsByName(projectedItems, sortDirection)
+            }
+            nameSortSnapshot = projectedItems to sorted
+        } else {
+            nameSortSnapshot = null
+        }
+    }
+    val displayItems = when {
+        multiSelectMode -> projectedItems
+        sort != SortMode.NAME -> projectedItems
+        nameSortSnapshot?.first === projectedItems -> nameSortSnapshot!!.second
+        else -> projectedItems
     }
     val columns = if (compact) 3 else 2
     val gap = if (compact) 10.dp else 16.dp
