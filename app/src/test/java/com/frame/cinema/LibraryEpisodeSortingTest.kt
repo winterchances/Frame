@@ -49,6 +49,40 @@ class LibraryEpisodeSortingTest {
     }
 
     @Test
+    fun finalLibraryCardsSortByDisplayedSeriesTitle() {
+        val cards = listOf(
+            LibraryDisplayItem.Series("Zeta 合集", listOf(video(1, "Zeta EP1", 10))),
+            LibraryDisplayItem.Single(video(2, "Beta", 20)),
+            LibraryDisplayItem.Series("Alpha 合集", listOf(video(3, "Alpha EP1", 30)))
+        )
+
+        val sorted = sortLibraryDisplayItemsByName(cards, SortDirection.ASCENDING)
+
+        assertEquals(
+            listOf("Alpha 合集", "Beta", "Zeta 合集"),
+            sorted.map {
+                when (it) {
+                    is LibraryDisplayItem.Single -> it.video.name
+                    is LibraryDisplayItem.Series -> it.title
+                }
+            }
+        )
+    }
+
+    @Test
+    fun seriesDrawerUsesNewlyEditedEpisodeNumbers() {
+        val videos = listOf(
+            video(1, "剧集 EP03", 30, 3, 3).copy(nameManuallyEdited = true),
+            video(2, "剧集 EP01", 20, 1, 1).copy(nameManuallyEdited = true),
+            video(3, "剧集 EP02", 10, 2, 2).copy(nameManuallyEdited = true)
+        )
+
+        val sorted = sortLibrarySeriesEpisodesForDrawer(videos)
+
+        assertEquals(listOf(2L, 3L, 1L), sorted.map { it.id })
+    }
+
+    @Test
     fun videosWithoutEpisodesRemainStandaloneAndDifferentWorksDoNotMerge() {
         val videos = listOf(
             video(1, "作品甲 EP3", 40, 3, 3, title = "作品甲"),
