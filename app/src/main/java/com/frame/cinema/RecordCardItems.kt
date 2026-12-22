@@ -54,6 +54,7 @@ internal fun VideoRecordCard(
     recordGroupVideos: List<VideoItem>,
     recordFolderSources: Map<Long, VideoFolderSource>,
     movieReviewCount: Int,
+    movieReviewScore: Float?,
     isExporting: Boolean,
     onRateVideo: (VideoItem, Float) -> Unit,
     onOpenMovieReviews: (VideoItem) -> Unit,
@@ -129,13 +130,34 @@ internal fun VideoRecordCard(
                         showEnglish = true
                     )
                     Spacer(Modifier.weight(1f))
-                    RatingStars(
-                        ratingVideo.rating,
-                        14.dp,
-                        onRate = { onRateVideo(ratingVideo, it) },
-                        spacing = 1.dp,
-                        modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
-                    )
+                    if (movieReviewCount > 0) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RatingStars(
+                                rating = (movieReviewScore ?: 0f) / 2f,
+                                size = 14.dp,
+                                spacing = 1.dp,
+                                modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() },
+                                continuousFill = true
+                            )
+                            if (movieReviewScore != null) {
+                                Text(
+                                    formatMovieReviewScore(movieReviewScore),
+                                    color = ActiveAccent,
+                                    fontSize = 14.sp,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                                    modifier = Modifier.padding(start = 3.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        RatingStars(
+                            ratingVideo.rating,
+                            14.dp,
+                            onRate = { onRateVideo(ratingVideo, it) },
+                            spacing = 1.dp,
+                            modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
+                        )
+                    }
                     Spacer(Modifier.height(4.dp))
                     Spacer(Modifier.weight(1f))
                     Row(verticalAlignment = Alignment.CenterVertically) {
