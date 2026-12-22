@@ -338,28 +338,30 @@ private fun MovieReviewScoreEditor(
                 Modifier.fillMaxWidth().height(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(dimension, color = MainText, fontSize = 13.sp, modifier = Modifier.width(48.dp))
-                RatingStars(
-                    rating = (score ?: 0f) / 2f,
-                    size = 15.dp,
-                    spacing = 0.dp,
-                    onRate = { stars ->
-                        val selectedScore = (stars * 2f).coerceIn(1f, 10f)
-                        if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
-                            onScoresChange(scores - dimension)
-                        } else {
-                            onScoresChange(scores + (dimension to selectedScore))
+                Box(
+                    Modifier.width(48.dp).fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(dimension, color = MainText, fontSize = 13.sp)
+                }
+                Box(
+                    Modifier.fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    RatingStars(
+                        rating = (score ?: 0f) / 2f,
+                        size = 15.dp,
+                        spacing = 0.dp,
+                        onRate = { stars ->
+                            val selectedScore = (stars * 2f).coerceIn(1f, 10f)
+                            if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
+                                onScoresChange(scores - dimension)
+                            } else {
+                                onScoresChange(scores + (dimension to selectedScore))
+                            }
                         }
-                    }
-                )
-                Text(
-                    score?.let { it.toInt().toString() } ?: "",
-                    color = if (score == null) MutedText else ActiveAccent,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(24.dp).height(20.dp)
-                )
+                    )
+                }
             }
         }
     }
