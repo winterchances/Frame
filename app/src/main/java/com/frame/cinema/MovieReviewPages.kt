@@ -53,10 +53,22 @@ internal fun MovieReviewDetailPage(
     onCopy: () -> Unit
 ) {
     val initialText = entry?.content ?: initialContent
+    val initialBody = remember(stateKey, entry?.id) { decodeMovieReviewBody(initialText) }
+    var plotText by rememberSaveable(stateKey, entry?.id) { mutableStateOf(initialBody.plot) }
+    var modelingText by rememberSaveable(stateKey, entry?.id) { mutableStateOf(initialBody.modeling) }
+    var characterText by rememberSaveable(stateKey, entry?.id) { mutableStateOf(initialBody.character) }
+    var productionText by rememberSaveable(stateKey, entry?.id) { mutableStateOf(initialBody.production) }
     var textFieldValue by rememberSaveable(stateKey, entry?.id, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(initialText, selection = TextRange(initialText.length)))
+        mutableStateOf(TextFieldValue(initialBody.freeText, selection = TextRange(initialBody.freeText.length)))
     }
-    val content = textFieldValue.text
+    val body = MovieReviewBodySections(
+        plot = plotText,
+        modeling = modelingText,
+        character = characterText,
+        production = productionText,
+        freeText = textFieldValue.text
+    )
+    val content = encodeMovieReviewBody(body)
     var scoreJson by rememberSaveable(stateKey, entry?.id) { mutableStateOf(entry?.scoreJson) }
     val scores = remember(scoreJson) { parseMovieReviewScores(scoreJson) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -80,7 +92,7 @@ internal fun MovieReviewDetailPage(
     }
     var showMenu by remember { mutableStateOf(false) }
 
-    fun hasReviewData(): Boolean = content.isNotBlank() || !scoreJson.isNullOrBlank()
+    fun hasReviewData(): Boolean = body.plot.isNotBlank() || body.modeling.isNotBlank() || body.character.isNotBlank() || body.production.isNotBlank() || body.freeText.isNotBlank() || !scoreJson.isNullOrBlank()
 
     fun save(): Boolean {
         if (!hasReviewData()) return false
@@ -167,6 +179,10 @@ internal fun MovieReviewDetailPage(
                     Spacer(Modifier.height(16.dp))
                 }
                 if (isEditing) {
+                    MovieReviewBodyEditorField("剧情：", plotText, { plotText = it })
+                    MovieReviewBodyEditorField("建模：", modelingText, { modelingText = it })
+                    MovieReviewBodyEditorField("人设：", characterText, { characterText = it })
+                    MovieReviewBodyEditorField("制作：", productionText, { productionText = it })
                     BasicTextField(
                         value = textFieldValue,
                         onValueChange = { textFieldValue = it },
@@ -182,7 +198,7 @@ internal fun MovieReviewDetailPage(
                         ),
                         decorationBox = { inner ->
                             Box(Modifier.fillMaxWidth()) {
-                                if (content.isEmpty()) {
+                                if (textFieldValue.text.isEmpty()) {
                                     Text(
                                         "写下你对这部作品的整体感受……",
                                         fontSize = 16.sp,
@@ -202,7 +218,7 @@ internal fun MovieReviewDetailPage(
                     )
                 } else {
                     Text(
-                        content,
+                        formatMovieReviewBody(content),
                         modifier = Modifier.fillMaxWidth().clickable { isEditing = true },
                         fontSize = 16.sp,
                         letterSpacing = 0.sp,
@@ -218,6 +234,34 @@ internal fun MovieReviewDetailPage(
                 Spacer(Modifier.height(32.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun MovieReviewBodyEditorField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            fontSize = 16.sp,
+            lineHeight = 28.sp,
+            letterSpacing = 0.sp,
+            color = MainText
+        )
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 28.dp),
+            textStyle = TextStyle.Default.copy(
+                fontSize = 16.sp,
+                lineHeight = 28.sp,
+                letterSpacing = 0.sp,
+                color = MainText
+            )
+        )
     }
 }
 
