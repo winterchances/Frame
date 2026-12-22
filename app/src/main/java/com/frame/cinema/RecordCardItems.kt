@@ -369,13 +369,35 @@ internal fun StandaloneRecordCard(
                     showEnglish = true
                 )
                 Spacer(Modifier.weight(1f))
-                RatingStars(
-                    entry.rating,
-                    14.dp,
-                    onRate = null,
-                    spacing = 1.dp,
-                    modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
-                )
+                if (standaloneMovieReview != null) {
+                    val movieReviewScore = movieReviewAverageScore(standaloneMovieReview.scoreJson)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RatingStars(
+                            rating = (movieReviewScore ?: 0f) / 2f,
+                            size = 14.dp,
+                            spacing = 1.dp,
+                            modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() },
+                            continuousFill = true
+                        )
+                        if (movieReviewScore != null) {
+                            Text(
+                                formatMovieReviewScore(movieReviewScore),
+                                color = ActiveAccent,
+                                fontSize = 14.sp,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                                modifier = Modifier.padding(start = 3.dp)
+                            )
+                        }
+                    }
+                } else {
+                    RatingStars(
+                        entry.rating,
+                        14.dp,
+                        onRate = null,
+                        spacing = 1.dp,
+                        modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
