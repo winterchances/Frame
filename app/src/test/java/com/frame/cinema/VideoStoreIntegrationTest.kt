@@ -77,7 +77,7 @@ class VideoStoreIntegrationTest {
             val migratedVideo = upgradedStore.allVideos().single()
             val migratedReview = upgradedStore.allReviews().single()
 
-            assertEquals(25, upgradedStore.readableDatabase.version)
+            assertEquals(26, upgradedStore.readableDatabase.version)
             assertEquals("一代影片", migratedVideo.name)
             assertEquals(4f, migratedVideo.rating, 0.001f)
             assertEquals(18f, migratedVideo.progress, 0.001f)
@@ -181,6 +181,21 @@ class VideoStoreIntegrationTest {
             )
             """.trimIndent()
         )
+        legacyDb.execSQL(
+            """
+            CREATE TABLE movie_reviews (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                video_id INTEGER NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                content TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                standalone_review_id INTEGER,
+                cover_path TEXT,
+                rating REAL NOT NULL DEFAULT 0
+            )
+            """.trimIndent()
+        )
         legacyDb.insertOrThrow(
             "videos",
             null,
@@ -215,7 +230,7 @@ class VideoStoreIntegrationTest {
             assertEquals("""{"type":"电影"}""", restored.detailsJson)
             assertFalse(restored.fileDeleted)
             assertEquals(listOf(73L), upgradedStore.libraryVideos().map { it.id })
-            assertEquals(25, upgradedStore.readableDatabase.version)
+            assertEquals(26, upgradedStore.readableDatabase.version)
         } finally {
             upgradedStore.close()
         }
@@ -256,12 +271,13 @@ class VideoStoreIntegrationTest {
 
         val version24Db = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         version24Db.execSQL("DROP TABLE IF EXISTS series_details")
+        version24Db.execSQL("ALTER TABLE movie_reviews DROP COLUMN score_json")
         version24Db.version = 24
         version24Db.close()
 
         val upgradedStore = VideoStore(context)
         try {
-            assertEquals(25, upgradedStore.readableDatabase.version)
+            assertEquals(26, upgradedStore.readableDatabase.version)
             assertEquals(listOf(724L), upgradedStore.allVideos().map { it.id })
             upgradedStore.saveSeriesDetails("folder:test-series", """{"type":"剧集"}""")
             assertEquals("""{"type":"剧集"}""", upgradedStore.seriesDetails("folder:test-series"))
@@ -1414,12 +1430,13 @@ class VideoStoreIntegrationTest {
         version20Db.execSQL(
             "CREATE TRIGGER videos_library_cache_update AFTER UPDATE ON videos BEGIN INSERT OR REPLACE INTO library_cache_dirty(video_id) VALUES(NEW.id); END"
         )
+        version20Db.execSQL("ALTER TABLE movie_reviews DROP COLUMN score_json")
         version20Db.version = 20
         version20Db.close()
 
         val upgradedStore = VideoStore(context)
         try {
-            assertEquals(25, upgradedStore.readableDatabase.version)
+            assertEquals(26, upgradedStore.readableDatabase.version)
             assertEquals(listOf(203L), upgradedStore.libraryVideos().map { it.id })
             upgradedStore.readableDatabase.rawQuery(
                 "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger') AND name LIKE 'library_cache_%' OR name LIKE 'videos_library_cache_%'",
