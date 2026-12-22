@@ -63,6 +63,7 @@ internal class MovieReviewUiState(
         content: String,
         scoreJson: String?
     ): Long? {
+        if (content.isBlank() && scoreJson.isNullOrBlank()) return null
         val standaloneReviewId = standaloneId.value
         val editingId = selectedReviewId.value
         val workTitle = if (standaloneReviewId != null) {
