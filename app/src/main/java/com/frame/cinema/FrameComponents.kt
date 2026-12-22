@@ -629,11 +629,13 @@ internal fun RatingStars(
     size: androidx.compose.ui.unit.Dp,
     onRate: ((Float) -> Unit)? = null,
     spacing: androidx.compose.ui.unit.Dp = 2.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    continuousFill: Boolean = false
 ) {
     val normalizedRating = rating.coerceIn(0f, 5f)
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
         (1..5).forEach { value ->
+            val fillFraction = (normalizedRating - (value - 1f)).coerceIn(0f, 1f)
             val fullStar = normalizedRating >= value.toFloat()
             val halfStar = !fullStar && normalizedRating >= value - 0.5f
             Box(
@@ -648,12 +650,24 @@ internal fun RatingStars(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (fullStar) FrameStarFilledIcon else FrameStarOutlineIcon,
+                    if (if (continuousFill) fullStar else fullStar) FrameStarFilledIcon else FrameStarOutlineIcon,
                     contentDescription = "评分 ${value - if (halfStar) 0.5f else 0f} 星",
                     tint = ActiveAccent,
                     modifier = Modifier.size(size)
                 )
-                if (halfStar) {
+                if (continuousFill && fillFraction > 0f && !fullStar) {
+                    Box(
+                        Modifier.width(size * fillFraction).height(size).clipToBounds(),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Icon(
+                            FrameStarFilledIcon,
+                            contentDescription = null,
+                            tint = ActiveAccent,
+                            modifier = Modifier.size(size)
+                        )
+                    }
+                } else if (!continuousFill && halfStar) {
                     Box(
                         Modifier.width(size / 2f).height(size).clipToBounds(),
                         contentAlignment = Alignment.CenterStart
