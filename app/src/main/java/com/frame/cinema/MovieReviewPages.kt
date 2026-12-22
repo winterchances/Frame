@@ -153,12 +153,13 @@ internal fun MovieReviewDetailPage(
                     color = Color(0xFFAAAAAA)
                 )
                 Spacer(Modifier.height(18.dp))
-                Box(
-                    Modifier.fillMaxWidth()
-                        .height(0.5.dp)
-                        .background(MainText.copy(alpha = 0.12f))
-                )
-                Spacer(Modifier.height(18.dp))
+                if (isEditing) {
+                    MovieReviewScoreEditor(
+                        scores = scores,
+                        onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) }
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
                 if (isEditing) {
                     BasicTextField(
                         value = textFieldValue,
@@ -206,13 +207,6 @@ internal fun MovieReviewDetailPage(
                             letterSpacing = 0.sp,
                             color = MainText,
                         )
-                    )
-                }
-                if (isEditing) {
-                    Spacer(Modifier.height(20.dp))
-                    MovieReviewScoreEditor(
-                        scores = scores,
-                        onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) }
                     )
                 }
                 Spacer(Modifier.height(32.dp))
@@ -281,7 +275,7 @@ private fun MovieReviewScoreEditor(
         MovieReviewScoreDimensions.forEach { dimension ->
             val score = scores[dimension]
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                Modifier.fillMaxWidth().height(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(dimension, color = MainText, fontSize = 13.sp, modifier = Modifier.width(48.dp))
@@ -297,14 +291,16 @@ private fun MovieReviewScoreEditor(
                     score?.let { it.toInt().toString() } ?: "—",
                     color = if (score == null) MutedText else ActiveAccent,
                     fontSize = 12.sp,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.width(24.dp)
+                    lineHeight = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(24.dp).height(20.dp)
                 )
                 Text(
                     "清除",
                     color = MutedText,
                     fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 5.dp).noRippleClickable {
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(start = 5.dp).height(20.dp).noRippleClickable {
                         onScoresChange(scores - dimension)
                     }
                 )
