@@ -2302,7 +2302,7 @@ private fun FrameNativeApp(
                                                                 coverPath = reviewVideo.thumbPath,
                                                                 rating = reviewVideo.rating,
                                                                 reviews = emptyList(),
-                                                                singleReviewBody = wrapReviewExportText(selectedMovieReview?.content ?: movieReviewDraftContent, paint, 936f),
+                                                                singleReviewBody = wrapReviewExportText(formatMovieReviewBody(selectedMovieReview?.content ?: movieReviewDraftContent), paint, 936f),
                                                                 eyebrowLabel = "REVIEW"
                                                             )
                                                         }
