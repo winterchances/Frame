@@ -59,7 +59,6 @@ internal fun MovieReviewDetailPage(
     val content = textFieldValue.text
     var scoreJson by rememberSaveable(stateKey, entry?.id) { mutableStateOf(entry?.scoreJson) }
     val scores = remember(scoreJson) { parseMovieReviewScores(scoreJson) }
-    val averageScore = remember(scoreJson) { movieReviewAverageScore(scoreJson) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     var isEditing by rememberSaveable(stateKey, entry?.id) { mutableStateOf(entry == null) }
     val bodyScrollState = rememberScrollState()
