@@ -1024,7 +1024,16 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         )
     }
 
-    @Synchronized fun updateMovieReview(id: Long, title: String, content: String, updatedAt: Long, scoreJson: String? = null) {
+    @Synchronized fun updateMovieReview(id: Long, title: String, content: String, updatedAt: Long) {
+        val values = ContentValues().apply {
+            put("title", title)
+            put("content", content)
+            put("updated_at", updatedAt)
+        }
+        writableDatabase.update("movie_reviews", values, "id=?", arrayOf(id.toString()))
+    }
+
+    @Synchronized fun updateMovieReviewWithScores(id: Long, title: String, content: String, updatedAt: Long, scoreJson: String?) {
         val values = ContentValues().apply {
             put("title", title)
             put("content", content)
