@@ -155,6 +155,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -844,6 +845,7 @@ private fun FrameNativeApp(
     var search by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
     val searchKeyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     val recordPageUiState = rememberRecordPageUiState()
     var recordSearch by recordPageUiState.search
     var reviewVideoSearch by recordPageUiState.reviewVideoSearch
@@ -3033,6 +3035,9 @@ private fun FrameNativeApp(
                                 coverPicker.launch("image/*")
                             },
                             onRename = {
+                                focusManager.clearFocus(force = true)
+                                searchKeyboardController?.hide()
+                                sheetKeyboardUp = false
                                 pendingSeriesTitleRenameKey = null
                                 if (entry != null) {
                                     pendingStandaloneRenameId = entry.id
@@ -3162,7 +3167,19 @@ private fun FrameNativeApp(
                             contextMenuOpen = false
                             replaceVideoPicker.launch(arrayOf("video/*"))
                         }
-                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) { pendingSeriesTitleRenameKey = null; pendingStandaloneRenameId = null; selected = video; editName = displayVideoName(video.name); parentSheet = SheetType.NONE; sheetFromSeriesDrawer = contextMenuFromSeriesDrawer; contextMenuOpen = false; sheet = SheetType.RENAME }
+                        ContextMenuAction(Icons.Outlined.Edit, "修改标题", compact = true) {
+                            focusManager.clearFocus(force = true)
+                            searchKeyboardController?.hide()
+                            sheetKeyboardUp = false
+                            pendingSeriesTitleRenameKey = null
+                            pendingStandaloneRenameId = null
+                            selected = video
+                            editName = displayVideoName(video.name)
+                            parentSheet = SheetType.NONE
+                            sheetFromSeriesDrawer = contextMenuFromSeriesDrawer
+                            contextMenuOpen = false
+                            sheet = SheetType.RENAME
+                        }
                         ContextMenuAction(Icons.Outlined.Info, "查看详情", compact = true) {
                             val drawerSeries = selectedLibrarySeries?.takeIf { contextMenuFromSeriesDrawer }
                             if (drawerSeries != null) {
