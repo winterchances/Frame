@@ -153,6 +153,12 @@ internal fun MovieReviewDetailPage(
                     color = Color(0xFFAAAAAA)
                 )
                 Spacer(Modifier.height(18.dp))
+                Box(
+                    Modifier.fillMaxWidth()
+                        .height(0.5.dp)
+                        .background(MainText.copy(alpha = 0.12f))
+                )
+                Spacer(Modifier.height(18.dp))
                 if (isEditing) {
                     MovieReviewScoreEditor(
                         scores = scores,
@@ -288,7 +294,7 @@ private fun MovieReviewScoreEditor(
                     }
                 )
                 Text(
-                    score?.let { it.toInt().toString() } ?: "—",
+                    score?.let { it.toInt().toString() } ?: "",
                     color = if (score == null) MutedText else ActiveAccent,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
