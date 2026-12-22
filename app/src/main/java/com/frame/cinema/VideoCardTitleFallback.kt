@@ -60,7 +60,7 @@ internal fun VideoCardTitleWithEnglishFallback(
             fontSize = fontSize,
             fontWeight = fontWeight,
             textAlign = textAlign,
-            lineHeight = lineHeight,
+            lineHeight = fontSize * 1.3f,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis
         )
