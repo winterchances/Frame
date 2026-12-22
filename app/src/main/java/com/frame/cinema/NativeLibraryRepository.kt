@@ -540,7 +540,7 @@ class NativeLibraryRepository(context: Context) {
     fun addMovieReview(videoId: Long, title: String, content: String, scoreJson: String? = null): Long? = withMutation {
         val cleanContent = content.trim()
         val video = store.videoById(videoId) ?: return@withMutation null
-        if (cleanContent.isEmpty()) return@withMutation null
+        if (cleanContent.isEmpty() && scoreJson.isNullOrBlank()) return@withMutation null
         val reviewCoverPath = video.thumbPath?.let { sourcePath ->
             runCatching {
                 val source = File(sourcePath).takeIf { it.isFile && isOwnedFile(it, "video-thumbnails") }
@@ -559,7 +559,7 @@ class NativeLibraryRepository(context: Context) {
             it.videoId == null && it.standaloneGroupId == null
         } ?: return@withMutation null
         val cleanContent = content.trim()
-        if (cleanContent.isEmpty()) return@withMutation null
+        if (cleanContent.isEmpty() && scoreJson.isNullOrBlank()) return@withMutation null
         val existing = store.movieReviewByStandaloneReviewId(standaloneReviewId)
         if (existing != null) {
             store.updateMovieReviewWithScores(existing.id, parent.title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
@@ -611,7 +611,7 @@ class NativeLibraryRepository(context: Context) {
 
     fun updateMovieReview(id: Long, title: String, content: String, scoreJson: String?): Boolean = withMutation {
         val cleanContent = content.trim()
-        if (cleanContent.isEmpty()) return@withMutation false
+        if (cleanContent.isEmpty() && scoreJson.isNullOrBlank()) return@withMutation false
         if (store.movieReviewById(id) == null) return@withMutation false
         store.updateMovieReviewWithScores(id, title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
         true
