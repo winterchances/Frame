@@ -350,6 +350,10 @@ internal fun RecordsPage(
                             val movieReviewVideo = workVideos.maxByOrNull { item ->
                                 movieReviewsByVideo[item.id].orEmpty().maxOfOrNull { it.updatedAt } ?: 0L
                             } ?: video
+                            val movieReviewScore = workVideos.asSequence()
+                                .flatMap { movieReviewsByVideo[it.id].orEmpty().asSequence() }
+                                .maxByOrNull { it.updatedAt }
+                                ?.let { movieReviewAverageScore(it.scoreJson) }
                             val completed = video.status == "watched" || video.progress >= 100f
                             val highlightedEntryId = entries.firstOrNull {
                                 it.id == targetReviewId || targetReviewStandaloneGroupId == it.id
@@ -382,6 +386,7 @@ internal fun RecordsPage(
                                 recordGroupVideos = workVideos,
                                 recordFolderSources = pageData.folderSources,
                                 movieReviewCount = movieReviewCountsByRecordCard[video.id] ?: movieReviewCounts[video.id] ?: 0,
+                                movieReviewScore = movieReviewScore,
                                 isExporting = exportingReviewVideoId != null,
                                 onRateVideo = onRateVideo,
                                 onOpenMovieReviews = { onOpenMovieReviews(movieReviewVideo) },
