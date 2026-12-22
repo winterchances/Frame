@@ -230,7 +230,7 @@ internal fun VideoCardTitle(
                 color = englishColor,
                 fontSize = englishFontSize,
                 fontWeight = englishFontWeight,
-                lineHeight = lineHeight,
+                lineHeight = englishFontSize * 1.3f,
                 textAlign = textAlign,
                 maxLines = maxLines,
                 overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
