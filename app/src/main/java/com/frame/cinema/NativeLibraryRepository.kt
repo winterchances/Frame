@@ -601,11 +601,19 @@ class NativeLibraryRepository(context: Context) {
         true
     }
 
-    fun updateMovieReview(id: Long, title: String, content: String, scoreJson: String? = null): Boolean = withMutation {
+    fun updateMovieReview(id: Long, title: String, content: String): Boolean = withMutation {
         val cleanContent = content.trim()
         if (cleanContent.isEmpty()) return@withMutation false
-        val existing = store.movieReviewById(id) ?: return@withMutation false
-        store.updateMovieReview(id, title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
+        if (store.movieReviewById(id) == null) return@withMutation false
+        store.updateMovieReview(id, title.trim(), cleanContent, System.currentTimeMillis())
+        true
+    }
+
+    fun updateMovieReview(id: Long, title: String, content: String, scoreJson: String?): Boolean = withMutation {
+        val cleanContent = content.trim()
+        if (cleanContent.isEmpty()) return@withMutation false
+        if (store.movieReviewById(id) == null) return@withMutation false
+        store.updateMovieReviewWithScores(id, title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
         true
     }
 
