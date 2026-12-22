@@ -907,13 +907,13 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
 
     @Synchronized fun movieReviewById(id: Long): MovieReviewEntry? =
         readableDatabase.rawQuery(
-            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews WHERE id=? LIMIT 1",
+            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating, score_json FROM movie_reviews WHERE id=? LIMIT 1",
             arrayOf(id.toString())
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toMovieReviewEntry() else null }
 
     @Synchronized fun movieReviewByStandaloneReviewId(reviewId: Long): MovieReviewEntry? =
         readableDatabase.rawQuery(
-            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews WHERE standalone_review_id=? LIMIT 1",
+            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating, score_json FROM movie_reviews WHERE standalone_review_id=? LIMIT 1",
             arrayOf(reviewId.toString())
         ).use { cursor -> if (cursor.moveToFirst()) cursor.toMovieReviewEntry() else null }
 
