@@ -49,7 +49,6 @@ internal fun MovieReviewDetailPage(
     onBack: () -> Unit,
     onSave: (String, String?) -> Unit,
     onDelete: () -> Unit,
-    onRate: (Float) -> Unit,
     onExport: () -> Unit,
     onCopy: () -> Unit
 ) {
