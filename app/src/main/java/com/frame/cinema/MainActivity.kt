@@ -1346,12 +1346,13 @@ private fun FrameNativeApp(
     fun openMovieReviewEditor(entry: MovieReviewEntry? = null) {
         movieReviewUiState.openEditor(entry)
     }
-    fun saveMovieReview(title: String, content: String, scoreJson: String?) {
+    fun saveMovieReview(title: String, content: String, scoreJson: String?): Boolean {
         val isNewVideoReview = movieReviewStandaloneId == null && selectedMovieReviewId == null
         val videoId = movieReviewVideoId
-        val savedReviewId = movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content, scoreJson) ?: return
+        val savedReviewId = movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content, scoreJson) ?: return false
         if (isNewVideoReview) videoId?.let(::restoreRecordCard)
         refreshMovieReview(savedReviewId)
+        return true
     }
     fun closeMovieReviewPages() {
         movieReviewUiState.close()
