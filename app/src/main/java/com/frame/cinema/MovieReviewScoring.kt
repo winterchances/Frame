@@ -31,3 +31,59 @@ internal fun movieReviewAverageScore(json: String?): Float? {
 }
 
 internal fun formatMovieReviewScore(score: Float): String = String.format(java.util.Locale.US, "%.1f", score)
+
+
+internal data class MovieReviewBodySections(
+    val plot: String = "",
+    val modeling: String = "",
+    val character: String = "",
+    val production: String = "",
+    val freeText: String = ""
+)
+
+private const val MOVIE_REVIEW_BODY_PREFIX = "\u001eFRAME_REVIEW_BODY_V1:"
+
+internal fun decodeMovieReviewBody(content: String?): MovieReviewBodySections {
+    if (content.isNullOrEmpty() || !content.startsWith(MOVIE_REVIEW_BODY_PREFIX)) {
+        return MovieReviewBodySections(freeText = content.orEmpty())
+    }
+    return runCatching {
+        val value = JSONObject(content.removePrefix(MOVIE_REVIEW_BODY_PREFIX))
+        MovieReviewBodySections(
+            plot = value.optString("plot", ""),
+            modeling = value.optString("modeling", ""),
+            character = value.optString("character", ""),
+            production = value.optString("production", ""),
+            freeText = value.optString("freeText", "")
+        )
+    }.getOrElse {
+        MovieReviewBodySections(freeText = content)
+    }
+}
+
+internal fun encodeMovieReviewBody(body: MovieReviewBodySections): String {
+    val hasSections = listOf(body.plot, body.modeling, body.character, body.production)
+        .any { it.isNotBlank() }
+    if (!hasSections) return body.freeText
+    return MOVIE_REVIEW_BODY_PREFIX + JSONObject().apply {
+        put("plot", body.plot)
+        put("modeling", body.modeling)
+        put("character", body.character)
+        put("production", body.production)
+        put("freeText", body.freeText)
+    }.toString()
+}
+
+internal fun formatMovieReviewBody(content: String?): String {
+    val body = decodeMovieReviewBody(content)
+    val sections = listOf(
+        "剧情" to body.plot,
+        "建模" to body.modeling,
+        "人设" to body.character,
+        "制作" to body.production
+    ).mapNotNull { (title, text) ->
+        text.takeIf { it.isNotBlank() }?.let { "◆$title\\n$it" }
+    }.toMutableList()
+    body.freeText.takeIf { it.isNotBlank() }?.let(sections::add)
+    return sections.joinToString("\\n\\n")
+}
