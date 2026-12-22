@@ -23,7 +23,7 @@ internal fun encodeMovieReviewScores(scores: Map<String, Float>): String? {
 
 internal fun movieReviewAverageScore(json: String?): Float? {
     val values = parseMovieReviewScores(json).values
-    return values.takeIf { it.isNotEmpty() }?.average()?.toFloat()?.let { kotlin.math.round(it * 10f) / 10f }
+    return values.takeIf { it.isNotEmpty() }?.average()?.toFloat()?.let { kotlin.math.floor(it * 10f + 0.5f) / 10f }
 }
 
 internal fun formatMovieReviewScore(score: Float): String = String.format(java.util.Locale.US, "%.1f", score)
