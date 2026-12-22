@@ -537,7 +537,7 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
-    fun addMovieReview(videoId: Long, title: String, content: String): Long? = withMutation {
+    fun addMovieReview(videoId: Long, title: String, content: String, scoreJson: String? = null): Long? = withMutation {
         val cleanContent = content.trim()
         val video = store.videoById(videoId) ?: return@withMutation null
         if (cleanContent.isEmpty()) return@withMutation null
@@ -550,7 +550,7 @@ class NativeLibraryRepository(context: Context) {
             }.getOrNull()
         } ?: video.thumbPath
         store.addMovieReview(
-            videoId, title.trim(), cleanContent, System.currentTimeMillis(), reviewCoverPath, video.rating
+            videoId, title.trim(), cleanContent, System.currentTimeMillis(), reviewCoverPath, video.rating, scoreJson
         ).takeIf { it > 0L }
     }
 
@@ -605,6 +605,12 @@ class NativeLibraryRepository(context: Context) {
         if (cleanContent.isEmpty()) return@withMutation false
         val existing = store.movieReviewById(id) ?: return@withMutation false
         store.updateMovieReview(id, title.trim(), cleanContent, System.currentTimeMillis())
+        true
+    }
+
+    fun updateMovieReviewScores(id: Long, scoreJson: String?): Boolean = withMutation {
+        if (store.movieReviewById(id) == null) return@withMutation false
+        store.updateMovieReviewScores(id, scoreJson, System.currentTimeMillis())
         true
     }
 
