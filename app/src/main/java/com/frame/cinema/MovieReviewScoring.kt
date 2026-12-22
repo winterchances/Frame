@@ -41,14 +41,18 @@ internal data class MovieReviewBodySections(
     val freeText: String = ""
 )
 
-private const val MOVIE_REVIEW_BODY_PREFIX = "\u001eFRAME_REVIEW_BODY_V1:"
+private const val MOVIE_REVIEW_BODY_PREFIX = "FRAME_REVIEW_BODY_V1:"
+private const val LEGACY_MOVIE_REVIEW_BODY_PREFIX = "\u001eFRAME_REVIEW_BODY_V1:"
 
 internal fun decodeMovieReviewBody(content: String?): MovieReviewBodySections {
-    if (content.isNullOrEmpty() || !content.startsWith(MOVIE_REVIEW_BODY_PREFIX)) {
-        return MovieReviewBodySections(freeText = content.orEmpty())
+    if (content.isNullOrEmpty()) return MovieReviewBodySections()
+    val json = when {
+        content.startsWith(MOVIE_REVIEW_BODY_PREFIX) -> content.removePrefix(MOVIE_REVIEW_BODY_PREFIX)
+        content.startsWith(LEGACY_MOVIE_REVIEW_BODY_PREFIX) -> content.removePrefix(LEGACY_MOVIE_REVIEW_BODY_PREFIX)
+        else -> return MovieReviewBodySections(freeText = content)
     }
     return runCatching {
-        val value = JSONObject(content.removePrefix(MOVIE_REVIEW_BODY_PREFIX))
+        val value = JSONObject(json)
         MovieReviewBodySections(
             plot = value.optString("plot", ""),
             modeling = value.optString("modeling", ""),
