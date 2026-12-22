@@ -274,7 +274,7 @@ private fun MovieReviewScoreEditor(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
             .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Text("多维度评分", color = MainText, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Text("多维度评分 · 10分制", color = MainText, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         MovieReviewScoreDimensions.forEach { dimension ->
             val score = scores[dimension]
