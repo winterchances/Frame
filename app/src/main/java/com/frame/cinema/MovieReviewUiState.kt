@@ -60,7 +60,8 @@ internal class MovieReviewUiState(
         reviewEntries: List<ReviewEntry>,
         recordVideos: List<VideoItem>,
         movieReviewEntries: List<MovieReviewEntry>,
-        content: String
+        content: String,
+        scoreJson: String?
     ): Long? {
         val standaloneReviewId = standaloneId.value
         val editingId = selectedReviewId.value
@@ -76,13 +77,15 @@ internal class MovieReviewUiState(
                 repository.addStandaloneMovieReview(standaloneReviewId, content)
             } else {
                 val targetVideoId = videoId.value ?: return null
-                repository.addMovieReview(targetVideoId, workTitle, content)
+                repository.addMovieReview(targetVideoId, workTitle, content, scoreJson)
             }
         } else {
             if (!repository.updateMovieReview(editingId, workTitle, content)) return null
+            if (!repository.updateMovieReviewScores(editingId, scoreJson)) return null
             editingId
         }) ?: return null
 
+        if (standaloneReviewId != null && editingId == null) repository.updateMovieReviewScores(savedId, scoreJson)
         selectedReviewId.value = savedId
         draftContent.value = content
         editorReturnToList.value = true
