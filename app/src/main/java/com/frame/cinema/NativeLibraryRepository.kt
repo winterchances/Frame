@@ -554,7 +554,7 @@ class NativeLibraryRepository(context: Context) {
         ).takeIf { it > 0L }
     }
 
-    fun addStandaloneMovieReview(standaloneReviewId: Long, content: String): Long? = withMutation {
+    fun addStandaloneMovieReview(standaloneReviewId: Long, content: String, scoreJson: String? = null): Long? = withMutation {
         val parent = store.reviewById(standaloneReviewId)?.takeIf {
             it.videoId == null && it.standaloneGroupId == null
         } ?: return@withMutation null
@@ -562,14 +562,15 @@ class NativeLibraryRepository(context: Context) {
         if (cleanContent.isEmpty()) return@withMutation null
         val existing = store.movieReviewByStandaloneReviewId(standaloneReviewId)
         if (existing != null) {
-            store.updateMovieReview(existing.id, parent.title.trim(), cleanContent, System.currentTimeMillis())
+            store.updateMovieReview(existing.id, parent.title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
             return@withMutation existing.id
         }
         store.addStandaloneMovieReview(
             standaloneReviewId,
             parent.title.trim(),
             cleanContent,
-            System.currentTimeMillis()
+            System.currentTimeMillis(),
+            scoreJson
         ).takeIf { it > 0L }
     }
 
@@ -600,11 +601,11 @@ class NativeLibraryRepository(context: Context) {
         true
     }
 
-    fun updateMovieReview(id: Long, title: String, content: String): Boolean = withMutation {
+    fun updateMovieReview(id: Long, title: String, content: String, scoreJson: String? = null): Boolean = withMutation {
         val cleanContent = content.trim()
         if (cleanContent.isEmpty()) return@withMutation false
         val existing = store.movieReviewById(id) ?: return@withMutation false
-        store.updateMovieReview(id, title.trim(), cleanContent, System.currentTimeMillis())
+        store.updateMovieReview(id, title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
         true
     }
 
