@@ -47,7 +47,7 @@ internal fun MovieReviewDetailPage(
     stateKey: String = video.id.toString(),
     initialContent: String,
     onBack: () -> Unit,
-    onSave: (String) -> Unit,
+    onSave: (String, String?) -> Unit,
     onDelete: () -> Unit,
     onRate: (Float) -> Unit,
     onExport: () -> Unit,
@@ -58,6 +58,9 @@ internal fun MovieReviewDetailPage(
         mutableStateOf(TextFieldValue(initialText, selection = TextRange(initialText.length)))
     }
     val content = textFieldValue.text
+    var scoreJson by rememberSaveable(stateKey, entry?.id) { mutableStateOf(entry?.scoreJson) }
+    val scores = remember(scoreJson) { parseMovieReviewScores(scoreJson) }
+    val averageScore = remember(scoreJson) { movieReviewAverageScore(scoreJson) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     var isEditing by rememberSaveable(stateKey, entry?.id) { mutableStateOf(entry == null) }
     val bodyScrollState = rememberScrollState()
@@ -81,7 +84,7 @@ internal fun MovieReviewDetailPage(
 
     fun save(): Boolean {
         if (content.isBlank()) return false
-        onSave(content)
+        onSave(content, scoreJson)
         isEditing = false
         return true
     }
@@ -139,7 +142,11 @@ internal fun MovieReviewDetailPage(
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(bodyScrollState)
             ) {
-                MovieReviewWorkHeader(video, onRate)
+                MovieReviewWorkHeader(video, scoreJson)
+                if (isEditing) {
+                    MovieReviewScoreEditor(scores = scores, onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) })
+                    Spacer(Modifier.height(16.dp))
+                }
                 Text(
                     formatMovieReviewDate(entry?.createdAt ?: System.currentTimeMillis()),
                     modifier = Modifier.fillMaxWidth(),
@@ -210,7 +217,7 @@ internal fun MovieReviewDetailPage(
 }
 
 @Composable
-private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
+private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
     Column(
         Modifier.fillMaxWidth().padding(bottom = 6.dp),
         horizontalAlignment = Alignment.Start
@@ -235,13 +242,75 @@ private fun MovieReviewWorkHeader(video: VideoItem, onRate: (Float) -> Unit) {
             )
         }
         Spacer(Modifier.height(3.dp))
-        RatingStars(
-            video.rating,
-            14.dp,
-            onRate = onRate,
-            spacing = 1.dp,
-            modifier = Modifier.offset(x = (-4).dp)
-        )
+        val averageScore = movieReviewAverageScore(scoreJson)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RatingStars(
+                rating = (averageScore ?: 0f) / 2f,
+                size = 14.dp,
+                spacing = 1.dp,
+                modifier = Modifier.offset(x = (-4).dp),
+                continuousFill = true
+            )
+            if (averageScore != null) {
+                Text(
+                    formatMovieReviewScore(averageScore),
+                    color = ActiveAccent,
+                    fontSize = 14.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    modifier = Modifier.padding(start = 3.dp)
+                )
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun MovieReviewScoreEditor(
+    scores: Map<String, Float>,
+    onScoresChange: (Map<String, Float>) -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Text("多维度评分", color = MainText, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        Spacer(Modifier.height(8.dp))
+        MovieReviewScoreDimensions.forEach { dimension ->
+            val score = scores[dimension]
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(dimension, color = MainText, fontSize = 13.sp, modifier = Modifier.width(48.dp))
+                RatingStars(
+                    rating = (score ?: 0f) / 2f,
+                    size = 15.dp,
+                    spacing = 0.dp,
+                    onRate = { stars ->
+                        onScoresChange(scores + (dimension to (stars * 2f).coerceIn(1f, 10f)))
+                    }
+                )
+                Text(
+                    score?.let { it.toInt().toString() } ?: "—",
+                    color = if (score == null) MutedText else ActiveAccent,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.width(24.dp)
+                )
+                Text(
+                    "清除",
+                    color = MutedText,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(start = 5.dp).clickable {
+                        onScoresChange(scores - dimension)
+                    }
+                )
+            }
+        }
+        Text("点击整颗星为偶数分，双击半颗星为奇数分；未填写的维度不参与平均。", color = MutedText, fontSize = 11.sp)
     }
 }
 
