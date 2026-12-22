@@ -650,7 +650,7 @@ internal fun RatingStars(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (if (continuousFill) fullStar else fullStar) FrameStarFilledIcon else FrameStarOutlineIcon,
+                    if (fullStar) FrameStarFilledIcon else FrameStarOutlineIcon,
                     contentDescription = "评分 ${value - if (halfStar) 0.5f else 0f} 星",
                     tint = ActiveAccent,
                     modifier = Modifier.size(size)
