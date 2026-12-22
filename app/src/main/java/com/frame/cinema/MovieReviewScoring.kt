@@ -10,7 +10,11 @@ internal fun parseMovieReviewScores(json: String?): Map<String, Float> {
         val objectValue = JSONObject(json)
         MovieReviewScoreDimensions.mapNotNull { key ->
             if (!objectValue.has(key) || objectValue.isNull(key)) null
-            else key to objectValue.optDouble(key, Double.NaN).toFloat().takeIf { it.isFinite() && it in 0f..10f }
+            else {
+                val score = objectValue.optDouble(key, Double.NaN).toFloat()
+                    .takeIf { it.isFinite() && it in 0f..10f }
+                score?.let { key to it }
+            }
         }.toMap()
     }.getOrDefault(emptyMap())
 }
