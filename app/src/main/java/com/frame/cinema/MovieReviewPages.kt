@@ -168,7 +168,7 @@ internal fun MovieReviewDetailPage(
                 Box(
                     Modifier.fillMaxWidth()
                         .height(0.5.dp)
-                        .background(LocalFramePalette.current.divider)
+                        .background(Color(0xFFEBEBEB))
                 )
                 Spacer(Modifier.height(18.dp))
                 if (isEditing) {
@@ -180,7 +180,7 @@ internal fun MovieReviewDetailPage(
                     Box(
                         Modifier.fillMaxWidth()
                             .height(0.5.dp)
-                            .background(LocalFramePalette.current.divider)
+                            .background(Color(0xFFEBEBEB))
                     )
                     Spacer(Modifier.height(18.dp))
                 }
