@@ -289,6 +289,7 @@ private fun MovieReviewScoreEditor(
                     rating = (score ?: 0f) / 2f,
                     size = 15.dp,
                     spacing = 0.dp,
+                    modifier = Modifier.height(20.dp),
                     onRate = { stars ->
                         onScoresChange(scores + (dimension to (stars * 2f).coerceIn(1f, 10f)))
                     }
