@@ -38,3 +38,5 @@ jobs:
             --tests "com.frame.cinema.LibrarySeriesGroupingTest" \
             --tests "com.frame.cinema.LibraryEpisodeSortingTest" \
             --tests "com.frame.cinema.VideoFilenameParserTest"
+
+# Trigger validation for the multi-dimensional rating branch.
