@@ -176,7 +176,13 @@ internal fun MovieReviewDetailPage(
                         scores = scores,
                         onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) }
                     )
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(18.dp))
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(MainText.copy(alpha = 0.12f))
+                    )
+                    Spacer(Modifier.height(18.dp))
                 }
                 if (isEditing) {
                     MovieReviewBodyEditorField("剧情：", plotText, { plotText = it })
@@ -243,7 +249,10 @@ private fun MovieReviewBodyEditorField(
     value: String,
     onValueChange: (String) -> Unit
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Row(
+        Modifier.fillMaxWidth().defaultMinSize(minHeight = 28.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             label,
             fontSize = 16.sp,
@@ -254,7 +263,7 @@ private fun MovieReviewBodyEditorField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 28.dp),
+            modifier = Modifier.weight(1f).defaultMinSize(minHeight = 28.dp),
             textStyle = TextStyle.Default.copy(
                 fontSize = 16.sp,
                 lineHeight = 28.sp,
