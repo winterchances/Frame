@@ -47,7 +47,7 @@ internal fun MovieReviewDetailPage(
     stateKey: String = video.id.toString(),
     initialContent: String,
     onBack: () -> Unit,
-    onSave: (String, String?) -> Unit,
+    onSave: (String, String?) -> Boolean,
     onDelete: () -> Unit,
     onExport: () -> Unit,
     onCopy: () -> Unit
@@ -80,14 +80,18 @@ internal fun MovieReviewDetailPage(
     }
     var showMenu by remember { mutableStateOf(false) }
 
+    fun hasReviewData(): Boolean = content.isNotBlank() || !scoreJson.isNullOrBlank()
+
     fun save(): Boolean {
-        if (content.isBlank()) return false
-        onSave(content, scoreJson)
+        if (!hasReviewData()) return false
+        if (!onSave(content, scoreJson)) return false
         isEditing = false
         return true
     }
 
-    BackHandler(enabled = isEditing) { if (!save()) onBack() }
+    BackHandler(enabled = isEditing) {
+        if (hasReviewData()) save() else onBack()
+    }
 
     Column(Modifier.fillMaxSize().background(PageBg).imePadding()) {
         Row(
@@ -100,7 +104,7 @@ internal fun MovieReviewDetailPage(
                         .shadow(2.dp, CircleShape, ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
-                        .clickable { if (isEditing) { if (!save()) onBack() } else onBack() },
+                        .noRippleClickable { if (isEditing) { if (hasReviewData()) save() else onBack() } else onBack() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Outlined.ArrowBack, contentDescription = "返回", tint = MainText, modifier = Modifier.size(20.dp))
@@ -141,10 +145,6 @@ internal fun MovieReviewDetailPage(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(bodyScrollState)
             ) {
                 MovieReviewWorkHeader(video, scoreJson)
-                if (isEditing) {
-                    MovieReviewScoreEditor(scores = scores, onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) })
-                    Spacer(Modifier.height(16.dp))
-                }
                 Text(
                     formatMovieReviewDate(entry?.createdAt ?: System.currentTimeMillis()),
                     modifier = Modifier.fillMaxWidth(),
@@ -206,6 +206,13 @@ internal fun MovieReviewDetailPage(
                             letterSpacing = 0.sp,
                             color = MainText,
                         )
+                    )
+                }
+                if (isEditing) {
+                    Spacer(Modifier.height(20.dp))
+                    MovieReviewScoreEditor(
+                        scores = scores,
+                        onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) }
                     )
                 }
                 Spacer(Modifier.height(32.dp))
@@ -270,12 +277,7 @@ private fun MovieReviewScoreEditor(
 ) {
     Column(
         Modifier.fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        Text("多维度评分 · 10分制", color = MainText, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
         MovieReviewScoreDimensions.forEach { dimension ->
             val score = scores[dimension]
             Row(
@@ -302,13 +304,12 @@ private fun MovieReviewScoreEditor(
                     "清除",
                     color = MutedText,
                     fontSize = 11.sp,
-                    modifier = Modifier.padding(start = 5.dp).clickable {
+                    modifier = Modifier.padding(start = 5.dp).noRippleClickable {
                         onScoresChange(scores - dimension)
                     }
                 )
             }
         }
-        Text("点击整颗星为偶数分，双击半颗星为奇数分；未填写的维度不参与平均。", color = MutedText, fontSize = 11.sp)
     }
 }
 
