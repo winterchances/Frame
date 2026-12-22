@@ -34,7 +34,8 @@ data class MovieReviewEntry(
     val updatedAt: Long = createdAt,
     val standaloneReviewId: Long? = null,
     val coverPath: String? = null,
-    val rating: Float = 0f
+    val rating: Float = 0f,
+    val scoreJson: String? = null
 )
 
 data class BackupWatchTime(val videoId: Long, val dayKey: String, val durationMs: Long)
@@ -111,7 +112,7 @@ data class ManualSeriesGroup(
     val createdAt: Long = 0L
 )
 
-class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 25) {
+class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db", null, 26) {
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -169,7 +170,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             updated_at INTEGER NOT NULL,
             standalone_review_id INTEGER,
             cover_path TEXT,
-            rating REAL NOT NULL DEFAULT 0
+            rating REAL NOT NULL DEFAULT 0,
+            score_json TEXT
         )""".trimIndent())
         createManualSeriesTables(db)
         createSeriesTitleOverrideTable(db)
@@ -311,6 +313,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         if (oldVersion < 23) createManualSeriesTables(db)
         if (oldVersion < 24) createSeriesTitleOverrideTable(db)
         if (oldVersion < 25) createSeriesDetailsTable(db)
+        if (oldVersion < 26) db.execSQL("ALTER TABLE movie_reviews ADD COLUMN score_json TEXT")
     }
 
     private fun createSeriesTitleOverrideTable(db: SQLiteDatabase) {
@@ -820,6 +823,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                         put("updated_at", review.updatedAt.coerceAtLeast(review.createdAt))
                         put("cover_path", review.coverPath)
                         put("rating", review.rating.coerceIn(0f, 5f))
+                        if (review.scoreJson == null) putNull("score_json") else put("score_json", review.scoreJson)
                     }
                 insertChecked("movie_reviews", values, SQLiteDatabase.CONFLICT_REPLACE)
             }
@@ -926,14 +930,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
     @Synchronized fun allMovieReviews(): List<MovieReviewEntry> = readableDatabase.rawQuery(
-        "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews ORDER BY created_at DESC, id DESC", null
+        "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating, score_json FROM movie_reviews ORDER BY created_at DESC, id DESC", null
     ).use { cursor ->
         buildList { while (cursor.moveToNext()) add(cursor.toMovieReviewEntry()) }
     }
 
     @Synchronized fun movieReviewsWithCoverPathPrefix(prefix: String): List<MovieReviewEntry> =
         readableDatabase.rawQuery(
-            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating FROM movie_reviews WHERE cover_path IS NOT NULL AND instr(cover_path, ?) = 1 ORDER BY created_at DESC, id DESC",
+            "SELECT id, video_id, title, content, created_at, updated_at, standalone_review_id, cover_path, rating, score_json FROM movie_reviews WHERE cover_path IS NOT NULL AND instr(cover_path, ?) = 1 ORDER BY created_at DESC, id DESC",
             arrayOf(prefix)
         ).use { cursor ->
             buildList { while (cursor.moveToNext()) add(cursor.toMovieReviewEntry()) }
@@ -948,7 +952,8 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         updatedAt = getLong(getColumnIndexOrThrow("updated_at")),
         standaloneReviewId = getColumnIndexOrThrow("standalone_review_id").let { if (isNull(it)) null else getLong(it) },
         coverPath = getColumnIndexOrThrow("cover_path").let { if (isNull(it)) null else getString(it) },
-        rating = getFloat(getColumnIndexOrThrow("rating"))
+        rating = getFloat(getColumnIndexOrThrow("rating")),
+        scoreJson = getColumnIndexOrThrow("score_json").let { if (isNull(it)) null else getString(it) }
     )
 
     @Synchronized fun isAssetPathReferenced(path: String): Boolean =
@@ -963,7 +968,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             arrayOf(path, path, path)
         ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) != 0 }
 
-    @Synchronized fun addMovieReview(videoId: Long, title: String, content: String, now: Long, coverPath: String?, rating: Float): Long {
+    @Synchronized fun addMovieReview(videoId: Long, title: String, content: String, now: Long, coverPath: String?, rating: Float, scoreJson: String? = null): Long {
         val values = ContentValues().apply {
             put("video_id", videoId)
             put("title", title)
@@ -972,6 +977,7 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
             put("updated_at", now)
             put("cover_path", coverPath)
             put("rating", rating.coerceIn(0f, 5f))
+            if (scoreJson == null) putNull("score_json") else put("score_json", scoreJson)
         }
         return writableDatabase.insert("movie_reviews", null, values)
     }
@@ -1021,6 +1027,14 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         val values = ContentValues().apply {
             put("title", title)
             put("content", content)
+            put("updated_at", updatedAt)
+        }
+        writableDatabase.update("movie_reviews", values, "id=?", arrayOf(id.toString()))
+    }
+
+    @Synchronized fun updateMovieReviewScores(id: Long, scoreJson: String?, updatedAt: Long) {
+        val values = ContentValues().apply {
+            if (scoreJson == null) putNull("score_json") else put("score_json", scoreJson)
             put("updated_at", updatedAt)
         }
         writableDatabase.update("movie_reviews", values, "id=?", arrayOf(id.toString()))
