@@ -82,8 +82,8 @@ internal fun formatMovieReviewBody(content: String?): String {
         "人设" to body.character,
         "制作" to body.production
     ).mapNotNull { (title, text) ->
-        text.takeIf { it.isNotBlank() }?.let { "◆$title\\n$it" }
+        text.takeIf { it.isNotBlank() }?.let { "◆$title\n$it" }
     }.toMutableList()
     body.freeText.takeIf { it.isNotBlank() }?.let(sections::add)
-    return sections.joinToString("\\n\\n")
+    return sections.joinToString("\n\n")
 }
