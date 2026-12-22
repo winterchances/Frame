@@ -289,9 +289,13 @@ private fun MovieReviewScoreEditor(
                     rating = (score ?: 0f) / 2f,
                     size = 15.dp,
                     spacing = 0.dp,
-                    modifier = Modifier.height(20.dp),
                     onRate = { stars ->
-                        onScoresChange(scores + (dimension to (stars * 2f).coerceIn(1f, 10f)))
+                        val selectedScore = (stars * 2f).coerceIn(1f, 10f)
+                        if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
+                            onScoresChange(scores - dimension)
+                        } else {
+                            onScoresChange(scores + (dimension to selectedScore))
+                        }
                     }
                 )
                 Text(
@@ -301,15 +305,6 @@ private fun MovieReviewScoreEditor(
                     lineHeight = 16.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.width(24.dp).height(20.dp)
-                )
-                Text(
-                    "清除",
-                    color = MutedText,
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    modifier = Modifier.padding(start = 5.dp).height(20.dp).noRippleClickable {
-                        onScoresChange(scores - dimension)
-                    }
                 )
             }
         }
