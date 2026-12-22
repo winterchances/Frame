@@ -562,7 +562,7 @@ class NativeLibraryRepository(context: Context) {
         if (cleanContent.isEmpty()) return@withMutation null
         val existing = store.movieReviewByStandaloneReviewId(standaloneReviewId)
         if (existing != null) {
-            store.updateMovieReview(existing.id, parent.title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
+            store.updateMovieReviewWithScores(existing.id, parent.title.trim(), cleanContent, System.currentTimeMillis(), scoreJson)
             return@withMutation existing.id
         }
         store.addStandaloneMovieReview(
