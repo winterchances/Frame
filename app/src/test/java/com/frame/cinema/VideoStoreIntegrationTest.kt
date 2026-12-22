@@ -271,7 +271,30 @@ class VideoStoreIntegrationTest {
 
         val version24Db = context.openOrCreateDatabase(DATABASE_NAME, Context.MODE_PRIVATE, null)
         version24Db.execSQL("DROP TABLE IF EXISTS series_details")
-        version24Db.execSQL("ALTER TABLE movie_reviews DROP COLUMN score_json")
+        version24Db.execSQL("""
+            CREATE TABLE movie_reviews_v24 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                video_id INTEGER NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                content TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                standalone_review_id INTEGER,
+                cover_path TEXT,
+                rating REAL NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+        version24Db.execSQL("""
+            INSERT INTO movie_reviews_v24(
+                id, video_id, title, content, created_at, updated_at,
+                standalone_review_id, cover_path, rating
+            )
+            SELECT id, video_id, title, content, created_at, updated_at,
+                   standalone_review_id, cover_path, rating
+            FROM movie_reviews
+        """.trimIndent())
+        version24Db.execSQL("DROP TABLE movie_reviews")
+        version24Db.execSQL("ALTER TABLE movie_reviews_v24 RENAME TO movie_reviews")
         version24Db.version = 24
         version24Db.close()
 
@@ -1430,7 +1453,30 @@ class VideoStoreIntegrationTest {
         version20Db.execSQL(
             "CREATE TRIGGER videos_library_cache_update AFTER UPDATE ON videos BEGIN INSERT OR REPLACE INTO library_cache_dirty(video_id) VALUES(NEW.id); END"
         )
-        version20Db.execSQL("ALTER TABLE movie_reviews DROP COLUMN score_json")
+        version20Db.execSQL("""
+            CREATE TABLE movie_reviews_v20 (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                video_id INTEGER NOT NULL,
+                title TEXT NOT NULL DEFAULT '',
+                content TEXT NOT NULL,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL,
+                standalone_review_id INTEGER,
+                cover_path TEXT,
+                rating REAL NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+        version20Db.execSQL("""
+            INSERT INTO movie_reviews_v20(
+                id, video_id, title, content, created_at, updated_at,
+                standalone_review_id, cover_path, rating
+            )
+            SELECT id, video_id, title, content, created_at, updated_at,
+                   standalone_review_id, cover_path, rating
+            FROM movie_reviews
+        """.trimIndent())
+        version20Db.execSQL("DROP TABLE movie_reviews")
+        version20Db.execSQL("ALTER TABLE movie_reviews_v20 RENAME TO movie_reviews")
         version20Db.version = 20
         version20Db.close()
 
