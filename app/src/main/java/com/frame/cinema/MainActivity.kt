@@ -2317,7 +2317,7 @@ private fun FrameNativeApp(
                                             },
                                             onCopy = {
                                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("影评", selectedMovieReview?.content ?: movieReviewDraftContent))
+                                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("影评", formatMovieReviewBody(selectedMovieReview?.content ?: movieReviewDraftContent)))
                                                 notify("已复制影评")
                                             }
                                         )
