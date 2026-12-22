@@ -168,7 +168,7 @@ internal fun MovieReviewDetailPage(
                 Box(
                     Modifier.fillMaxWidth()
                         .height(0.5.dp)
-                        .background(MainText.copy(alpha = 0.12f))
+                        .background(LocalFramePalette.current.divider)
                 )
                 Spacer(Modifier.height(18.dp))
                 if (isEditing) {
@@ -180,7 +180,7 @@ internal fun MovieReviewDetailPage(
                     Box(
                         Modifier.fillMaxWidth()
                             .height(0.5.dp)
-                            .background(MainText.copy(alpha = 0.12f))
+                            .background(LocalFramePalette.current.divider)
                     )
                     Spacer(Modifier.height(18.dp))
                 }
@@ -315,38 +315,43 @@ private fun MovieReviewScoreEditor(
     scores: Map<String, Float>,
     onScoresChange: (Map<String, Float>) -> Unit
 ) {
-    Column(
-        Modifier.fillMaxWidth()
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        MovieReviewScoreDimensions.forEach { dimension ->
-            val score = scores[dimension]
-            Row(
-                Modifier.fillMaxWidth().height(32.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier.width(48.dp).fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(dimension, color = MainText, fontSize = 13.sp)
-                }
-                Box(
-                    Modifier.fillMaxHeight(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    RatingStars(
-                        rating = (score ?: 0f) / 2f,
-                        size = 15.dp,
-                        spacing = 0.dp,
-                        onRate = { stars ->
-                            val selectedScore = (stars * 2f).coerceIn(1f, 10f)
-                            if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
-                                onScoresChange(scores - dimension)
-                            } else {
-                                onScoresChange(scores + (dimension to selectedScore))
-                            }
+        MovieReviewScoreDimensions.chunked(3).forEach { columnDimensions ->
+            Column(Modifier.weight(1f)) {
+                columnDimensions.forEach { dimension ->
+                    val score = scores[dimension]
+                    Row(
+                        Modifier.fillMaxWidth().height(32.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier.width(36.dp).fillMaxHeight(),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(dimension, color = MainText, fontSize = 13.sp)
                         }
-                    )
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight(),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            RatingStars(
+                                rating = (score ?: 0f) / 2f,
+                                size = 15.dp,
+                                spacing = 0.dp,
+                                onRate = { stars ->
+                                    val selectedScore = (stars * 2f).coerceIn(1f, 10f)
+                                    if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
+                                        onScoresChange(scores - dimension)
+                                    } else {
+                                        onScoresChange(scores + (dimension to selectedScore))
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
