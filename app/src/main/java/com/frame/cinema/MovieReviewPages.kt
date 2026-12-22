@@ -204,20 +204,6 @@ internal fun MovieReviewDetailPage(
                         ),
                         decorationBox = { inner ->
                             Box(Modifier.fillMaxWidth()) {
-                                if (textFieldValue.text.isEmpty()) {
-                                    Text(
-                                        "写下你对这部作品的整体感受……",
-                                        fontSize = 16.sp,
-                                        letterSpacing = 0.sp,
-                                        color = MutedText,
-                                        style = TextStyle.Default.copy(
-                                            fontSize = 16.sp,
-                                            lineHeight = 28.sp,
-                                            letterSpacing = 0.sp,
-                                            color = MutedText,
-                                        )
-                                    )
-                                }
                                 inner()
                             }
                         }
