@@ -1346,10 +1346,10 @@ private fun FrameNativeApp(
     fun openMovieReviewEditor(entry: MovieReviewEntry? = null) {
         movieReviewUiState.openEditor(entry)
     }
-    fun saveMovieReview(title: String, content: String) {
+    fun saveMovieReview(title: String, content: String, scoreJson: String?) {
         val isNewVideoReview = movieReviewStandaloneId == null && selectedMovieReviewId == null
         val videoId = movieReviewVideoId
-        val savedReviewId = movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content) ?: return
+        val savedReviewId = movieReviewUiState.save(repository, reviewEntries, recordVideos, movieReviewEntries, content, scoreJson) ?: return
         if (isNewVideoReview) videoId?.let(::restoreRecordCard)
         refreshMovieReview(savedReviewId)
     }
@@ -2285,20 +2285,8 @@ private fun FrameNativeApp(
                                             stateKey = movieReviewStandaloneId?.let { "standalone_$it" } ?: "video_${reviewVideo.id}",
                                             initialContent = movieReviewDraftContent,
                                             onBack = { closeMovieReviewPages() },
-                                            onSave = { content -> saveMovieReview("", content) },
+                                            onSave = { content, scoreJson -> saveMovieReview("", content, scoreJson) },
                                             onDelete = { sheet = SheetType.DELETE_MOVIE_REVIEW },
-                                            onRate = { rating ->
-                                                if (movieReviewStandaloneId != null) {
-                                                    recordMutationCoordinator.updateStandaloneReviewRating(movieReviewStandaloneId!!, rating)
-                                                    reviewEntries = reviewEntries.map { entry ->
-                                                        if (entry.id == movieReviewStandaloneId) entry.copy(rating = rating.coerceIn(0f, 5f)) else entry
-                                                    }
-                                                } else {
-                                                    repository.updateVideoRating(reviewVideo.id, rating)
-                                                    refreshVideo(reviewVideo.id)
-                                                    updateMovieReviewRatingState(reviewVideo.id, rating)
-                                                }
-                                            },
                                             onExport = {
                                                 scope.launch {
                                                     var bitmap: android.graphics.Bitmap? = null
