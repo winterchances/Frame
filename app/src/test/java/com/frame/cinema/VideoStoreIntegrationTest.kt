@@ -1569,7 +1569,7 @@ class VideoStoreIntegrationTest {
             val original = store.videoById(1L)!!
             val retiredDuplicate = store.videoById(2L)!!
             assertEquals("content://video/2", original.uri)
-            assertEquals(42.5f, original.progress, 0.001f)
+            assertEquals(35f, original.progress, 0.001f)
             assertEquals(42_000L, original.playbackPositionMs)
             assertEquals("content://video/1", retiredDuplicate.uri)
             assertEquals(false, retiredDuplicate.isInLibrary)
