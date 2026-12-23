@@ -1528,6 +1528,59 @@ class VideoStoreIntegrationTest {
         }
     }
 
+    @Test
+    fun replacingSourceAlreadyOwnedByAnotherVideoPreservesOriginalRecordIdentity() {
+        val store = VideoStore(context)
+        try {
+            store.replaceAll(
+                videos = listOf(
+                    video(1L).copy(
+                        progress = 42.5f,
+                        status = "playing",
+                        playbackPositionMs = 42_000L,
+                        isInLibrary = true
+                    ),
+                    video(2L).copy(isInLibrary = true)
+                ),
+                categories = listOf("我的最爱", "全部分类"),
+                reviews = listOf(
+                    ReviewEntry(
+                        id = 101L,
+                        videoId = 1L,
+                        content = "原视频的随记",
+                        createdAt = 100L
+                    )
+                )
+            )
+
+            val replaced = store.replaceVideoSource(
+                id = 1L,
+                uri = "content://video/2",
+                size = "200 MB",
+                originalFileName = "改名后的视频.mp4",
+                parsedName = null,
+                filenameMetadataJson = null,
+                durationMs = 120_000L,
+                thumbnailPath = null,
+                conflictingVideoId = 2L
+            )
+
+            assertTrue(replaced)
+            val original = store.videoById(1L)!!
+            val retiredDuplicate = store.videoById(2L)!!
+            assertEquals("content://video/2", original.uri)
+            assertEquals(42.5f, original.progress, 0.001f)
+            assertEquals(42_000L, original.playbackPositionMs)
+            assertEquals("content://video/1", retiredDuplicate.uri)
+            assertEquals(false, retiredDuplicate.isInLibrary)
+            assertEquals(listOf(1L), store.libraryVideos().map { it.id })
+            assertEquals("原视频的随记", store.allReviews().single().content)
+            assertEquals(1L, store.allReviews().single().videoId)
+        } finally {
+            store.close()
+        }
+    }
+
     private fun video(id: Long) = VideoItem(
         id = id,
         uri = "content://video/$id",
