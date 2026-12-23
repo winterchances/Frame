@@ -455,10 +455,20 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
         db.beginTransaction()
         return try {
-            // If the selected source is already represented by another library row,
-            // retire that row without deleting it: its own linked records remain intact.
-            // Reassign its unique URI to the old (now invalid) URI before binding the
-            // selected URI to the record whose identity and history must be preserved.
+            // The current row still owns current.uri, so the conflicting row
+            // cannot be moved there first (the UNIQUE constraint would fail).
+            // Move it to a temporary unique URI, rebind the current row, then
+            // give the retired row the now-vacant old URI. All steps are atomic.
+            if (conflictingVideo != null) {
+                val temporaryUri = "urn:frame:replace-pending:${conflictingVideo.id}:${java.util.UUID.randomUUID()}"
+                val staged = ContentValues().apply { put("uri", temporaryUri) }
+                val stagedChanged = db.update(
+                    "videos", staged, "id=?", arrayOf(conflictingVideo.id.toString())
+                )
+                if (stagedChanged != 1) return false
+            }
+            val changed = db.update("videos", values, "id=?", arrayOf(id.toString()))
+            if (changed != 1) return false
             if (conflictingVideo != null) {
                 val retired = ContentValues().apply {
                     put("uri", current.uri)
@@ -472,8 +482,6 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     "video_folder_sources", "video_id=?", arrayOf(conflictingVideo.id.toString())
                 )
             }
-            val changed = db.update("videos", values, "id=?", arrayOf(id.toString()))
-            if (changed != 1) return false
             // A folder scan source describes the old file's location and is no longer valid.
             db.delete("video_folder_sources", "video_id=?", arrayOf(id.toString()))
             db.setTransactionSuccessful()
