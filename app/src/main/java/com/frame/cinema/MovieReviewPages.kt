@@ -237,11 +237,10 @@ private fun MovieReviewBodyEditorField(
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 28.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top
     ) {
         Text(
             label,
-            modifier = Modifier.alignByBaseline(),
             fontSize = 16.sp,
             lineHeight = 28.sp,
             letterSpacing = 0.sp,
@@ -250,7 +249,7 @@ private fun MovieReviewBodyEditorField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = 28.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 28.dp),
             textStyle = TextStyle.Default.copy(
                 fontSize = 16.sp,
                 lineHeight = 28.sp,
