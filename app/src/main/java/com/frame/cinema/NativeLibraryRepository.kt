@@ -1053,11 +1053,8 @@ class NativeLibraryRepository(context: Context) {
     fun replaceVideoSource(videoId: Long, newUri: Uri): Boolean = withMutation {
         val current = store.videoById(videoId) ?: return@withMutation false
         if (sameDocumentIdentity(app.contentResolver, Uri.parse(current.uri), newUri)) return@withMutation false
-        if (store.allVideos().any {
-                it.id != videoId && sameDocumentIdentity(app.contentResolver, Uri.parse(it.uri), newUri)
-            }
-        ) {
-            throw IllegalArgumentException("这部视频已经在片库中")
+        val conflictingVideo = store.allVideos().firstOrNull {
+            it.id != videoId && sameDocumentIdentity(app.contentResolver, Uri.parse(it.uri), newUri)
         }
 
         val originalFileName = queryName(newUri).takeIf { it.isNotBlank() }
@@ -1103,7 +1100,8 @@ class NativeLibraryRepository(context: Context) {
                 parsedName = parsedName,
                 filenameMetadataJson = parsedFilename?.let { com.google.gson.Gson().toJson(it.metadata) },
                 durationMs = metadata.durationMs,
-                thumbnailPath = storedThumbnail
+                thumbnailPath = storedThumbnail,
+                conflictingVideoId = conflictingVideo?.id
             )
         } catch (error: Exception) {
             ThumbnailStore.delete(app, metadata.thumbnailPath)
