@@ -1549,6 +1549,12 @@ class VideoStoreIntegrationTest {
                         videoId = 1L,
                         content = "原视频的随记",
                         createdAt = 100L
+                    ),
+                    ReviewEntry(
+                        id = 102L,
+                        videoId = 2L,
+                        content = "新卡片的随记",
+                        createdAt = 200L
                     )
                 )
             )
@@ -1574,8 +1580,11 @@ class VideoStoreIntegrationTest {
             assertEquals("content://video/1", retiredDuplicate.uri)
             assertEquals(false, retiredDuplicate.isInLibrary)
             assertEquals(listOf(1L), store.libraryVideos().map { it.id })
-            assertEquals("原视频的随记", store.allReviews().single().content)
-            assertEquals(1L, store.allReviews().single().videoId)
+            val preservedReviews = store.allReviews().associateBy { it.id }
+            assertEquals("原视频的随记", preservedReviews.getValue(101L).content)
+            assertEquals(1L, preservedReviews.getValue(101L).videoId)
+            assertEquals("新卡片的随记", preservedReviews.getValue(102L).content)
+            assertEquals(2L, preservedReviews.getValue(102L).videoId)
         } finally {
             store.close()
         }
