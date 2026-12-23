@@ -420,10 +420,15 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         parsedName: String?,
         filenameMetadataJson: String?,
         durationMs: Long,
-        thumbnailPath: String?
+        thumbnailPath: String?,
+        conflictingVideoId: Long? = null
     ): Boolean {
         val db = writableDatabase
         val current = videoById(id) ?: return false
+        val conflictingVideo = conflictingVideoId
+            ?.takeIf { it != id }
+            ?.let(::videoById)
+        if (conflictingVideoId != null && conflictingVideo == null) return false
         val safeDuration = durationMs.coerceAtLeast(0L)
         val position = current.playbackPositionMs?.let { value ->
             if (safeDuration > 0L) value.coerceAtMost((safeDuration - 1L).coerceAtLeast(0L))
@@ -450,6 +455,23 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
         }
         db.beginTransaction()
         return try {
+            // If the selected source is already represented by another library row,
+            // retire that row without deleting it: its own linked records remain intact.
+            // Reassign its unique URI to the old (now invalid) URI before binding the
+            // selected URI to the record whose identity and history must be preserved.
+            if (conflictingVideo != null) {
+                val retired = ContentValues().apply {
+                    put("uri", current.uri)
+                    put("is_in_library", 0)
+                }
+                val retiredChanged = db.update(
+                    "videos", retired, "id=?", arrayOf(conflictingVideo.id.toString())
+                )
+                if (retiredChanged != 1) return false
+                db.delete(
+                    "video_folder_sources", "video_id=?", arrayOf(conflictingVideo.id.toString())
+                )
+            }
             val changed = db.update("videos", values, "id=?", arrayOf(id.toString()))
             if (changed != 1) return false
             // A folder scan source describes the old file's location and is no longer valid.
