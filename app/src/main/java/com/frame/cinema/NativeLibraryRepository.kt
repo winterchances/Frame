@@ -1471,23 +1471,83 @@ class NativeLibraryRepository(context: Context) {
         val item = store.videoById(id) ?: return@withMutation false
         val source = store.videoFolderSource(id) ?: return@withMutation false
         val treeUri = Uri.parse(source.treeUri)
-        val hasWritePermission = app.contentResolver.persistedUriPermissions.any {
-            it.uri == treeUri && it.isWritePermission
+        val permission = app.contentResolver.persistedUriPermissions.firstOrNull {
+            it.uri == treeUri
         }
-        if (!hasWritePermission) return@withMutation false
+        if (permission?.isWritePermission != true) {
+            Log.w(
+                "Frame",
+                "Folder video delete denied: missing persisted write grant, " +
+                    "videoId=$id, authority=${treeUri.authority}"
+            )
+            return@withMutation false
+        }
+
+        val storedSegments = source.relativePath.split('/').filter { it.isNotBlank() }
+        var stage = "open_tree"
         runCatching {
-            var directory = DocumentFile.fromTreeUri(app, treeUri) ?: return@runCatching false
-            val storedSegments = source.relativePath.split('/').filter { it.isNotBlank() }
-            val pathSegments = if (storedSegments.firstOrNull() == directory.name) storedSegments.drop(1) else storedSegments
-            pathSegments.forEach { segment ->
-                directory = directory.findFile(segment) ?: return@runCatching false
+            var directory = DocumentFile.fromTreeUri(app, treeUri)
+                ?: run {
+                    Log.w("Frame", "Folder video delete failed at $stage: tree root unavailable, videoId=$id")
+                    return@runCatching false
+                }
+            val pathSegments = if (storedSegments.firstOrNull() == directory.name) {
+                storedSegments.drop(1)
+            } else {
+                storedSegments
             }
+
+            for (segment in pathSegments) {
+                stage = "resolve_parent"
+                val next = directory.findFile(segment)
+                if (next == null || !next.isDirectory) {
+                    Log.w(
+                        "Frame",
+                        "Folder video delete failed at $stage: directory not found, " +
+                            "videoId=$id, depth=${pathSegments.indexOf(segment) + 1}"
+                    )
+                    return@runCatching false
+                }
+                directory = next
+            }
+
+            stage = "list_target_directory"
+            val children = directory.listFiles()
             val targetUri = Uri.parse(item.uri)
-            val target = directory.listFiles().firstOrNull { sameDocument(it.uri, targetUri) }
-                ?: return@runCatching false
-            target.delete()
-        }.onFailure {
-            Log.e("Frame", "Unable to delete video through its selected folder", it)
+            stage = "match_target_document"
+            val target = children.firstOrNull { child ->
+                !child.isDirectory &&
+                    sameDocumentIdentity(app.contentResolver, child.uri, targetUri)
+            }
+            if (target == null) {
+                Log.w(
+                    "Frame",
+                    "Folder video delete failed at $stage: target URI not found, " +
+                        "videoId=$id, childCount=${children.size}, " +
+                        "targetAuthority=${targetUri.authority}, treeAuthority=${treeUri.authority}"
+                )
+                return@runCatching false
+            }
+
+            stage = "delete_target"
+            val deleted = target.delete()
+            if (!deleted) {
+                Log.w(
+                    "Frame",
+                    "Folder video delete failed at $stage: provider returned false, " +
+                        "videoId=$id, targetAuthority=${target.uri.authority}"
+                )
+            } else {
+                Log.i("Frame", "Folder video deleted through selected tree, videoId=$id")
+            }
+            deleted
+        }.onFailure { error ->
+            Log.e(
+                "Frame",
+                "Folder video delete failed at $stage, videoId=$id, " +
+                    "treeAuthority=${treeUri.authority}, pathDepth=${storedSegments.size}",
+                error
+            )
         }.getOrDefault(false)
     }
 
