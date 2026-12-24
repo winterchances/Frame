@@ -54,7 +54,6 @@ internal fun VideoRecordCard(
     recordGroupVideos: List<VideoItem>,
     recordFolderSources: Map<Long, VideoFolderSource>,
     movieReviewCount: Int,
-    movieReviewScore: Float?,
     movieReviewScoreJson: String?,
     isExporting: Boolean,
     onRateVideo: (VideoItem, Float) -> Unit,
@@ -288,25 +287,22 @@ private fun MovieReviewCardScore(scoreJson: String?) {
             }
         }
         MovieReviewScoreDimensions.chunked(3).forEach { rowDimensions ->
-            val ratedDimensions = rowDimensions.mapNotNull { dimension ->
-                scores[dimension]?.let { dimension to it }
-            }
-            if (ratedDimensions.isNotEmpty()) {
+            if (rowDimensions.any { scores[it] != null }) {
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ratedDimensions.forEachIndexed { index, (dimension, score) ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "$dimension ${if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)}",
-                                color = MutedText,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
-                            if (index < ratedDimensions.lastIndex) {
-                                Text("·", color = MutedText, fontSize = 10.sp)
+                    rowDimensions.forEachIndexed { index, dimension ->
+                        Box(Modifier.weight(1f)) {
+                            scores[dimension]?.let { score ->
+                                val hasLaterScore = rowDimensions.drop(index + 1)
+                                    .any { scores[it] != null }
+                                Text(
+                                    "$dimension ${if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)}${if (hasLaterScore) "·" else ""}",
+                                    color = MutedText,
+                                    fontSize = 10.sp,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
