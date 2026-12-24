@@ -167,7 +167,6 @@ internal fun VideoRecordCard(
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             modifier = Modifier.noRippleClickable { onOpenMovieReviews(video) }
                         )
-                        }
                     }
                 }
             }
@@ -454,7 +453,6 @@ internal fun StandaloneRecordCard(
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                         modifier = Modifier.noRippleClickable { onOpenStandaloneMovieReview(entry) }
                     )
-                    }
                 }
             }
         }
