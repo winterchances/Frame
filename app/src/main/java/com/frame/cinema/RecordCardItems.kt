@@ -262,6 +262,7 @@ internal fun VideoRecordCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MovieReviewCardScore(scoreJson: String?) {
     val scores = parseMovieReviewScores(scoreJson)
