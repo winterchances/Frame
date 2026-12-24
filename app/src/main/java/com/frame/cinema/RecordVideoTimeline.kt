@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -81,10 +82,11 @@ internal fun RecordVideoTimeline(
                 val entryHighlight = entry.id == highlightedEntryId
                 val entryTextColor = if (entryHighlight) highlightedTextColor else MainText.copy(alpha = 0.78f)
                 val timelineAccent = ActiveAccent
+                val dateRowCenterY = with(LocalDensity.current) { 1.dp.toPx() + 7.sp.toPx() }
                 Row(
                     Modifier.fillMaxWidth().drawBehind {
                         val axisX = 7.dp.toPx()
-                        val dotCenterY = 8.dp.toPx()
+                        val dotCenterY = dateRowCenterY
                         val lineWidth = 0.8.dp.toPx()
                         val lineColor = timelineAccent.copy(alpha = 0.32f)
                         val dotColor = timelineAccent.copy(alpha = 0.48f)
