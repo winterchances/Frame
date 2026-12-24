@@ -71,11 +71,11 @@ internal fun StandaloneRecordTimeline(
         Column(Modifier.fillMaxWidth()) {
             timelineEntries.forEachIndexed { index, timelineEntry ->
                 val timelineAccent = ActiveAccent
-                var dateRowCenterY by remember(timelineEntry.id) { mutableFloatStateOf(0f) }
+                val dateRowCenterY = remember(timelineEntry.id) { mutableFloatStateOf(0f) }
                 Row(
                     Modifier.fillMaxWidth().drawBehind {
                         val axisX = 7.dp.toPx()
-                        val dotCenterY = dateRowCenterY
+                        val dotCenterY = dateRowCenterY.floatValue
                         val lineWidth = 0.8.dp.toPx()
                         val lineColor = timelineAccent.copy(alpha = 0.32f)
                         val dotColor = timelineAccent.copy(alpha = 0.48f)
@@ -123,7 +123,7 @@ internal fun StandaloneRecordTimeline(
                             lineHeight = 14.sp,
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             modifier = Modifier.onGloballyPositioned { coordinates ->
-                                dateRowCenterY = coordinates.positionInParent().y + coordinates.size.height / 2f
+                                dateRowCenterY.floatValue = coordinates.positionInParent().y + coordinates.size.height / 2f
                             }
                         )
                         Text(
