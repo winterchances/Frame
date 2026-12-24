@@ -85,11 +85,11 @@ internal fun RecordVideoTimeline(
                 val entryHighlight = entry.id == highlightedEntryId
                 val entryTextColor = if (entryHighlight) highlightedTextColor else MainText.copy(alpha = 0.78f)
                 val timelineAccent = ActiveAccent
-                var dateRowCenterY by remember(entry.id) { mutableFloatStateOf(0f) }
+                val dateRowCenterY = remember(entry.id) { mutableFloatStateOf(0f) }
                 Row(
                     Modifier.fillMaxWidth().drawBehind {
                         val axisX = 7.dp.toPx()
-                        val dotCenterY = dateRowCenterY
+                        val dotCenterY = dateRowCenterY.floatValue
                         val lineWidth = 0.8.dp.toPx()
                         val lineColor = timelineAccent.copy(alpha = 0.32f)
                         val dotColor = timelineAccent.copy(alpha = 0.48f)
@@ -129,7 +129,7 @@ internal fun RecordVideoTimeline(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier.onGloballyPositioned { coordinates ->
-                                dateRowCenterY = coordinates.positionInParent().y + coordinates.size.height / 2f
+                                dateRowCenterY.floatValue = coordinates.positionInParent().y + coordinates.size.height / 2f
                             }
                         ) {
                             Text(
