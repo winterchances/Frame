@@ -289,23 +289,27 @@ private fun MovieReviewCardScore(scoreJson: String?) {
                 )
             }
         }
-        androidx.compose.foundation.layout.FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
-            maxItemsInEachRow = 6
-        ) {
-            MovieReviewScoreDimensions.forEach { dimension ->
-                scores[dimension]?.let { score ->
-                    Text(
-                        "$dimension ${if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)}",
-                        color = MutedText,
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            MovieReviewScoreDimensions.chunked(3).forEach { rowDimensions ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    rowDimensions.forEach { dimension ->
+                        Box(modifier = Modifier.weight(1f)) {
+                            scores[dimension]?.let { score ->
+                                Text(
+                                    "$dimension ${if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)}",
+                                    color = MutedText,
+                                    fontSize = 10.sp,
+                                    lineHeight = 12.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
