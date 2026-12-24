@@ -114,7 +114,8 @@ internal fun VideoRecordCard(
                         .then(if (video.fileDeleted) Modifier else Modifier.noRippleClickable { onPlayVideo(video) })
                 ) { Thumbnail(video, Modifier.fillMaxSize()) }
                 Column(
-                    Modifier.weight(1f).heightIn(min = 106.dp)
+                    Modifier.weight(1f).heightIn(min = 106.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     VideoCardTitle(
                         recordTitle,
@@ -129,20 +130,18 @@ internal fun VideoRecordCard(
                         maxLines = 1,
                         showEnglish = true
                     )
-                    Column(Modifier.weight(1f)) {
-                        if (movieReviewCount > 0) {
-                            MovieReviewCardScore(movieReviewScoreJson)
-                        } else if (ratingVideo.rating > 0f) {
-                            RatingStars(
-                                ratingVideo.rating,
-                                14.dp,
-                                onRate = { onRateVideo(ratingVideo, it) },
-                                spacing = 1.dp,
-                                modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
-                            )
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (movieReviewCount > 0) {
+                        MovieReviewCardScore(movieReviewScoreJson)
+                    } else if (ratingVideo.rating > 0f) {
+                        RatingStars(
+                            ratingVideo.rating,
+                            14.dp,
+                            onRate = { onRateVideo(ratingVideo, it) },
+                            spacing = 1.dp,
+                            modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
                             color = MutedText,
@@ -269,47 +268,58 @@ private fun MovieReviewCardScore(scoreJson: String?) {
     val averageScore = movieReviewAverageScore(scoreJson)
     if (averageScore == null && scores.isEmpty()) return
 
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val ratedDimensions = scores.keys.sortedBy { dimension ->
+        val index = MovieReviewScoreDimensions.indexOf(dimension)
+        if (index >= 0) index else Int.MAX_VALUE
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (averageScore != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     FrameStarFilledIcon,
                     contentDescription = null,
                     tint = ActiveAccent,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(19.dp)
                 )
                 Text(
                     formatMovieReviewScore(averageScore),
                     color = ActiveAccent,
-                    fontSize = 15.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 19.sp,
+                    lineHeight = 22.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                    modifier = Modifier.padding(start = 3.dp),
+                    modifier = Modifier.padding(start = 4.dp),
                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                 )
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            MovieReviewScoreDimensions.chunked(3).forEach { rowDimensions ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    rowDimensions.forEach { dimension ->
-                        Box(modifier = Modifier.weight(1f)) {
-                            scores[dimension]?.let { score ->
-                                Text(
-                                    "$dimension ${if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)}",
-                                    color = MutedText,
-                                    fontSize = 10.sp,
-                                    lineHeight = 12.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                                )
-                            }
-                        }
-                    }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            ratedDimensions.forEach { dimension ->
+                val score = scores[dimension] ?: return@forEach
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        dimension,
+                        color = MutedText,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
+                    Text(
+                        if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
+                        color = MutedText,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(start = 3.dp),
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                    )
                 }
             }
         }
@@ -391,7 +401,8 @@ internal fun StandaloneRecordCard(
                 }
             }
             Column(
-                Modifier.weight(1f).heightIn(min = 106.dp)
+                Modifier.weight(1f).heightIn(min = 106.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
                 VideoCardTitle(
                     standaloneTitle,
@@ -406,20 +417,18 @@ internal fun StandaloneRecordCard(
                     maxLines = 1,
                     showEnglish = true
                 )
-                Column(Modifier.weight(1f)) {
-                    if (standaloneMovieReview != null) {
-                        MovieReviewCardScore(standaloneMovieReview.scoreJson)
-                    } else if (entry.rating > 0f) {
-                        RatingStars(
-                            entry.rating,
-                            14.dp,
-                            onRate = null,
-                            spacing = 1.dp,
-                            modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                if (standaloneMovieReview != null) {
+                    MovieReviewCardScore(standaloneMovieReview.scoreJson)
+                } else if (entry.rating > 0f) {
+                    RatingStars(
+                        entry.rating,
+                        14.dp,
+                        onRate = null,
+                        spacing = 1.dp,
+                        modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
                         color = MutedText,
