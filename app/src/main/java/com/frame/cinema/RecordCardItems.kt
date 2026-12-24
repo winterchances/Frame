@@ -312,6 +312,8 @@ private fun MovieReviewCardScore(scoreJson: String?) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
 internal fun StandaloneRecordCard(
     entry: ReviewEntry,
     expanded: Boolean,
