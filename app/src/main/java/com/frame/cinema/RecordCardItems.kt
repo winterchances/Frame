@@ -55,6 +55,7 @@ internal fun VideoRecordCard(
     recordFolderSources: Map<Long, VideoFolderSource>,
     movieReviewCount: Int,
     movieReviewScore: Float?,
+    movieReviewScoreJson: String?,
     isExporting: Boolean,
     onRateVideo: (VideoItem, Float) -> Unit,
     onOpenMovieReviews: (VideoItem) -> Unit,
@@ -131,24 +132,7 @@ internal fun VideoRecordCard(
                     )
                     Spacer(Modifier.weight(1f))
                     if (movieReviewCount > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RatingStars(
-                                rating = (movieReviewScore ?: 0f) / 2f,
-                                size = 14.dp,
-                                spacing = 1.dp,
-                                modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() },
-                                continuousFill = true
-                            )
-                            if (movieReviewScore != null) {
-                                Text(
-                                    formatMovieReviewScore(movieReviewScore),
-                                    color = ActiveAccent,
-                                    fontSize = 14.sp,
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                                    modifier = Modifier.padding(start = 3.dp)
-                                )
-                            }
-                        }
+                        MovieReviewCardScore(movieReviewScoreJson)
                     } else {
                         RatingStars(
                             ratingVideo.rating,
@@ -187,7 +171,6 @@ internal fun VideoRecordCard(
                             modifier = Modifier.noRippleClickable { onOpenMovieReviews(video) }
                         )
                     }
-                    Spacer(Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -277,6 +260,59 @@ internal fun VideoRecordCard(
             onPlayEpisode = onPlayVideo,
             onSeekToTimestamp = onSeekToTimestamp
         )
+    }
+}
+
+@Composable
+private fun MovieReviewCardScore(scoreJson: String?) {
+    val scores = parseMovieReviewScores(scoreJson)
+    val averageScore = movieReviewAverageScore(scoreJson)
+    if (averageScore == null && scores.isEmpty()) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        if (averageScore != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "★",
+                    color = ActiveAccent,
+                    fontSize = 14.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
+                )
+                Text(
+                    formatMovieReviewScore(averageScore),
+                    color = ActiveAccent,
+                    fontSize = 14.sp,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                    modifier = Modifier.padding(start = 3.dp)
+                )
+            }
+        }
+        MovieReviewScoreDimensions.chunked(3).forEach { rowDimensions ->
+            val ratedDimensions = rowDimensions.mapNotNull { dimension ->
+                scores[dimension]?.let { dimension to it }
+            }
+            if (ratedDimensions.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ratedDimensions.forEachIndexed { index, (dimension, score) ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "$dimension ${if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)}",
+                                color = MutedText,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                            if (index < ratedDimensions.lastIndex) {
+                                Text("·", color = MutedText, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -370,25 +406,7 @@ internal fun StandaloneRecordCard(
                 )
                 Spacer(Modifier.weight(1f))
                 if (standaloneMovieReview != null) {
-                    val movieReviewScore = movieReviewAverageScore(standaloneMovieReview.scoreJson)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RatingStars(
-                            rating = (movieReviewScore ?: 0f) / 2f,
-                            size = 14.dp,
-                            spacing = 1.dp,
-                            modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() },
-                            continuousFill = true
-                        )
-                        if (movieReviewScore != null) {
-                            Text(
-                                formatMovieReviewScore(movieReviewScore),
-                                color = ActiveAccent,
-                                fontSize = 14.sp,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                                modifier = Modifier.padding(start = 3.dp)
-                            )
-                        }
-                    }
+                    MovieReviewCardScore(standaloneMovieReview.scoreJson)
                 } else {
                     RatingStars(
                         entry.rating,
@@ -427,7 +445,6 @@ internal fun StandaloneRecordCard(
                         modifier = Modifier.noRippleClickable { onOpenStandaloneMovieReview(entry) }
                     )
                 }
-                Spacer(Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(16.dp))
