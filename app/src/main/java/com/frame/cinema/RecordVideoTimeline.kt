@@ -23,8 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
@@ -82,7 +85,7 @@ internal fun RecordVideoTimeline(
                 val entryHighlight = entry.id == highlightedEntryId
                 val entryTextColor = if (entryHighlight) highlightedTextColor else MainText.copy(alpha = 0.78f)
                 val timelineAccent = ActiveAccent
-                val dateRowCenterY = with(LocalDensity.current) { 1.dp.toPx() + 7.sp.toPx() }
+                var dateRowCenterY by remember(entry.id) { mutableFloatStateOf(0f) }
                 Row(
                     Modifier.fillMaxWidth().drawBehind {
                         val axisX = 7.dp.toPx()
@@ -124,7 +127,10 @@ internal fun RecordVideoTimeline(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                dateRowCenterY = coordinates.positionInParent().y + coordinates.size.height / 2f
+                            }
                         ) {
                             Text(
                                 SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
