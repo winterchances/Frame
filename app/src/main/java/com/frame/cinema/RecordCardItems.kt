@@ -114,8 +114,7 @@ internal fun VideoRecordCard(
                         .then(if (video.fileDeleted) Modifier else Modifier.noRippleClickable { onPlayVideo(video) })
                 ) { Thumbnail(video, Modifier.fillMaxSize()) }
                 Column(
-                    Modifier.weight(1f).heightIn(min = 106.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                    Modifier.weight(1f).heightIn(min = 106.dp)
                 ) {
                     VideoCardTitle(
                         recordTitle,
@@ -130,7 +129,7 @@ internal fun VideoRecordCard(
                         maxLines = 1,
                         showEnglish = true
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceBetween) {
                         if (movieReviewCount > 0) {
                             MovieReviewCardScore(movieReviewScoreJson)
                         } else {
@@ -269,20 +268,20 @@ private fun MovieReviewCardScore(scoreJson: String?) {
     val averageScore = movieReviewAverageScore(scoreJson)
     if (averageScore == null && scores.isEmpty()) return
 
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (averageScore != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     FrameStarFilledIcon,
                     contentDescription = null,
                     tint = ActiveAccent,
-                    modifier = Modifier.size(12.dp)
+                    modifier = Modifier.size(16.dp)
                 )
                 Text(
                     formatMovieReviewScore(averageScore),
                     color = ActiveAccent,
-                    fontSize = 12.sp,
-                    lineHeight = 13.sp,
+                    fontSize = 15.sp,
+                    lineHeight = 18.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
                     modifier = Modifier.padding(start = 3.dp),
                     style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -391,8 +390,7 @@ internal fun StandaloneRecordCard(
                 }
             }
             Column(
-                Modifier.weight(1f).heightIn(min = 106.dp),
-                verticalArrangement = Arrangement.SpaceBetween
+                Modifier.weight(1f).heightIn(min = 106.dp)
             ) {
                 VideoCardTitle(
                     standaloneTitle,
@@ -407,7 +405,7 @@ internal fun StandaloneRecordCard(
                     maxLines = 1,
                     showEnglish = true
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceBetween) {
                     if (standaloneMovieReview != null) {
                         MovieReviewCardScore(standaloneMovieReview.scoreJson)
                     } else {
