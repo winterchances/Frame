@@ -129,10 +129,10 @@ internal fun VideoRecordCard(
                         maxLines = 1,
                         showEnglish = true
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceBetween) {
+                    Column(Modifier.weight(1f)) {
                         if (movieReviewCount > 0) {
                             MovieReviewCardScore(movieReviewScoreJson)
-                        } else {
+                        } else if (ratingVideo.rating > 0f) {
                             RatingStars(
                                 ratingVideo.rating,
                                 14.dp,
@@ -141,6 +141,7 @@ internal fun VideoRecordCard(
                                 modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
                             )
                         }
+                        Spacer(Modifier.weight(1f))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
@@ -405,10 +406,10 @@ internal fun StandaloneRecordCard(
                     maxLines = 1,
                     showEnglish = true
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
                     if (standaloneMovieReview != null) {
                         MovieReviewCardScore(standaloneMovieReview.scoreJson)
-                    } else {
+                    } else if (entry.rating > 0f) {
                         RatingStars(
                             entry.rating,
                             14.dp,
@@ -417,6 +418,7 @@ internal fun StandaloneRecordCard(
                             modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
                         )
                     }
+                    Spacer(Modifier.weight(1f))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
