@@ -21,8 +21,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
@@ -67,7 +71,7 @@ internal fun StandaloneRecordTimeline(
         Column(Modifier.fillMaxWidth()) {
             timelineEntries.forEachIndexed { index, timelineEntry ->
                 val timelineAccent = ActiveAccent
-                val dateRowCenterY = with(LocalDensity.current) { 1.dp.toPx() + 7.sp.toPx() }
+                var dateRowCenterY by remember(timelineEntry.id) { mutableFloatStateOf(0f) }
                 Row(
                     Modifier.fillMaxWidth().drawBehind {
                         val axisX = 7.dp.toPx()
@@ -117,7 +121,10 @@ internal fun StandaloneRecordTimeline(
                             color = MutedText.copy(alpha = 0.8f),
                             fontSize = 10.sp,
                             lineHeight = 14.sp,
-                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+                            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
+                            modifier = Modifier.onGloballyPositioned { coordinates ->
+                                dateRowCenterY = coordinates.positionInParent().y + coordinates.size.height / 2f
+                            }
                         )
                         Text(
                             timelineEntry.content,
