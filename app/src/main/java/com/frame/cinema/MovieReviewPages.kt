@@ -271,7 +271,7 @@ private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
         horizontalAlignment = Alignment.Start
     ) {
         Box(
-            Modifier.fillMaxWidth().defaultMinSize(minHeight = 56.dp),
+            Modifier.fillMaxWidth().height(56.dp),
             contentAlignment = Alignment.CenterStart
         ) {
             VideoCardTitle(
@@ -291,7 +291,10 @@ private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
         }
         Spacer(Modifier.height(3.dp))
         val averageScore = movieReviewAverageScore(scoreJson)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().height(22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             RatingStars(
                 rating = (averageScore ?: 0f) / 2f,
                 size = 14.dp,
