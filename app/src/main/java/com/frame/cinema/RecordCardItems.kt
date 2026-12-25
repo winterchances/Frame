@@ -378,7 +378,7 @@ internal fun StandaloneRecordCard(
                 } else {
                     RatingStars(
                         0f,
-                        14.dp,
+                        17.dp,
                         onRate = null,
                         spacing = 2.dp,
                         modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
