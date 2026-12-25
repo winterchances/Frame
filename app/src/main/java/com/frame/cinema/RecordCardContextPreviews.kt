@@ -261,7 +261,7 @@ internal fun RecordCardContextPreview(
                 )
                 if (movieReviewCount > 0) {
                     MovieReviewCardScore(movieReviewScoreJson)
-                } else if (video.rating > 0f) {
+                } else {
                     RatingStars(video.rating, 14.dp, onRate = {}, spacing = 2.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -406,7 +406,7 @@ internal fun StandaloneRecordCardContextPreview(
                 )
                 if (movieReviewScoreJson != null) {
                     MovieReviewCardScore(movieReviewScoreJson)
-                } else if (entry.rating > 0f) {
+                } else {
                     RatingStars(entry.rating, 14.dp, onRate = null, spacing = 2.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
