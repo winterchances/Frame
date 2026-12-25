@@ -200,8 +200,6 @@ internal fun buildRecordsPageData(
             val bVideo = b.first
             val aReview = a.second
             val bReview = b.second
-            val aRating = itemRating(aVideo, aReview)
-            val bRating = itemRating(bVideo, bReview)
             val directed = if (sortMode == RecordSortMode.RECORD_TIME) {
                 val aHasRecords = itemHasRecords(aVideo, aReview)
                 val bHasRecords = itemHasRecords(bVideo, bReview)
