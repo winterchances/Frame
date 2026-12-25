@@ -69,7 +69,7 @@ internal fun RecordsPage(
     onCreateSeries: (String, String, List<VideoItem>) -> Unit,
     onCreateStandalone: (Long) -> Unit,
     onEdit: (ReviewEntry) -> Unit,
-    onOpenMovieReviews: (VideoItem) -> Unit,
+    onOpenMovieReviews: (VideoItem, String) -> Unit,
     onOpenStandaloneMovieReview: (ReviewEntry) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onLongRecordCard: (VideoItem, String, androidx.compose.ui.geometry.Rect, androidx.compose.ui.geometry.Rect, Boolean, List<VideoItem>) -> Unit,
@@ -385,7 +385,7 @@ internal fun RecordsPage(
                                 movieReviewCount = movieReviewCountsByRecordCard[video.id] ?: movieReviewCounts[video.id] ?: 0,
                                 movieReviewScoreJson = movieReviewScoreJson,
                                 isExporting = exportingReviewVideoId != null,
-                                onOpenMovieReviews = { onOpenMovieReviews(movieReviewVideo) },
+                                onOpenMovieReviews = { onOpenMovieReviews(movieReviewVideo, recordTitlesByCardId[video.id] ?: video.name) },
                                 onPlayVideo = onPlayVideo,
                                 onCreate = onCreate,
                                 onCreateSeries = {
