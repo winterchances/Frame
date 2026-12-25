@@ -2993,8 +2993,11 @@ private fun FrameNativeApp(
                         } else {
                             RecordCardContextPreview(
                                 video = video,
-                                entries = reviewEntries.filter { it.videoId == video.id }.sortedByDescending { it.createdAt },
-                                movieReviewCount = movieReviewEntries.count { it.videoId == video.id },
+                                recordTitle = recordTitlesByCardId[video.id] ?: video.name,
+                                groupVideos = contextMenuGroupVideos,
+                                entries = reviewEntries.filter { entry -> contextMenuGroupVideos.any { it.id == entry.videoId } }
+                                    .sortedByDescending { it.createdAt },
+                                movieReviewCount = movieReviewEntries.count { review -> contextMenuGroupVideos.any { it.id == review.videoId } },
                                 movieReviewScoreJson = movieReviewEntries
                                     .filter { it.videoId == video.id }
                                     .maxByOrNull { it.updatedAt }?.scoreJson,
