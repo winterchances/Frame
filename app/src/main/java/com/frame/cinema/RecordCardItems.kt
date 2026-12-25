@@ -121,11 +121,11 @@ internal fun VideoRecordCard(
                         recordTitle,
                         modifier = Modifier.fillMaxWidth(),
                         fontWeight = FontWeight.Medium,
-                        fontSize = 17.sp,
+                        fontSize = 16.sp,
                         color = if (displayVideoName(recordTitle) == "未命名") MutedText else MainText,
-                        englishFontSize = 14.sp,
+                        englishFontSize = 13.sp,
                         englishColor = MutedText,
-                        lineHeight = 22.sp,
+                        lineHeight = 21.sp,
                         englishSpacing = 2.dp,
                         maxLines = 1,
                         showEnglish = true
@@ -260,15 +260,15 @@ internal fun MovieReviewCardScore(scoreJson: String?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         RatingStars(
             rating = ((averageScore ?: 0f) / 2f).coerceIn(0f, 5f),
-            size = 17.dp,
+            size = 16.dp,
             spacing = 2.dp
         )
         if (averageScore != null) {
             Text(
                 formatMovieReviewScore(averageScore),
                 color = ActiveAccent,
-                fontSize = 17.sp,
-                lineHeight = 20.sp,
+                fontSize = 16.sp,
+                lineHeight = 19.sp,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
                 modifier = Modifier.padding(start = 5.dp),
                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -358,9 +358,9 @@ internal fun StandaloneRecordCard(
                     standaloneTitle,
                     modifier = Modifier.fillMaxWidth(),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 17.sp,
+                    fontSize = 16.sp,
                     color = if (entry.title.isBlank()) MutedText else MainText,
-                    englishFontSize = 14.sp,
+                    englishFontSize = 13.sp,
                     englishColor = MutedText,
                     lineHeight = 22.sp,
                     englishSpacing = 2.dp,
