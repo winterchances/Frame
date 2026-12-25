@@ -72,6 +72,35 @@ class RecordSearchAndSortingTest {
     }
 
     @Test
+    fun recordSearchExcludesHiddenStandaloneCardsAndEntireHiddenWorks() {
+        val firstEpisode = video(1L).copy(name = "作品 EP1")
+        val secondEpisode = video(2L).copy(name = "作品 EP2")
+        val visibleVideo = video(3L)
+        val entries = listOf(
+            ReviewEntry(id = 11L, videoId = 2L, content = "作品记录", createdAt = 11L),
+            ReviewEntry(id = 22L, videoId = 3L, content = "可见记录", createdAt = 22L),
+            ReviewEntry(id = 33L, videoId = null, content = "独立记录", title = "独立", createdAt = 33L),
+            ReviewEntry(id = 44L, videoId = null, content = "合集记录", title = "作品", createdAt = 44L, seriesKey = "work:hidden")
+        )
+        val matches = findMatchingRecordReviews(
+            query = "记录",
+            entries = entries,
+            videoForEntry = { entry -> listOf(firstEpisode, secondEpisode, visibleVideo).firstOrNull { it.id == entry.videoId } },
+            contentForEntry = { it.content },
+            titleForEntry = { it.title },
+            matchesVideoName = ::matchesVideoLibrarySearch,
+            hiddenStandaloneReviewIds = setOf(33L),
+            hiddenVideoIds = setOf(1L),
+            hiddenWorkIdentityKeys = setOf("work:hidden"),
+            workIdentityKeyForVideo = { video ->
+                if (video.id == 1L || video.id == 2L) "work:hidden" else null
+            }
+        )
+
+        assertEquals(listOf(22L), matches.map { it.id })
+    }
+
+    @Test
     fun backupRoundTripsHiddenRecordCardIds() {
         val backup = LibraryBackup(
             videos = listOf(video(1L)),
