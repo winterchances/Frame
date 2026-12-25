@@ -32,7 +32,17 @@ internal fun sortRecordItemsByDisplayTitle(
         item.first?.let { seriesTitlesByCardId[it.id] ?: it.name }
             ?: item.second?.title.orEmpty()
     val comparison = compareNaturalVideoNames(title(first), title(second))
-    if (sortDirection == SortDirection.ASCENDING) comparison else -comparison
+    if (comparison != 0) {
+        if (sortDirection == SortDirection.ASCENDING) comparison else -comparison
+    } else {
+        val firstAddedAt = first.first?.addedAt ?: first.second?.createdAt ?: 0L
+        val secondAddedAt = second.first?.addedAt ?: second.second?.createdAt ?: 0L
+        val addedComparison = firstAddedAt.compareTo(secondAddedAt)
+        val tieComparison = if (addedComparison != 0) addedComparison
+            else (first.first?.id ?: first.second?.id ?: 0L)
+                .compareTo(second.first?.id ?: second.second?.id ?: 0L)
+        if (sortDirection == SortDirection.ASCENDING) tieComparison else -tieComparison
+    }
 }
 
 internal fun buildRecordsPageData(
@@ -129,7 +139,8 @@ internal fun buildRecordsPageData(
         }
         if (directed != 0) directed else {
             val addedComparison = a.addedAt.compareTo(b.addedAt)
-            if (addedComparison != 0) addedComparison else a.id.compareTo(b.id)
+            val tieComparison = if (addedComparison != 0) addedComparison else a.id.compareTo(b.id)
+            if (sortDirection == SortDirection.ASCENDING) tieComparison else -tieComparison
         }
     }
 
@@ -258,7 +269,9 @@ internal fun buildRecordsPageData(
             }
             if (directed != 0) directed else {
                 val tie = itemAddedTime(aVideo, aReview).compareTo(itemAddedTime(bVideo, bReview))
-                if (tie != 0) tie else itemId(aVideo, aReview).compareTo(itemId(bVideo, bReview))
+                val tieComparison = if (tie != 0) tie
+                    else itemId(aVideo, aReview).compareTo(itemId(bVideo, bReview))
+                if (sortDirection == SortDirection.ASCENDING) tieComparison else -tieComparison
             }
         }
 
