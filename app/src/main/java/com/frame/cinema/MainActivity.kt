@@ -677,6 +677,7 @@ private fun FrameNativeApp(
     var contextMenuStandaloneEntry by recordContextMenuUiState.standaloneEntry
     var contextMenuVideo by remember { mutableStateOf<VideoItem?>(null) }
     var contextMenuGroupVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var contextMenuRecordTitle by remember { mutableStateOf("") }
     var contextMenuDetailNavigationItems by remember { mutableStateOf<List<LibraryDisplayItem>>(emptyList()) }
     var contextMenuFromRecords by remember { mutableStateOf(false) }
     var contextMenuFromSearchResults by remember { mutableStateOf(false) }
@@ -2234,13 +2235,14 @@ private fun FrameNativeApp(
                                         onOpenMovieReviews = { video -> openMovieReviewList(video) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
-                                        onLongRecordCard = { video, bounds, videoBounds, expanded, groupVideos ->
+                                        onLongRecordCard = { video, recordTitle, bounds, videoBounds, expanded, groupVideos ->
                                             selected = video
                                             pendingStandaloneRenameId = null
                                             contextMenuStandaloneEntry = null
                                             contextMenuFromRecords = true
                                             contextMenuFromSearchResults = false
                                             contextMenuGroupVideos = groupVideos
+                                            contextMenuRecordTitle = recordTitle
                                             contextMenuRecordExpanded = expanded
                                             contextMenuRecordVideoBounds = videoBounds
                                             contextMenuVideo = video
@@ -2993,7 +2995,7 @@ private fun FrameNativeApp(
                         } else {
                             RecordCardContextPreview(
                                 video = video,
-                                recordTitle = recordTitlesByCardId[video.id] ?: video.name,
+                                recordTitle = contextMenuRecordTitle.ifBlank { video.name },
                                 groupVideos = contextMenuGroupVideos,
                                 entries = reviewEntries.filter { entry -> contextMenuGroupVideos.any { it.id == entry.videoId } }
                                     .sortedByDescending { it.createdAt },
