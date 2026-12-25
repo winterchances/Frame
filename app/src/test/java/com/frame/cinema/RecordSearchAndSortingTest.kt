@@ -98,6 +98,22 @@ class RecordSearchAndSortingTest {
         )
 
         assertEquals(listOf(22L), matches.map { it.id })
+
+        val hiddenUnreviewedEpisode = video(4L)
+        val visibleUnreviewedVideo = video(5L)
+        val unreviewed = findMatchingUnreviewedRecordVideos(
+            query = "影片",
+            videos = listOf(hiddenUnreviewedEpisode, visibleUnreviewedVideo),
+            entries = entries,
+            videoIdForEntry = { it.videoId },
+            matchesVideoName = ::matchesVideoLibrarySearch,
+            hiddenVideoIds = setOf(1L),
+            hiddenWorkIdentityKeys = setOf("work:hidden"),
+            workIdentityKeyForVideo = { video ->
+                if (video.id == 1L || video.id == 2L || video.id == 4L) "work:hidden" else null
+            }
+        )
+        assertEquals(listOf(visibleUnreviewedVideo), unreviewed)
     }
 
     @Test
