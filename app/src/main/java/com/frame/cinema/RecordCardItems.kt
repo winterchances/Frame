@@ -18,11 +18,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -263,26 +265,50 @@ internal fun VideoRecordCard(
 @Composable
 internal fun MovieReviewCardScore(scoreJson: String?) {
     val averageScore = movieReviewAverageScore(scoreJson) ?: return
+    val scoreInStars = (averageScore / 2f).coerceIn(0f, 5f)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            FrameStarFilledIcon,
-            contentDescription = null,
-            tint = ActiveAccent,
-            modifier = Modifier.size(17.dp)
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            repeat(5) { index ->
+                val fillFraction = (scoreInStars - index).coerceIn(0f, 1f)
+                Box(modifier = Modifier.size(17.dp)) {
+                    Icon(
+                        FrameStarFilledIcon,
+                        contentDescription = null,
+                        tint = ActiveAccent.copy(alpha = 0.22f),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    if (fillFraction > 0f) {
+                        Icon(
+                            FrameStarFilledIcon,
+                            contentDescription = null,
+                            tint = ActiveAccent,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .drawWithContent {
+                                    clipRect(right = size.width * fillFraction) {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                }
+                        )
+                    }
+                }
+            }
+        }
         Text(
             formatMovieReviewScore(averageScore),
             color = ActiveAccent,
             fontSize = 17.sp,
             lineHeight = 20.sp,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-            modifier = Modifier.padding(start = 4.dp),
+            modifier = Modifier.padding(start = 5.dp),
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
         )
     }
-}
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+}@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun StandaloneRecordCard(
     entry: ReviewEntry,
