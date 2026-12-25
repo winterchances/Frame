@@ -386,7 +386,6 @@ internal fun RecordsPage(
                                 movieReviewCount = movieReviewCountsByRecordCard[video.id] ?: movieReviewCounts[video.id] ?: 0,
                                 movieReviewScoreJson = movieReviewScoreJson,
                                 isExporting = exportingReviewVideoId != null,
-                                onRateVideo = onRateVideo,
                                 onOpenMovieReviews = { onOpenMovieReviews(movieReviewVideo) },
                                 onPlayVideo = onPlayVideo,
                                 onCreate = onCreate,
