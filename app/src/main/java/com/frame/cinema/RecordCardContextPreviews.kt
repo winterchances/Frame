@@ -278,7 +278,7 @@ internal fun RecordCardContextPreview(
                     Text(
                         if (movieReviewCount > 0) "评价" else "写评价",
                         color = ActiveAccent,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         lineHeight = 16.sp,
                         maxLines = 1,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
@@ -423,7 +423,7 @@ internal fun StandaloneRecordCardContextPreview(
                     Text(
                         if (hasMovieReview) "评价" else "写评价",
                         color = ActiveAccent,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         lineHeight = 16.sp,
                         maxLines = 1,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
