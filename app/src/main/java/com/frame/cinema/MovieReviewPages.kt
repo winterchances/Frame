@@ -157,6 +157,9 @@ internal fun MovieReviewDetailPage(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(bodyScrollState)
             ) {
                 MovieReviewWorkHeader(video, scoreJson)
+                if (!isEditing && scores.isNotEmpty()) {
+                    MovieReviewScoreDimensionsView(scores)
+                }
                 Text(
                     formatMovieReviewDate(entry?.createdAt ?: System.currentTimeMillis()),
                     modifier = Modifier.fillMaxWidth(),
@@ -176,15 +179,6 @@ internal fun MovieReviewDetailPage(
                         scores = scores,
                         onScoresChange = { updated -> scoreJson = encodeMovieReviewScores(updated) }
                     )
-                    Spacer(Modifier.height(18.dp))
-                    Box(
-                        Modifier.fillMaxWidth()
-                            .height(0.5.dp)
-                            .background(Color(0xFFEBEBEB))
-                    )
-                    Spacer(Modifier.height(18.dp))
-                } else if (scores.isNotEmpty()) {
-                    MovieReviewScoreDimensionsView(scores)
                     Spacer(Modifier.height(18.dp))
                     Box(
                         Modifier.fillMaxWidth()
@@ -266,7 +260,7 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                 )
                 Text(
                     if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
-                    color = MainText,
+                    color = ActiveAccent,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                     maxLines = 1,
@@ -393,6 +387,7 @@ private fun MovieReviewScoreEditor(
                                 rating = (score ?: 0f) / 2f,
                                 size = 15.dp,
                                 spacing = 0.dp,
+                                continuousFill = true,
                                 onRate = { stars ->
                                     val selectedScore = (stars * 2f).coerceIn(1f, 10f)
                                     if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
