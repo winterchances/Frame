@@ -228,13 +228,7 @@ internal fun buildRecordsPageData(
                         .compareTo(itemWatchedTime(bVideo, bReview))
                     RecordSortMode.RECORD_TIME -> 0
                 }
-                if (sortMode == RecordSortMode.RATING && (aRating == 0f || bRating == 0f)) {
-                    when {
-                        aRating == 0f && bRating > 0f -> 1
-                        aRating > 0f && bRating == 0f -> -1
-                        else -> 0
-                    }
-                } else if (sortDirection == SortDirection.ASCENDING) primary else -primary
+                if (sortDirection == SortDirection.ASCENDING) primary else -primary
             }
             if (directed != 0) directed else {
                 val tie = itemAddedTime(aVideo, aReview).compareTo(itemAddedTime(bVideo, bReview))
