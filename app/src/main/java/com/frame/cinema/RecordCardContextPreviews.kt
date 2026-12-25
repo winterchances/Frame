@@ -407,7 +407,7 @@ internal fun StandaloneRecordCardContextPreview(
                 if (movieReviewScoreJson != null) {
                     MovieReviewCardScore(movieReviewScoreJson)
                 } else {
-                    RatingStars(entry.rating, 14.dp, onRate = null, spacing = 2.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
+                    RatingStars(0f, 14.dp, onRate = null, spacing = 2.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
