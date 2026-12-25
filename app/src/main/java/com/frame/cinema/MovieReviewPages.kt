@@ -340,7 +340,7 @@ private fun MovieReviewWorkHeader(displayTitle: String, scoreJson: String?) {
         ) {
             RatingStars(
                 rating = (averageScore ?: 0f) / 2f,
-                size = 14.dp,
+                size = 17.dp,
                 spacing = 2.dp,
                 modifier = Modifier.offset(x = (-4).dp)
             )
@@ -348,9 +348,11 @@ private fun MovieReviewWorkHeader(displayTitle: String, scoreJson: String?) {
                 Text(
                     formatMovieReviewScore(averageScore),
                     color = ActiveAccent,
-                    fontSize = 14.sp,
+                    fontSize = 17.sp,
+                    lineHeight = 20.sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                    modifier = Modifier.padding(start = 3.dp)
+                    modifier = Modifier.padding(start = 5.dp),
+                    style = TextStyle(platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false))
                 )
             }
         }
