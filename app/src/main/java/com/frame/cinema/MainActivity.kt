@@ -4222,7 +4222,7 @@ if (playing == null) {
                                     reviewId = editReviewId,
                                     videoId = editReviewVideoId,
                                     content = editReview,
-                                    rating = 0f
+                                    rating = if (editReviewId != null) editRating else 0f
                                 )
                                 if (savedReviewId != null) {
                                     editReviewVideoId?.let { videoId ->
