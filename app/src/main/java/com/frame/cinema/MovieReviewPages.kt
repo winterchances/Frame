@@ -338,9 +338,8 @@ private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
             RatingStars(
                 rating = (averageScore ?: 0f) / 2f,
                 size = 14.dp,
-                spacing = 1.dp,
-                modifier = Modifier.offset(x = (-4).dp),
-                continuousFill = true
+                spacing = 2.dp,
+                modifier = Modifier.offset(x = (-4).dp)
             )
             if (averageScore != null) {
                 Text(
@@ -386,7 +385,7 @@ private fun MovieReviewScoreEditor(
                             RatingStars(
                                 rating = (score ?: 0f) / 2f,
                                 size = 15.dp,
-                                spacing = 0.dp,
+                                spacing = 2.dp,
                                 continuousFill = true,
                                 onRate = { stars ->
                                     val selectedScore = (stars * 2f).coerceIn(1f, 10f)
