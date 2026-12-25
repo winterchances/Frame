@@ -243,7 +243,7 @@ internal fun RecordCardContextPreview(
                     .clip(RoundedCornerShape(10.dp))
                     .background(PosterBrush(video.bgIndex))
             ) { Thumbnail(video, Modifier.fillMaxSize()) }
-            Column(Modifier.weight(1f).height(106.dp)) {
+            Column(Modifier.weight(1f).heightIn(min = 106.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 VideoCardTitle(
                     video.name,
                     modifier = Modifier.fillMaxWidth(),
@@ -257,14 +257,11 @@ internal fun RecordCardContextPreview(
                     maxLines = 1,
                     showEnglish = true
                 )
-                Spacer(Modifier.weight(1f))
                 if (movieReviewCount > 0) {
                     MovieReviewCardScore(movieReviewScoreJson)
                 } else if (video.rating > 0f) {
                     RatingStars(video.rating, 14.dp, onRate = {}, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 }
-                Spacer(Modifier.height(4.dp))
-                Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
@@ -285,7 +282,6 @@ internal fun RecordCardContextPreview(
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
                 }
-                Spacer(Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -392,7 +388,7 @@ internal fun StandaloneRecordCardContextPreview(
                     Icon(Icons.Outlined.Image, null, tint = LocalFramePalette.current.tertiaryText, modifier = Modifier.size(25.dp))
                 }
             }
-            Column(Modifier.weight(1f).height(106.dp)) {
+            Column(Modifier.weight(1f).heightIn(min = 106.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 VideoCardTitle(
                     title,
                     modifier = Modifier.fillMaxWidth(),
@@ -406,14 +402,11 @@ internal fun StandaloneRecordCardContextPreview(
                     maxLines = 1,
                     showEnglish = true
                 )
-                Spacer(Modifier.weight(1f))
                 if (movieReviewScoreJson != null) {
                     MovieReviewCardScore(movieReviewScoreJson)
                 } else if (entry.rating > 0f) {
                     RatingStars(entry.rating, 14.dp, onRate = null, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
                 }
-                Spacer(Modifier.height(4.dp))
-                Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
@@ -434,7 +427,6 @@ internal fun StandaloneRecordCardContextPreview(
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
                 }
-                Spacer(Modifier.weight(1f))
             }
         }
         Spacer(Modifier.height(16.dp))
