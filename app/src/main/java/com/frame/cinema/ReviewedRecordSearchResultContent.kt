@@ -27,7 +27,8 @@ import androidx.compose.ui.unit.sp
 internal fun ReviewedRecordSearchResultContent(
     entry: ReviewEntry,
     video: VideoItem?,
-    matchingMetadata: String = ""
+    matchingMetadata: String = "",
+    displayTitle: String? = null
 ) {
     RecordSearchResultRow(
         poster = {
@@ -74,7 +75,7 @@ internal fun ReviewedRecordSearchResultContent(
                 title = {
                     if (video != null && entry.content.isNotBlank()) {
                         VideoCardTitle(
-                            name = video.name,
+                            name = displayTitle?.takeIf { it.isNotBlank() } ?: video.name,
                             modifier = Modifier.fillMaxWidth(),
                             fontWeight = FontWeight.Medium,
                             fontSize = 16.sp,
@@ -103,7 +104,7 @@ internal fun ReviewedRecordSearchResultContent(
                             )
                         } else {
                             Text(
-                                displayVideoName(video.name),
+                                displayVideoName(displayTitle?.takeIf { it.isNotBlank() } ?: video.name),
                                 color = MainText,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.Medium,
