@@ -134,9 +134,9 @@ internal fun VideoRecordCard(
                         MovieReviewCardScore(movieReviewScoreJson)
                     } else {
                         RatingStars(
-                            ratingVideo.rating,
+                            0f,
                             14.dp,
-                            onRate = { onRateVideo(ratingVideo, it) },
+                            onRate = null,
                             spacing = 2.dp,
                             modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
                         )
