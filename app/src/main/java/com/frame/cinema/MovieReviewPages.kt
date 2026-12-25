@@ -239,38 +239,44 @@ internal fun MovieReviewDetailPage(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
-    val ratedDimensions = scores.keys.sortedBy { dimension ->
-        val index = MovieReviewScoreDimensions.indexOf(dimension)
-        if (index >= 0) index else Int.MAX_VALUE
-    }
-    FlowRow(
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ratedDimensions.forEach { dimension ->
-            val score = scores[dimension] ?: return@forEach
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    dimension,
-                    color = MutedText,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
-                    color = ActiveAccent,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.padding(start = 5.dp)
-                )
+        MovieReviewScoreDimensions.chunked(3).forEach { columnDimensions ->
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                columnDimensions.forEach { dimension ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(22.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            dimension,
+                            modifier = Modifier.width(36.dp),
+                            color = MutedText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        val score = scores[dimension]
+                        if (score != null) {
+                            Text(
+                                if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
+                                color = ActiveAccent,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
             }
         }
     }
