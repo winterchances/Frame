@@ -2984,7 +2984,9 @@ private fun FrameNativeApp(
                             StandaloneRecordCardContextPreview(
                                 entry = standaloneEntry,
                                 childEntries = reviewEntries.filter { it.standaloneGroupId == standaloneEntry.id }.sortedByDescending { it.createdAt },
-                                hasMovieReview = movieReviewEntries.any { it.standaloneReviewId == standaloneEntry.id },
+                                movieReviewScoreJson = movieReviewEntries
+                                    .filter { it.standaloneReviewId == standaloneEntry.id }
+                                    .maxByOrNull { it.updatedAt }?.scoreJson,
                                 expanded = contextMenuRecordExpanded,
                                 targetReviewId = targetReviewId
                             )
@@ -2993,6 +2995,9 @@ private fun FrameNativeApp(
                                 video = video,
                                 entries = reviewEntries.filter { it.videoId == video.id }.sortedByDescending { it.createdAt },
                                 movieReviewCount = movieReviewEntries.count { it.videoId == video.id },
+                                movieReviewScoreJson = movieReviewEntries
+                                    .filter { it.videoId == video.id }
+                                    .maxByOrNull { it.updatedAt }?.scoreJson,
                                 expanded = contextMenuRecordExpanded,
                                 targetReviewId = targetReviewId
                             )
