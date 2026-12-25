@@ -268,13 +268,13 @@ internal fun RecordCardContextPreview(
                     Text(
                         if (completed) video.date + " · 已看完" else "尚未看完 · ${video.progress.toInt()}%",
                         color = MutedText,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         lineHeight = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
-                    Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                    Text(" · ", color = MutedText, fontSize = 13.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                     Text(
                         if (movieReviewCount > 0) "评价" else "写评价",
                         color = ActiveAccent,
@@ -413,13 +413,13 @@ internal fun StandaloneRecordCardContextPreview(
                     Text(
                         SimpleDateFormat("M/d/yyyy HH:mm", Locale.getDefault()).format(Date(entry.createdAt)),
                         color = MutedText,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         lineHeight = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
-                    Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
+                    Text(" · ", color = MutedText, fontSize = 13.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                     Text(
                         if (hasMovieReview) "评价" else "写评价",
                         color = ActiveAccent,
