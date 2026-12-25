@@ -57,7 +57,6 @@ internal fun VideoRecordCard(
     movieReviewCount: Int,
     movieReviewScoreJson: String?,
     isExporting: Boolean,
-    onRateVideo: (VideoItem, Float) -> Unit,
     onOpenMovieReviews: (VideoItem) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
     onCreate: (VideoItem) -> Unit,
