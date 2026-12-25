@@ -4298,7 +4298,7 @@ if (playing == null) {
                                             .clip(RoundedCornerShape(16.dp))
                                             .noRippleClickable {
                                                 editReviewVideoId = video.id
-                                                editRating = video.rating
+                                                editRating = 0f
                                                 reviewVideoSearch = ""
                                                 parentSheet = SheetType.NONE
                                                 sheet = SheetType.NOTE
