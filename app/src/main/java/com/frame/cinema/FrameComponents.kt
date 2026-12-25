@@ -629,17 +629,14 @@ internal fun RatingStars(
     size: androidx.compose.ui.unit.Dp,
     onRate: ((Float) -> Unit)? = null,
     spacing: androidx.compose.ui.unit.Dp = 2.dp,
-    modifier: Modifier = Modifier,
-    continuousFill: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val normalizedRating = rating.coerceIn(0f, 5f)
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(0.dp), verticalAlignment = Alignment.CenterVertically) {
         (1..5).forEach { value ->
             val fillFraction = (normalizedRating - (value - 1f)).coerceIn(0f, 1f)
-            val fullStar = normalizedRating >= value.toFloat()
-            val halfStar = !fullStar && normalizedRating >= value - 0.5f
             Box(
-                Modifier.size(size + 8.dp).then(
+                Modifier.width(size + spacing).height(size + 8.dp).then(
                     if (onRate != null) Modifier.pointerInput(onRate, value) {
                         detectTapGestures(
                             onTap = { onRate(value.toFloat()) },
@@ -650,41 +647,29 @@ internal fun RatingStars(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (fullStar) FrameStarFilledIcon else FrameStarOutlineIcon,
-                    contentDescription = "评分 ${value - if (halfStar) 0.5f else 0f} 星",
-                    tint = ActiveAccent,
+                    FrameStarOutlineIcon,
+                    contentDescription = "评分 ${value - if (fillFraction > 0f && fillFraction < 1f) 0.5f else 0f} 星",
+                    tint = ActiveAccent.copy(alpha = 0.55f),
                     modifier = Modifier.size(size)
                 )
-                if (continuousFill && fillFraction > 0f && !fullStar) {
-                    Box(
-                        Modifier.width(size * fillFraction).height(size).clipToBounds(),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Icon(
-                            FrameStarFilledIcon,
-                            contentDescription = null,
-                            tint = ActiveAccent,
-                            modifier = Modifier.size(size)
-                        )
-                    }
-                } else if (!continuousFill && halfStar) {
-                    Box(
-                        Modifier.width(size / 2f).height(size).clipToBounds(),
-                        contentAlignment = Alignment.CenterStart
-                    ) {
-                        Icon(
-                            FrameStarFilledIcon,
-                            contentDescription = null,
-                            tint = ActiveAccent,
-                            modifier = Modifier.size(size)
-                        )
-                    }
+                if (fillFraction > 0f) {
+                    Icon(
+                        FrameStarFilledIcon,
+                        contentDescription = null,
+                        tint = ActiveAccent,
+                        modifier = Modifier
+                            .size(size)
+                            .drawWithContent {
+                                clipRect(right = this.size.width * fillFraction) {
+                                    this@drawWithContent.drawContent()
+                                }
+                            }
+                    )
                 }
             }
         }
     }
 }
-
 
 internal val LocalDropdownScrimReporter = compositionLocalOf<((Any, Boolean) -> Unit)?> { null }
 
