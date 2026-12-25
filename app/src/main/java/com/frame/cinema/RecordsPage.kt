@@ -69,7 +69,6 @@ internal fun RecordsPage(
     onCreateSeries: (String, String, List<VideoItem>) -> Unit,
     onCreateStandalone: (Long) -> Unit,
     onEdit: (ReviewEntry) -> Unit,
-    onRateVideo: (VideoItem, Float) -> Unit,
     onOpenMovieReviews: (VideoItem) -> Unit,
     onOpenStandaloneMovieReview: (ReviewEntry) -> Unit,
     onPlayVideo: (VideoItem) -> Unit,
