@@ -4229,7 +4229,6 @@ if (playing == null) {
                                     editReviewVideoId?.let { videoId ->
                                         restoreRecordCard(videoId)
                                         refreshVideo(videoId)
-                                        if (canSetVideoRating) updateMovieReviewRatingState(videoId, editRating)
                                     }
                                     refreshReview(savedReviewId)
                                 }
