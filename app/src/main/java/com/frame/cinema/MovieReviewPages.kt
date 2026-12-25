@@ -242,6 +242,19 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
     val ratedDimensions = MovieReviewScoreDimensions.filter { it in scores }
+    val scoreTextStyle = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
+    )
+    val textMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val maxScoreWidthPx = ratedDimensions.maxOfOrNull { dimension ->
+        val score = scores[dimension] ?: 0f
+        val scoreText = if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score)
+        textMeasurer.measure(scoreText, style = scoreTextStyle).size.width
+    } ?: 0
+    val scoreWidth = with(LocalDensity.current) { maxScoreWidthPx.toDp() }
+
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ratedDimensions.chunked(3).forEach { rowDimensions ->
             Row(
@@ -253,6 +266,7 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                     if (index > 0) {
                         Text(
                             "·",
+                            modifier = Modifier.padding(horizontal = 4.dp),
                             color = MutedText,
                             fontSize = 13.sp,
                             lineHeight = 18.sp
@@ -266,8 +280,8 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                             lineHeight = 18.sp
                         )
                         Box(
-                            modifier = Modifier.width(24.dp),
-                            contentAlignment = Alignment.CenterEnd
+                            modifier = Modifier.width(scoreWidth),
+                            contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
@@ -275,7 +289,7 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                                textAlign = TextAlign.End,
+                                textAlign = TextAlign.Center,
                                 maxLines = 1
                             )
                         }
@@ -285,7 +299,6 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
         }
     }
 }
-
 @Composable
 private fun MovieReviewBodyEditorField(
     label: String,
