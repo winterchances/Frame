@@ -4095,7 +4095,7 @@ if (playing == null) {
                                         textStyle = TextStyle(fontSize = 14.sp, color = MainText, fontWeight = FontWeight.Medium)
                                     )
                                     if (editSeriesKey == null) {
-                                        RatingStars(editRating, 20.dp, onRate = { editRating = it }, spacing = 3.dp)
+                                        RatingStars(editRating, 20.dp, onRate = { editRating = it }, spacing = 2.dp)
                                     }
                                 }
                             }
@@ -4221,7 +4221,7 @@ if (playing == null) {
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                RatingStars(editRating, 30.dp, onRate = { editRating = it }, spacing = 5.dp)
+                                RatingStars(editRating, 30.dp, onRate = { editRating = it }, spacing = 2.dp)
                             }
                         }
                         BasicTextField(editReview, { editReview = it }, Modifier.fillMaxWidth().padding(bottom = 20.dp).height(120.dp).onFocusChanged { sheetKeyboardUp = it.isFocused }.shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(15.dp), decorationBox = { inner -> if (editReview.isEmpty()) Text("写下你此刻的观影感受...", color = MutedText, fontSize = 16.sp); inner() }, textStyle = TextStyle(fontSize = 16.sp, color = MainText, lineHeight = 24.sp))
