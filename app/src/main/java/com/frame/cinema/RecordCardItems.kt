@@ -139,7 +139,7 @@ internal fun VideoRecordCard(
                             ratingVideo.rating,
                             14.dp,
                             onRate = { onRateVideo(ratingVideo, it) },
-                            spacing = 1.dp,
+                            spacing = 2.dp,
                             modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
                         )
                     }
@@ -265,39 +265,12 @@ internal fun VideoRecordCard(
 @Composable
 internal fun MovieReviewCardScore(scoreJson: String?) {
     val averageScore = movieReviewAverageScore(scoreJson)
-    val scoreInStars = ((averageScore ?: 0f) / 2f).coerceIn(0f, 5f)
-
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            repeat(5) { index ->
-                val fillFraction = (scoreInStars - index).coerceIn(0f, 1f)
-                Box(modifier = Modifier.size(17.dp)) {
-                    Icon(
-                        FrameStarOutlineIcon,
-                        contentDescription = null,
-                        tint = ActiveAccent.copy(alpha = 0.55f),
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    if (fillFraction > 0f) {
-                        Icon(
-                            FrameStarFilledIcon,
-                            contentDescription = null,
-                            tint = ActiveAccent,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .drawWithContent {
-                                    clipRect(right = size.width * fillFraction) {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                }
-                        )
-                    }
-                }
-            }
-        }
+        RatingStars(
+            rating = ((averageScore ?: 0f) / 2f).coerceIn(0f, 5f),
+            size = 17.dp,
+            spacing = 2.dp
+        )
         if (averageScore != null) {
             Text(
                 formatMovieReviewScore(averageScore),
@@ -310,7 +283,7 @@ internal fun MovieReviewCardScore(scoreJson: String?) {
             )
         }
     }
-}@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+}}@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun StandaloneRecordCard(
     entry: ReviewEntry,
@@ -408,7 +381,7 @@ internal fun StandaloneRecordCard(
                         entry.rating,
                         14.dp,
                         onRate = null,
-                        spacing = 1.dp,
+                        spacing = 2.dp,
                         modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
                     )
                 }
