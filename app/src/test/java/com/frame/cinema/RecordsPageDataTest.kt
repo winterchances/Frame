@@ -99,6 +99,50 @@ class RecordsPageDataTest {
         assertEquals(listOf(review), result.standaloneReviews)
     }
 
+    @Test
+    fun equalPrimarySortValuesUseDirectionForAddedTimeAndIdTieBreakers() {
+        val first = ReviewEntry(
+            id = 1L,
+            videoId = null,
+            content = "第一条",
+            createdAt = 100L,
+            title = "相同标题"
+        )
+        val second = ReviewEntry(
+            id = 2L,
+            videoId = null,
+            content = "第二条",
+            createdAt = 100L,
+            title = "相同标题"
+        )
+
+        RecordSortMode.values().forEach { mode ->
+            val ascending = buildRecordsPageData(
+                videos = emptyList(),
+                hiddenVideoIds = emptySet(),
+                hiddenStandaloneReviewIds = emptySet(),
+                reviews = listOf(first, second),
+                movieReviews = emptyList(),
+                targetReviewId = null,
+                sortMode = mode,
+                sortDirection = SortDirection.ASCENDING
+            )
+            val descending = buildRecordsPageData(
+                videos = emptyList(),
+                hiddenVideoIds = emptySet(),
+                hiddenStandaloneReviewIds = emptySet(),
+                reviews = listOf(first, second),
+                movieReviews = emptyList(),
+                targetReviewId = null,
+                sortMode = mode,
+                sortDirection = SortDirection.DESCENDING
+            )
+
+            assertEquals(listOf(1L, 2L), ascending.recordItems.map { it.second!!.id })
+            assertEquals(listOf(2L, 1L), descending.recordItems.map { it.second!!.id })
+        }
+    }
+
     private fun episodeVideo(id: Long, episode: Double) = VideoItem(
         id = id,
         uri = "content://video/$id",
