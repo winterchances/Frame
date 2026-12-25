@@ -2231,7 +2231,6 @@ private fun FrameNativeApp(
                                         },
                                         onCreateStandalone = { groupId -> startStandaloneChildReview(groupId) },
                                         onEdit = { openReviewEditor(it) },
-                                        onRateVideo = { video, rating -> repository.updateVideoRating(video.id, rating); refreshVideo(video.id); updateMovieReviewRatingState(video.id, rating) },
                                         onOpenMovieReviews = { video -> openMovieReviewList(video) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
