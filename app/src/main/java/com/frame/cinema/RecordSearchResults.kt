@@ -21,7 +21,7 @@ internal fun <Entry> findMatchingRecordReviews(
         if (entry is ReviewEntry &&
             (entry.id in hiddenStandaloneReviewIds ||
                 entry.standaloneGroupId?.let { it in hiddenStandaloneReviewIds } == true ||
-                entry.seriesKey in hiddenWorkIdentityKeys)
+                entry.seriesKey?.let { it in hiddenWorkIdentityKeys } == true)
         ) return@filter false
         val linkedVideo = videoForEntry(entry)
         if (linkedVideo != null &&
