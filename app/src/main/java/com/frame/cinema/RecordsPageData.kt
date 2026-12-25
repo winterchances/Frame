@@ -124,13 +124,7 @@ internal fun buildRecordsPageData(
                 RecordSortMode.WATCHED -> a.lastPlayedAt.compareTo(b.lastPlayedAt)
                 RecordSortMode.RECORD_TIME -> 0
             }
-            if (sortMode == RecordSortMode.RATING && (a.rating == 0f || b.rating == 0f)) {
-                when {
-                    a.rating == 0f && b.rating > 0f -> 1
-                    a.rating > 0f && b.rating == 0f -> -1
-                    else -> 0
-                }
-            } else if (sortDirection == SortDirection.ASCENDING) primary else -primary
+            if (sortDirection == SortDirection.ASCENDING) primary else -primary
         }
         if (directed != 0) directed else {
             val addedComparison = a.addedAt.compareTo(b.addedAt)
