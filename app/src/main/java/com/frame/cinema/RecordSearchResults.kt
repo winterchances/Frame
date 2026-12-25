@@ -20,7 +20,8 @@ internal fun <Entry> findMatchingRecordReviews(
     return entries.filter { entry ->
         if (entry is ReviewEntry &&
             (entry.id in hiddenStandaloneReviewIds ||
-                entry.standaloneGroupId in hiddenStandaloneReviewIds)
+                entry.standaloneGroupId?.let { it in hiddenStandaloneReviewIds } == true ||
+                entry.seriesKey in hiddenWorkIdentityKeys)
         ) return@filter false
         val linkedVideo = videoForEntry(entry)
         if (linkedVideo != null &&
@@ -76,7 +77,10 @@ internal fun rememberRecordSearchResults(
     val workIdentityKeyForVideo: (VideoItem) -> String? = { video ->
         workIdentityKeyByVideoId[video.id]
     }
-    val matchingReviewEntries = remember(query, reviewEntries, videoById) {
+    val matchingReviewEntries = remember(
+        query, reviewEntries, videoById, hiddenVideoIds, hiddenStandaloneReviewIds,
+        hiddenWorkIdentityKeys, workIdentityKeyByVideoId
+    ) {
         findMatchingRecordReviews(
             query = query,
             entries = reviewEntries,
@@ -90,7 +94,9 @@ internal fun rememberRecordSearchResults(
             workIdentityKeyForVideo = workIdentityKeyForVideo
         )
     }
-    val matchingUnreviewedVideos = remember(query, videos, reviewEntries) {
+    val matchingUnreviewedVideos = remember(
+        query, videos, reviewEntries, hiddenVideoIds, hiddenWorkIdentityKeys, workIdentityKeyByVideoId
+    ) {
         findMatchingUnreviewedRecordVideos(
             query = query,
             videos = videos,
