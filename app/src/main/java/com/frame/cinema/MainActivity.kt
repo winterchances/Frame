@@ -1094,13 +1094,16 @@ private fun FrameNativeApp(
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
     LaunchedEffect(displayedSheet) {
-        if (displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH) {
+        if (displayedSheet == SheetType.SEARCH) {
             withFrameNanos { }
-            if (displayedSheet == SheetType.RECORD_SEARCH) {
-                recordSearchFocusRequester.requestFocus()
-            } else {
-                searchFocusRequester.requestFocus()
-            }
+            searchFocusRequester.requestFocus()
+            searchKeyboardController?.show()
+        }
+    }
+    LaunchedEffect(sheet) {
+        if (sheet == SheetType.RECORD_SEARCH) {
+            withFrameNanos { }
+            recordSearchFocusRequester.requestFocus()
             searchKeyboardController?.show()
         }
     }
