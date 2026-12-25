@@ -11,6 +11,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -264,8 +265,8 @@ internal fun VideoRecordCard(
 
 @Composable
 internal fun MovieReviewCardScore(scoreJson: String?) {
-    val averageScore = movieReviewAverageScore(scoreJson) ?: return
-    val scoreInStars = (averageScore / 2f).coerceIn(0f, 5f)
+    val averageScore = movieReviewAverageScore(scoreJson)
+    val scoreInStars = ((averageScore ?: 0f) / 2f).coerceIn(0f, 5f)
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Row(
@@ -276,9 +277,9 @@ internal fun MovieReviewCardScore(scoreJson: String?) {
                 val fillFraction = (scoreInStars - index).coerceIn(0f, 1f)
                 Box(modifier = Modifier.size(17.dp)) {
                     Icon(
-                        FrameStarFilledIcon,
+                        androidx.compose.material.icons.Icons.Outlined.Star,
                         contentDescription = null,
-                        tint = ActiveAccent.copy(alpha = 0.22f),
+                        tint = ActiveAccent.copy(alpha = 0.55f),
                         modifier = Modifier.fillMaxSize()
                     )
                     if (fillFraction > 0f) {
@@ -298,15 +299,17 @@ internal fun MovieReviewCardScore(scoreJson: String?) {
                 }
             }
         }
-        Text(
-            formatMovieReviewScore(averageScore),
-            color = ActiveAccent,
-            fontSize = 17.sp,
-            lineHeight = 20.sp,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-            modifier = Modifier.padding(start = 5.dp),
-            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-        )
+        if (averageScore != null) {
+            Text(
+                formatMovieReviewScore(averageScore),
+                color = ActiveAccent,
+                fontSize = 17.sp,
+                lineHeight = 20.sp,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                modifier = Modifier.padding(start = 5.dp),
+                style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+            )
+        }
     }
 }@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
