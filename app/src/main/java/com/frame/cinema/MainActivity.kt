@@ -194,7 +194,7 @@ internal enum class MainPage(val label: String) { HOME("首页"), LIBRARY("片�
 private enum class SheetType { NONE, IMPORT, SETTINGS, SEARCH, RECORD_SEARCH, RENAME, MOVE, NOTE, REVIEW_CREATE_OPTIONS, REVIEW_VIDEO_PICKER, CLEAR_RECENT, CLEAR_DATA, DELETE_RECENT, HIDE_RECORD_CARD, DELETE_RECORD_DATA, DELETE_LOCAL_VIDEO, HIDE_STANDALONE_RECORD, DELETE_STANDALONE_RECORD, DELETE_MOVIE_REVIEW, DELETE_CATEGORY, NEW_CATEGORY, VIDEO_DETAILS }
 internal enum class SortMode { ADDED, NAME }
 internal enum class SortDirection { ASCENDING, DESCENDING }
-internal enum class RecordSortMode { ADDED, RECORD_TIME, NAME, WATCHED, RATING }
+internal enum class RecordSortMode { ADDED, RECORD_TIME, NAME, WATCHED }
 
 class MainActivity : ComponentActivity() {
     companion object {
