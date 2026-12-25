@@ -224,7 +224,6 @@ internal fun buildRecordsPageData(
                         itemTitle(aVideo, aReview),
                         itemTitle(bVideo, bReview)
                     )
-                    RecordSortMode.RATING -> aRating.compareTo(bRating)
                     RecordSortMode.WATCHED -> itemWatchedTime(aVideo, aReview)
                         .compareTo(itemWatchedTime(bVideo, bReview))
                     RecordSortMode.RECORD_TIME -> 0
