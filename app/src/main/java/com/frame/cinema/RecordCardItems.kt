@@ -63,7 +63,7 @@ internal fun VideoRecordCard(
     onPlayVideo: (VideoItem) -> Unit,
     onCreate: (VideoItem) -> Unit,
     onCreateSeries: () -> Unit,
-    onLongRecordCard: (VideoItem, Rect, Rect, Boolean, List<VideoItem>) -> Unit,
+    onLongRecordCard: (VideoItem, String, Rect, Rect, Boolean, List<VideoItem>) -> Unit,
     onTargetHandled: () -> Unit,
     onEdit: (ReviewEntry) -> Unit,
     onSeekToTimestamp: (VideoItem, Long) -> Unit,
@@ -88,7 +88,7 @@ internal fun VideoRecordCard(
                                 recordCardBounds.right,
                                 videoBounds.bottom + with(density) { 16.dp.toPx() }
                             )
-                            onLongRecordCard(video, recordCardBounds, collapsedCardBounds, currentExpanded, recordGroupVideos)
+                            onLongRecordCard(video, recordTitle, recordCardBounds, collapsedCardBounds, currentExpanded, recordGroupVideos)
                         }
                     }
                 })
