@@ -362,7 +362,7 @@ internal fun StandaloneRecordCard(
                     color = if (entry.title.isBlank()) MutedText else MainText,
                     englishFontSize = 13.sp,
                     englishColor = MutedText,
-                    lineHeight = 22.sp,
+                    lineHeight = 21.sp,
                     englishSpacing = 2.dp,
                     maxLines = 1,
                     showEnglish = true
