@@ -187,9 +187,6 @@ internal fun buildRecordsPageData(
     fun itemTitle(video: VideoItem?, review: ReviewEntry?): String =
         video?.let { recordTitlesByCardId[it.id] ?: it.name } ?: review?.title.orEmpty()
 
-    fun itemRating(video: VideoItem?, review: ReviewEntry?): Float =
-        video?.rating ?: review?.rating ?: 0f
-
     fun itemWatchedTime(video: VideoItem?, review: ReviewEntry?): Long =
         video?.lastPlayedAt ?: review?.createdAt ?: 0L
 
