@@ -268,6 +268,7 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                             color = ActiveAccent,
                             fontSize = 13.sp,
                             lineHeight = 18.sp,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
                             maxLines = 1,
                             softWrap = false
                         )
