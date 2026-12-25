@@ -373,7 +373,7 @@ private fun MovieReviewScoreEditor(
         Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        MovieReviewScoreDimensions.chunked(3).forEach { rowDimensions ->
+        MovieReviewScoreDimensions.chunked(2).forEach { rowDimensions ->
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
