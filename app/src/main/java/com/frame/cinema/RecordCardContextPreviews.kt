@@ -222,6 +222,7 @@ internal fun RecordCardContextPreview(
     video: VideoItem,
     entries: List<ReviewEntry>,
     movieReviewCount: Int,
+    movieReviewScoreJson: String?,
     expanded: Boolean,
     targetReviewId: Long?
 ) {
@@ -247,7 +248,7 @@ internal fun RecordCardContextPreview(
                     video.name,
                     modifier = Modifier.fillMaxWidth(),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     color = if (displayVideoName(video.name) == "未命名") MutedText else MainText,
                     englishFontSize = 14.sp,
                     englishColor = MutedText,
@@ -257,7 +258,11 @@ internal fun RecordCardContextPreview(
                     showEnglish = true
                 )
                 Spacer(Modifier.weight(1f))
-                RatingStars(video.rating, 14.dp, onRate = {}, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
+                if (movieReviewCount > 0) {
+                    MovieReviewCardScore(movieReviewScoreJson)
+                } else if (video.rating > 0f) {
+                    RatingStars(video.rating, 14.dp, onRate = {}, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
+                }
                 Spacer(Modifier.height(4.dp))
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -272,7 +277,7 @@ internal fun RecordCardContextPreview(
                     )
                     Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                     Text(
-                        if (movieReviewCount > 0) "影评" else "写影评",
+                        if (movieReviewCount > 0) "评价" else "写评价",
                         color = ActiveAccent,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
@@ -354,13 +359,14 @@ internal fun RecordCardContextPreview(
 internal fun StandaloneRecordCardContextPreview(
     entry: ReviewEntry,
     childEntries: List<ReviewEntry>,
-    hasMovieReview: Boolean,
+    movieReviewScoreJson: String?,
     expanded: Boolean,
     targetReviewId: Long? = null
 ) {
     val title = entry.title.ifBlank { "未命名" }
     val coverBitmap = rememberStandaloneCoverBitmap(entry.coverPath)
     val timelineEntries = listOf(entry) + childEntries
+    val hasMovieReview = movieReviewScoreJson != null
     val entryTextColor = if (entry.id == targetReviewId) ActiveAccent else MainText.copy(alpha = 0.78f)
     val timelineAccent = ActiveAccent
     Column(
@@ -391,7 +397,7 @@ internal fun StandaloneRecordCardContextPreview(
                     title,
                     modifier = Modifier.fillMaxWidth(),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     color = if (entry.title.isBlank()) MutedText else MainText,
                     englishFontSize = 14.sp,
                     englishColor = MutedText,
@@ -401,7 +407,11 @@ internal fun StandaloneRecordCardContextPreview(
                     showEnglish = true
                 )
                 Spacer(Modifier.weight(1f))
-                RatingStars(entry.rating, 14.dp, onRate = null, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
+                if (movieReviewScoreJson != null) {
+                    MovieReviewCardScore(movieReviewScoreJson)
+                } else if (entry.rating > 0f) {
+                    RatingStars(entry.rating, 14.dp, onRate = null, spacing = 1.dp, modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() })
+                }
                 Spacer(Modifier.height(4.dp))
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -416,7 +426,7 @@ internal fun StandaloneRecordCardContextPreview(
                     )
                     Text(" · ", color = MutedText, fontSize = 12.sp, lineHeight = 16.sp, style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)))
                     Text(
-                        if (hasMovieReview) "影评" else "写影评",
+                        if (hasMovieReview) "评价" else "写评价",
                         color = ActiveAccent,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
