@@ -170,13 +170,7 @@ internal fun buildRecordsPageData(
             RecordSortMode.NAME -> compareNaturalVideoNames(a.title, b.title)
             RecordSortMode.ADDED, RecordSortMode.RECORD_TIME, RecordSortMode.WATCHED -> a.createdAt.compareTo(b.createdAt)
         }
-        val directed = if (sortMode == RecordSortMode.RATING && (a.rating == 0f || b.rating == 0f)) {
-            when {
-                a.rating == 0f && b.rating > 0f -> 1
-                a.rating > 0f && b.rating == 0f -> -1
-                else -> 0
-            }
-        } else if (sortDirection == SortDirection.ASCENDING) primary else -primary
+        val directed = if (sortDirection == SortDirection.ASCENDING) primary else -primary
         if (directed != 0) directed else a.createdAt.compareTo(b.createdAt)
     }
     fun itemHasRecords(video: VideoItem?, review: ReviewEntry?): Boolean =
