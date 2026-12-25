@@ -280,7 +280,7 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                             lineHeight = 18.sp
                         )
                         Box(
-                            modifier = Modifier.width(scoreWidth),
+                            modifier = Modifier.width(scoreWidth + 2.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
@@ -311,6 +311,7 @@ private fun MovieReviewBodyEditorField(
     ) {
         Text(
             label,
+            modifier = Modifier.alignByBaseline(),
             fontSize = 16.sp,
             lineHeight = 28.sp,
             letterSpacing = 0.sp,
@@ -319,7 +320,7 @@ private fun MovieReviewBodyEditorField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).heightIn(min = 28.dp),
+            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = 28.dp),
             textStyle = TextStyle.Default.copy(
                 fontSize = 16.sp,
                 lineHeight = 28.sp,
