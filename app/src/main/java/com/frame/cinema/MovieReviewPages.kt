@@ -11,6 +11,9 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -293,12 +296,40 @@ private fun MovieReviewBodyEditorField(
     onValueChange: (String) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 28.dp),
+        Modifier.fillMaxWidth()
+            .heightIn(min = 28.dp)
+            .onGloballyPositioned { coordinates ->
+                val position = coordinates.positionInRoot()
+                FrameDiagnosticLogger.event(
+                    area = "movie_review_layout",
+                    name = "body_field_row_layout",
+                    fields = mapOf(
+                        "field" to label,
+                        "width_px" to coordinates.size.width.toString(),
+                        "height_px" to coordinates.size.height.toString(),
+                        "root_y_px" to position.y.toString()
+                    ),
+                    detailedOnly = true
+                )
+            },
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             label,
-            modifier = Modifier.alignByBaseline(),
+            modifier = Modifier.alignByBaseline()
+                .onGloballyPositioned { coordinates ->
+                    val position = coordinates.positionInRoot()
+                    FrameDiagnosticLogger.event(
+                        area = "movie_review_layout",
+                        name = "body_field_label_layout",
+                        fields = mapOf(
+                            "field" to label,
+                            "height_px" to coordinates.size.height.toString(),
+                            "root_y_px" to position.y.toString()
+                        ),
+                        detailedOnly = true
+                    )
+                },
             fontSize = 16.sp,
             lineHeight = 28.sp,
             letterSpacing = 0.sp,
@@ -307,7 +338,49 @@ private fun MovieReviewBodyEditorField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = 28.dp),
+            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = 28.dp)
+                .onFocusChanged { focusState ->
+                    FrameDiagnosticLogger.event(
+                        area = "movie_review_layout",
+                        name = "body_field_focus",
+                        fields = mapOf(
+                            "field" to label,
+                            "focused" to focusState.isFocused.toString(),
+                            "value_length" to value.length.toString()
+                        ),
+                        detailedOnly = true
+                    )
+                }
+                .onGloballyPositioned { coordinates ->
+                    val position = coordinates.positionInRoot()
+                    FrameDiagnosticLogger.event(
+                        area = "movie_review_layout",
+                        name = "body_field_input_layout",
+                        fields = mapOf(
+                            "field" to label,
+                            "value_length" to value.length.toString(),
+                            "width_px" to coordinates.size.width.toString(),
+                            "height_px" to coordinates.size.height.toString(),
+                            "root_y_px" to position.y.toString()
+                        ),
+                        detailedOnly = true
+                    )
+                },
+            onTextLayout = { result ->
+                FrameDiagnosticLogger.event(
+                    area = "movie_review_layout",
+                    name = "body_field_text_layout",
+                    fields = mapOf(
+                        "field" to label,
+                        "value_length" to value.length.toString(),
+                        "line_count" to result.lineCount.toString(),
+                        "first_baseline_px" to result.firstBaseline.toString(),
+                        "last_baseline_px" to result.lastBaseline.toString(),
+                        "layout_height_px" to result.size.height.toString()
+                    ),
+                    detailedOnly = true
+                )
+            },
             textStyle = TextStyle.Default.copy(
                 fontSize = 16.sp,
                 lineHeight = 28.sp,
