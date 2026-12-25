@@ -183,6 +183,15 @@ internal fun MovieReviewDetailPage(
                             .background(Color(0xFFEBEBEB))
                     )
                     Spacer(Modifier.height(18.dp))
+                } else if (scores.isNotEmpty()) {
+                    MovieReviewScoreDimensionsView(scores)
+                    Spacer(Modifier.height(18.dp))
+                    Box(
+                        Modifier.fillMaxWidth()
+                            .height(0.5.dp)
+                            .background(Color(0xFFEBEBEB))
+                    )
+                    Spacer(Modifier.height(18.dp))
                 }
                 if (isEditing) {
                     MovieReviewBodyEditorField("剧情：", plotText, { plotText = it })
@@ -227,6 +236,43 @@ internal fun MovieReviewDetailPage(
                     )
                 }
                 Spacer(Modifier.height(32.dp))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
+    val ratedDimensions = scores.keys.sortedBy { dimension ->
+        val index = MovieReviewScoreDimensions.indexOf(dimension)
+        if (index >= 0) index else Int.MAX_VALUE
+    }
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ratedDimensions.forEach { dimension ->
+            val score = scores[dimension] ?: return@forEach
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    dimension,
+                    color = MutedText,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
+                    color = MainText,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(start = 5.dp)
+                )
             }
         }
     }
