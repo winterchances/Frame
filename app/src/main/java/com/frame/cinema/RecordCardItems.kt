@@ -377,7 +377,7 @@ internal fun StandaloneRecordCard(
                     MovieReviewCardScore(standaloneMovieReview.scoreJson)
                 } else {
                     RatingStars(
-                        entry.rating,
+                        0f,
                         14.dp,
                         onRate = null,
                         spacing = 2.dp,
