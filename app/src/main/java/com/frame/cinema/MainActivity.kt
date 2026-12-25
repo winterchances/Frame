@@ -709,6 +709,7 @@ private fun FrameNativeApp(
     val movieReviewUiState = rememberMovieReviewUiState()
     var movieReviewScreen by movieReviewUiState.screen
     var movieReviewVideoId by movieReviewUiState.videoId
+    var movieReviewDisplayTitle by rememberSaveable { mutableStateOf("") }
     var movieReviewStandaloneId by movieReviewUiState.standaloneId
     var selectedMovieReviewId by movieReviewUiState.selectedReviewId
     var editingMovieReviewId by movieReviewUiState.editingReviewId
@@ -1334,8 +1335,9 @@ private fun FrameNativeApp(
             playerClosing = false
         }
     }
-    fun openMovieReviewList(video: VideoItem) {
+    fun openMovieReviewList(video: VideoItem, displayTitle: String = video.name) {
         showFab = false
+        movieReviewDisplayTitle = displayTitle
         val existing = movieReviewEntries
             .filter { it.videoId == video.id }
             .maxWithOrNull(compareBy<MovieReviewEntry> { it.createdAt }.thenBy { it.id })
@@ -2231,7 +2233,7 @@ private fun FrameNativeApp(
                                         },
                                         onCreateStandalone = { groupId -> startStandaloneChildReview(groupId) },
                                         onEdit = { openReviewEditor(it) },
-                                        onOpenMovieReviews = { video -> openMovieReviewList(video) },
+                                        onOpenMovieReviews = { video, title -> openMovieReviewList(video, title) },
                                         onOpenStandaloneMovieReview = { root -> openStandaloneMovieReview(root) },
                                         onPlayVideo = { video -> playVideo(video) },
                                         onLongRecordCard = { video, recordTitle, bounds, videoBounds, expanded, groupVideos ->
@@ -2285,6 +2287,7 @@ private fun FrameNativeApp(
                                         MovieReviewDetailPage(
                                             hazeState = hazeState,
                                             video = reviewVideo,
+                                            displayTitle = movieReviewDisplayTitle.ifBlank { reviewVideo.name },
                                             entry = selectedMovieReview,
                                             stateKey = movieReviewStandaloneId?.let { "standalone_$it" } ?: "video_${reviewVideo.id}",
                                             initialContent = movieReviewDraftContent,
@@ -2301,7 +2304,7 @@ private fun FrameNativeApp(
                                                                 typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL)
                                                             }
                                                             createUnifiedReviewExportBitmap(
-                                                                title = displayVideoName(reviewVideo.name),
+                                                                title = displayVideoName(movieReviewDisplayTitle.ifBlank { reviewVideo.name }),
                                                                 coverPath = reviewVideo.thumbPath,
                                                                 rating = reviewVideo.rating,
                                                                 reviews = emptyList(),
