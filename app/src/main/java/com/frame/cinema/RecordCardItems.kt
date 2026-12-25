@@ -283,7 +283,8 @@ internal fun MovieReviewCardScore(scoreJson: String?) {
             )
         }
     }
-}}@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+}
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun StandaloneRecordCard(
     entry: ReviewEntry,
