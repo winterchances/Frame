@@ -239,7 +239,6 @@ internal fun buildRecordsPageData(
     val recordGroupVideos = recordItems.mapNotNull { it.first }
     val videoById = videos.associateBy { it.id }
     val recordedWorkKeys = buildSet {
-        videos.filter { it.rating > 0f }.forEach { add(identityFor(it).key) }
         reviews.mapNotNull { it.videoId }.forEach { id ->
             videoById[id]?.let { add(identityFor(it).key) } ?: add("video:" + id)
         }
