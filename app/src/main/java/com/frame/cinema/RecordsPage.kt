@@ -375,7 +375,6 @@ internal fun RecordsPage(
                             VideoRecordCard(
                                 video = video,
                                 recordTitle = recordTitlesByCardId[video.id] ?: video.name,
-                                ratingVideo = ratingVideo,
                                 entries = entries,
                                 completed = completed,
                                 expanded = expanded,
