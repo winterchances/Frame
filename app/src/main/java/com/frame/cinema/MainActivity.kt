@@ -4033,7 +4033,7 @@ if (playing == null) {
                                                 reviewId = editReviewId,
                                                 title = editReviewTitle,
                                                 content = editReview,
-                                                rating = 0f,
+                                                rating = if (editReviewId != null) editRating else 0f,
                                                 coverUri = editReviewCoverUri,
                                                 coverPath = editReviewCoverPath,
                                                 seriesKey = editSeriesKey
@@ -4121,7 +4121,7 @@ if (playing == null) {
                                             reviewId = editReviewId,
                                             title = editReviewTitle,
                                             content = editReview,
-                                            rating = 0f,
+                                            rating = if (editReviewId != null) editRating else 0f,
                                             coverUri = editReviewCoverUri,
                                             coverPath = editReviewCoverPath,
                                             seriesKey = editSeriesKey
