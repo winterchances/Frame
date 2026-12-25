@@ -370,13 +370,7 @@ internal fun StandaloneRecordCard(
                 if (standaloneMovieReview != null) {
                     MovieReviewCardScore(standaloneMovieReview.scoreJson)
                 } else {
-                    RatingStars(
-                        0f,
-                        17.dp,
-                        onRate = null,
-                        spacing = 2.dp,
-                        modifier = Modifier.graphicsLayer { translationX = -4.dp.toPx() }
-                    )
+                    MovieReviewCardScore(null)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
