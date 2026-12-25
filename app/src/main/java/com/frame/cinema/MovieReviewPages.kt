@@ -158,8 +158,10 @@ internal fun MovieReviewDetailPage(
             ) {
                 MovieReviewWorkHeader(video, scoreJson)
                 if (!isEditing && scores.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
                     MovieReviewScoreDimensionsView(scores)
                 }
+                Spacer(Modifier.height(12.dp))
                 Text(
                     formatMovieReviewDate(entry?.createdAt ?: System.currentTimeMillis()),
                     modifier = Modifier.fillMaxWidth(),
@@ -307,7 +309,7 @@ private fun MovieReviewBodyEditorField(
 @Composable
 private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
     Column(
-        Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start
     ) {
         Box(
@@ -329,7 +331,7 @@ private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
                 textAlign = TextAlign.Start
             )
         }
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(8.dp))
         val averageScore = movieReviewAverageScore(scoreJson)
         Row(
             Modifier.fillMaxWidth().height(22.dp),
