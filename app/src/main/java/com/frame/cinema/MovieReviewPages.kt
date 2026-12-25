@@ -242,39 +242,34 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
     val ratedDimensions = MovieReviewScoreDimensions.filter { it in scores }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ratedDimensions.chunked(3).forEach { rowDimensions ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                rowDimensions.forEach { dimension ->
-                    val score = scores[dimension] ?: return@forEach
-                    Row(
-                        modifier = Modifier.weight(1f).height(22.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            dimension,
-                            modifier = Modifier.width(36.dp),
-                            color = MutedText,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            maxLines = 1,
-                            softWrap = false
+            Text(
+                buildAnnotatedString {
+                    rowDimensions.forEachIndexed { index, dimension ->
+                        val score = scores[dimension] ?: return@forEachIndexed
+                        if (index > 0) {
+                            append("·")
+                        }
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = MutedText))
+                        append("$dimension ")
+                        pop()
+                        pushStyle(
+                            androidx.compose.ui.text.SpanStyle(
+                                color = ActiveAccent,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
+                            )
                         )
-                        Text(
-                            if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
-                            color = ActiveAccent,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        append(if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score))
+                        pop()
                     }
-                }
-            }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 }
