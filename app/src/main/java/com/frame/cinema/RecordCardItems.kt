@@ -46,7 +46,6 @@ import java.util.Locale
 internal fun VideoRecordCard(
     video: VideoItem,
     recordTitle: String,
-    ratingVideo: VideoItem,
     entries: List<ReviewEntry>,
     completed: Boolean,
     expanded: Boolean,
