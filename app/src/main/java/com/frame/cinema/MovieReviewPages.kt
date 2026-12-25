@@ -241,16 +241,18 @@ internal fun MovieReviewDetailPage(
 
 @Composable
 private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
+    val ratedDimensions = MovieReviewScoreDimensions.filter { it in scores }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        MovieReviewScoreDimensions.chunked(3).forEach { columnDimensions ->
+        ratedDimensions.chunked(3).forEach { columnDimensions ->
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 columnDimensions.forEach { dimension ->
+                    val score = scores[dimension] ?: return@forEach
                     Row(
                         modifier = Modifier.fillMaxWidth().height(22.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -264,17 +266,14 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
                             maxLines = 1,
                             softWrap = false
                         )
-                        val score = scores[dimension]
-                        if (score != null) {
-                            Text(
-                                if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
-                                color = ActiveAccent,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
+                        Text(
+                            if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
+                            color = ActiveAccent,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
             }
