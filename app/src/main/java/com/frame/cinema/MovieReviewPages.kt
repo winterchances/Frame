@@ -43,6 +43,7 @@ import java.util.Locale
 internal fun MovieReviewDetailPage(
     hazeState: HazeState,
     video: VideoItem,
+    displayTitle: String = video.name,
     entry: MovieReviewEntry?,
     stateKey: String = video.id.toString(),
     initialContent: String,
@@ -156,7 +157,7 @@ internal fun MovieReviewDetailPage(
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(bodyScrollState)
             ) {
-                MovieReviewWorkHeader(video, scoreJson)
+                MovieReviewWorkHeader(displayTitle, scoreJson)
                 if (!isEditing && scores.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     MovieReviewScoreDimensionsView(scores)
@@ -307,7 +308,7 @@ private fun MovieReviewBodyEditorField(
 }
 
 @Composable
-private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
+private fun MovieReviewWorkHeader(displayTitle: String, scoreJson: String?) {
     Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start
@@ -317,11 +318,11 @@ private fun MovieReviewWorkHeader(video: VideoItem, scoreJson: String?) {
             contentAlignment = Alignment.CenterStart
         ) {
             VideoCardTitle(
-                name = video.name,
+                name = displayTitle,
                 modifier = Modifier.fillMaxWidth(),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
                 fontSize = 20.sp,
-                color = if (displayVideoName(video.name) == "未命名") MutedText else MainText,
+                color = if (displayVideoName(displayTitle) == "未命名") MutedText else MainText,
                 englishFontSize = 15.sp,
                 englishColor = MutedText,
                 lineHeight = 26.sp,
