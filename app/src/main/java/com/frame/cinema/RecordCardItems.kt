@@ -121,7 +121,7 @@ internal fun VideoRecordCard(
                         recordTitle,
                         modifier = Modifier.fillMaxWidth(),
                         fontWeight = FontWeight.Medium,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         color = if (displayVideoName(recordTitle) == "未命名") MutedText else MainText,
                         englishFontSize = 14.sp,
                         englishColor = MutedText,
@@ -159,7 +159,7 @@ internal fun VideoRecordCard(
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                         )
                         Text(
-                            if (movieReviewCount > 0) "影评" else "写影评",
+                            if (movieReviewCount > 0) "评价" else "写评价",
                             color = ActiveAccent,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
@@ -364,7 +364,7 @@ internal fun StandaloneRecordCard(
                     standaloneTitle,
                     modifier = Modifier.fillMaxWidth(),
                     fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
+                    fontSize = 17.sp,
                     color = if (entry.title.isBlank()) MutedText else MainText,
                     englishFontSize = 14.sp,
                     englishColor = MutedText,
@@ -402,7 +402,7 @@ internal fun StandaloneRecordCard(
                         style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
                     Text(
-                        if (standaloneMovieReview != null) "影评" else "写影评",
+                        if (standaloneMovieReview != null) "评价" else "写评价",
                         color = ActiveAccent,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
