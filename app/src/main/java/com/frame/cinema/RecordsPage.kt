@@ -477,6 +477,10 @@ internal fun RecordsPage(
                             onRecordSortModeChange(RecordSortMode.WATCHED)
                             showRecordSortMenu = false
                         }
+                        CustomSortMenuItem("按评分", sortMode == RecordSortMode.RATING) {
+                            onRecordSortModeChange(RecordSortMode.RATING)
+                            showRecordSortMenu = false
+                        }
                         HorizontalDivider(
                             color = LocalFramePalette.current.divider,
                             thickness = 0.5.dp,
