@@ -11,7 +11,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -277,7 +276,7 @@ internal fun MovieReviewCardScore(scoreJson: String?) {
                 val fillFraction = (scoreInStars - index).coerceIn(0f, 1f)
                 Box(modifier = Modifier.size(17.dp)) {
                     Icon(
-                        androidx.compose.material.icons.Icons.Outlined.Star,
+                        FrameStarOutlineIcon,
                         contentDescription = null,
                         tint = ActiveAccent.copy(alpha = 0.55f),
                         modifier = Modifier.fillMaxSize()
