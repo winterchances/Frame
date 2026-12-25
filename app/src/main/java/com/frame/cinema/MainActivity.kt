@@ -4218,8 +4218,6 @@ if (playing == null) {
                         Box(Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp).shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f)).clip(RoundedCornerShape(16.dp)).background(ActiveAccent).noRippleClickable {
                             if (editReview.isBlank()) {
                                 notify("先写下一些感想再保存")
-                            } else if (canSetVideoRating && editRating == 0f) {
-                                notify("请先为视频评分")
                             } else {
                                 val savedReviewId = recordMutationCoordinator.saveVideoReview(
                                     reviewId = editReviewId,
