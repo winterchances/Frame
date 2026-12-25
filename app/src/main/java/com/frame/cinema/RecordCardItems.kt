@@ -260,71 +260,28 @@ internal fun VideoRecordCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MovieReviewCardScore(scoreJson: String?) {
-    val scores = parseMovieReviewScores(scoreJson)
-    val averageScore = movieReviewAverageScore(scoreJson)
-    if (averageScore == null && scores.isEmpty()) return
+    val averageScore = movieReviewAverageScore(scoreJson) ?: return
 
-    val ratedDimensions = scores.keys.sortedBy { dimension ->
-        val index = MovieReviewScoreDimensions.indexOf(dimension)
-        if (index >= 0) index else Int.MAX_VALUE
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (averageScore != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    FrameStarFilledIcon,
-                    contentDescription = null,
-                    tint = ActiveAccent,
-                    modifier = Modifier.size(19.dp)
-                )
-                Text(
-                    formatMovieReviewScore(averageScore),
-                    color = ActiveAccent,
-                    fontSize = 19.sp,
-                    lineHeight = 22.sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-                    modifier = Modifier.padding(start = 4.dp),
-                    style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                )
-            }
-        }
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            ratedDimensions.forEach { dimension ->
-                val score = scores[dimension] ?: return@forEach
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        dimension,
-                        color = MutedText,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
-                    Text(
-                        if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
-                        color = MutedText,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier.padding(start = 3.dp),
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
-                }
-            }
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            FrameStarFilledIcon,
+            contentDescription = null,
+            tint = ActiveAccent,
+            modifier = Modifier.size(19.dp)
+        )
+        Text(
+            formatMovieReviewScore(averageScore),
+            color = ActiveAccent,
+            fontSize = 19.sp,
+            lineHeight = 22.sp,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+            modifier = Modifier.padding(start = 4.dp),
+            style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
+        )
     }
 }
-
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun StandaloneRecordCard(
