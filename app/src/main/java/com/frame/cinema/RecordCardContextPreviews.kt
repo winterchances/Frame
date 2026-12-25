@@ -220,6 +220,8 @@ internal fun rememberStandaloneCoverBitmap(path: String?): Bitmap? {
 @Composable
 internal fun RecordCardContextPreview(
     video: VideoItem,
+    recordTitle: String,
+    groupVideos: List<VideoItem>,
     entries: List<ReviewEntry>,
     movieReviewCount: Int,
     movieReviewScoreJson: String?,
@@ -245,11 +247,11 @@ internal fun RecordCardContextPreview(
             ) { Thumbnail(video, Modifier.fillMaxSize()) }
             Column(Modifier.weight(1f).heightIn(min = 106.dp), verticalArrangement = Arrangement.SpaceBetween) {
                 VideoCardTitle(
-                    video.name,
+                    recordTitle,
                     modifier = Modifier.fillMaxWidth(),
                     fontWeight = FontWeight.Medium,
                     fontSize = 17.sp,
-                    color = if (displayVideoName(video.name) == "未命名") MutedText else MainText,
+                    color = if (displayVideoName(recordTitle) == "未命名") MutedText else MainText,
                     englishFontSize = 14.sp,
                     englishColor = MutedText,
                     lineHeight = 22.sp,
