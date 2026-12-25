@@ -345,7 +345,6 @@ internal fun RecordsPage(
                             val video = recordVideo
                             val entries = sortedReviewsByRecordCard[video.id].orEmpty()
                             val workVideos = recordVideosByCardId[video.id].orEmpty().ifEmpty { listOf(video) }
-                            val ratingVideo = workVideos.firstOrNull { it.rating > 0f } ?: video
                             val movieReviewVideo = workVideos.maxByOrNull { item ->
                                 movieReviewsByVideo[item.id].orEmpty().maxOfOrNull { it.updatedAt } ?: 0L
                             } ?: video
