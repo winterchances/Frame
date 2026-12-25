@@ -244,7 +244,7 @@ private fun buildFrameStarIcon(name: String, filled: Boolean): ImageVector =
         }
     }.build()
 
-private val FrameStarOutlineIcon = buildFrameStarIcon("FrameStarOutline", false)
+internal val FrameStarOutlineIcon = buildFrameStarIcon("FrameStarOutline", false)
 internal val FrameStarFilledIcon = buildFrameStarIcon("FrameStarFilled", true)
 
 
