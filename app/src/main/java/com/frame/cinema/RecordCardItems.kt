@@ -261,7 +261,7 @@ internal fun VideoRecordCard(
 }
 
 @Composable
-private fun MovieReviewCardScore(scoreJson: String?) {
+internal fun MovieReviewCardScore(scoreJson: String?) {
     val averageScore = movieReviewAverageScore(scoreJson) ?: return
 
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -269,13 +269,13 @@ private fun MovieReviewCardScore(scoreJson: String?) {
             FrameStarFilledIcon,
             contentDescription = null,
             tint = ActiveAccent,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(17.dp)
         )
         Text(
             formatMovieReviewScore(averageScore),
             color = ActiveAccent,
-            fontSize = 19.sp,
-            lineHeight = 22.sp,
+            fontSize = 17.sp,
+            lineHeight = 20.sp,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
             modifier = Modifier.padding(start = 4.dp),
             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
