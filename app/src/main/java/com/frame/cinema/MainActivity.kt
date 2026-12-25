@@ -846,10 +846,22 @@ private fun FrameNativeApp(
     )
     var search by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
+    val recordSearchFocusRequester = remember { FocusRequester() }
     val searchKeyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val recordPageUiState = rememberRecordPageUiState()
     var recordSearch by recordPageUiState.search
+    val recordSearchWorkIdentities = remember(recordVideos, recordFolderSources, manualSeriesGroups) {
+        recordWorkIdentities(recordVideos, recordFolderSources, manualSeriesGroups)
+    }
+    val recordSearchIdentityKeys = remember(recordSearchWorkIdentities) {
+        recordSearchWorkIdentities.mapValues { it.value.key }
+    }
+    val recordSearchDisplayTitles = remember(recordSearchWorkIdentities, seriesTitleOverrides) {
+        recordSearchWorkIdentities.mapValues { (id, identity) ->
+            seriesTitleOverrides[identity.key]?.takeIf { it.isNotBlank() } ?: identity.title
+        }
+    }
     var reviewVideoSearch by recordPageUiState.reviewVideoSearch
     var targetReviewId by recordPageUiState.targetReviewId
     var targetRecordVideoId by recordPageUiState.targetVideoId
@@ -1082,9 +1094,13 @@ private fun FrameNativeApp(
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
     LaunchedEffect(displayedSheet) {
-        if (displayedSheet == SheetType.SEARCH) {
+        if (displayedSheet == SheetType.SEARCH || displayedSheet == SheetType.RECORD_SEARCH) {
             withFrameNanos { }
-            searchFocusRequester.requestFocus()
+            if (displayedSheet == SheetType.RECORD_SEARCH) {
+                recordSearchFocusRequester.requestFocus()
+            } else {
+                searchFocusRequester.requestFocus()
+            }
             searchKeyboardController?.show()
         }
     }
@@ -3491,6 +3507,7 @@ if (playing == null) {
                             recordSearch,
                             { recordSearch = it },
                             Modifier.fillMaxWidth().height(50.dp)
+                                .focusRequester(recordSearchFocusRequester)
                                 .onFocusChanged { sheetKeyboardUp = it.isFocused }
                                 .shadow(4.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black.copy(alpha = .03f), spotColor = Color.Black.copy(alpha = .03f))
                                 .clip(RoundedCornerShape(16.dp))
@@ -3511,7 +3528,10 @@ if (playing == null) {
                             reviewEntries = reviewEntries,
                             videos = recordVideos,
                             videoById = recordVideoById,
-                            matchesVideoName = { video, query -> matchesVideoLibrarySearch(video, query) }
+                            matchesVideoName = { video, query -> matchesVideoLibrarySearch(video, query) },
+                            hiddenVideoIds = hiddenRecordCardVideoIds,
+                            hiddenStandaloneReviewIds = hiddenStandaloneReviewIds,
+                            workIdentityKeyByVideoId = recordSearchIdentityKeys
                         )
                         val matchingReviewEntries = recordSearchResults.reviewedEntries
                         val matchingUnreviewedVideos = recordSearchResults.unreviewedVideos
@@ -3521,6 +3541,7 @@ if (playing == null) {
                                 ReviewedRecordSearchResultItem(
                                     entry = entry,
                                     video = video,
+                                    displayTitle = video?.let { recordSearchDisplayTitles[it.id] },
                                     matchingMetadata = video?.let {
                                         matchingVideoDetailSearchValues(it, recordQuery).joinToString(" · ")
                                     }.orEmpty(),
