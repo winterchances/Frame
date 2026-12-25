@@ -134,7 +134,7 @@ internal fun VideoRecordCard(
                     )
                     if (movieReviewCount > 0) {
                         MovieReviewCardScore(movieReviewScoreJson)
-                    } else if (ratingVideo.rating > 0f) {
+                    } else {
                         RatingStars(
                             ratingVideo.rating,
                             14.dp,
@@ -377,7 +377,7 @@ internal fun StandaloneRecordCard(
                 )
                 if (standaloneMovieReview != null) {
                     MovieReviewCardScore(standaloneMovieReview.scoreJson)
-                } else if (entry.rating > 0f) {
+                } else {
                     RatingStars(
                         entry.rating,
                         14.dp,
