@@ -4122,7 +4122,7 @@ if (playing == null) {
                                             reviewId = editReviewId,
                                             title = editReviewTitle,
                                             content = editReview,
-                                            rating = editRating,
+                                            rating = 0f,
                                             coverUri = editReviewCoverUri,
                                             coverPath = editReviewCoverPath,
                                             seriesKey = editSeriesKey
