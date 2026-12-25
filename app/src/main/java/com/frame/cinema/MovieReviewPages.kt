@@ -242,19 +242,16 @@ internal fun MovieReviewDetailPage(
 @Composable
 private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
     val ratedDimensions = MovieReviewScoreDimensions.filter { it in scores }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        ratedDimensions.chunked(3).forEach { columnDimensions ->
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        ratedDimensions.chunked(3).forEach { rowDimensions ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                columnDimensions.forEach { dimension ->
+                rowDimensions.forEach { dimension ->
                     val score = scores[dimension] ?: return@forEach
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(22.dp),
+                        modifier = Modifier.weight(1f).height(22.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
@@ -371,16 +368,19 @@ private fun MovieReviewScoreEditor(
     scores: Map<String, Float>,
     onScoresChange: (Map<String, Float>) -> Unit
 ) {
-    Row(
+    Column(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
-        MovieReviewScoreDimensions.chunked(3).forEach { columnDimensions ->
-            Column(Modifier.weight(1f)) {
-                columnDimensions.forEach { dimension ->
+        MovieReviewScoreDimensions.chunked(3).forEach { rowDimensions ->
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                rowDimensions.forEach { dimension ->
                     val score = scores[dimension]
                     Row(
-                        Modifier.fillMaxWidth().height(32.dp),
+                        Modifier.weight(1f).height(32.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
