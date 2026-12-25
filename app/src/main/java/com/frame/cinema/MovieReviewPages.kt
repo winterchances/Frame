@@ -28,7 +28,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -245,32 +244,44 @@ private fun MovieReviewScoreDimensionsView(scores: Map<String, Float>) {
     val ratedDimensions = MovieReviewScoreDimensions.filter { it in scores }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         ratedDimensions.chunked(3).forEach { rowDimensions ->
-            Text(
-                buildAnnotatedString {
-                    rowDimensions.forEachIndexed { index, dimension ->
-                        val score = scores[dimension] ?: return@forEachIndexed
-                        if (index > 0) {
-                            append("·")
-                        }
-                        pushStyle(androidx.compose.ui.text.SpanStyle(color = MutedText))
-                        append("$dimension ")
-                        pop()
-                        pushStyle(
-                            androidx.compose.ui.text.SpanStyle(
-                                color = ActiveAccent,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif
-                            )
-                        )
-                        append(if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score))
-                        pop()
-                    }
-                },
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                maxLines = 1,
-                softWrap = false
-            )
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                rowDimensions.forEachIndexed { index, dimension ->
+                    val score = scores[dimension] ?: return@forEachIndexed
+                    if (index > 0) {
+                        Text(
+                            "·",
+                            color = MutedText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            dimension,
+                            color = MutedText,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                        Box(
+                            modifier = Modifier.width(24.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Text(
+                                if (score % 1f == 0f) score.toInt().toString() else formatMovieReviewScore(score),
+                                color = ActiveAccent,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+                                textAlign = TextAlign.End,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
