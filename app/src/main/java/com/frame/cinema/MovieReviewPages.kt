@@ -198,6 +198,7 @@ internal fun MovieReviewDetailPage(
                     MovieReviewBodyEditorField("人设：", characterText, { characterText = it })
                     Spacer(Modifier.height(28.dp))
                     MovieReviewBodyEditorField("制作：", productionText, { productionText = it })
+                    Spacer(Modifier.height(28.dp))
                     BasicTextField(
                         value = textFieldValue,
                         onValueChange = { textFieldValue = it },
