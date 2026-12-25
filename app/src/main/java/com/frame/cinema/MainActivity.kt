@@ -4153,9 +4153,6 @@ if (playing == null) {
                             }
                             }
                         } else {
-                            val canSetVideoRating = allowReviewRating && editReviewId == null &&
-                                editReviewVideoId != null &&
-                                reviewEntries.none { it.videoId == editReviewVideoId }
                         if (editReviewId == null && showReviewVideoActions) {
                             Row(
                                 Modifier.fillMaxWidth(),
