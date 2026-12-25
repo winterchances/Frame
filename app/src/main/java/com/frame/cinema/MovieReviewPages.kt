@@ -386,7 +386,6 @@ private fun MovieReviewScoreEditor(
                                 rating = (score ?: 0f) / 2f,
                                 size = 15.dp,
                                 spacing = 2.dp,
-                                continuousFill = true,
                                 onRate = { stars ->
                                     val selectedScore = (stars * 2f).coerceIn(1f, 10f)
                                     if (score != null && kotlin.math.abs(score - selectedScore) < 0.001f) {
