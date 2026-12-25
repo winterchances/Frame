@@ -121,7 +121,6 @@ internal fun buildRecordsPageData(
             val primary = when (sortMode) {
                 RecordSortMode.ADDED -> a.addedAt.compareTo(b.addedAt)
                 RecordSortMode.NAME -> compareNaturalVideoNames(a.name, b.name)
-                RecordSortMode.RATING -> a.rating.compareTo(b.rating)
                 RecordSortMode.WATCHED -> a.lastPlayedAt.compareTo(b.lastPlayedAt)
                 RecordSortMode.RECORD_TIME -> 0
             }
