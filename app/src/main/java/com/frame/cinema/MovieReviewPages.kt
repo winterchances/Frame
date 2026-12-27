@@ -26,6 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -318,20 +322,58 @@ private fun MovieReviewBodyEditorField(
             trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
         )
     )
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 28.dp)
-    ) {
-        Text(
-            label,
-            modifier = Modifier.alignByBaseline(),
-            style = bodyTextStyle
+
+    Layout(
+        modifier = Modifier.fillMaxWidth(),
+        content = {
+            Text(label, style = bodyTextStyle)
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.heightIn(min = 28.dp),
+                textStyle = bodyTextStyle
+            )
+        }
+    ) { measurables, constraints ->
+        val labelPlaceable = measurables[0].measure(
+            constraints.copy(minWidth = 0, minHeight = 0)
         )
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = 28.dp),
-            textStyle = bodyTextStyle
+        val fieldWidth = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - labelPlaceable.width).coerceAtLeast(0)
+        } else {
+            Constraints.Infinity
+        }
+        val fieldPlaceable = measurables[1].measure(
+            constraints.copy(
+                minWidth = fieldWidth,
+                maxWidth = fieldWidth,
+                minHeight = 0
+            )
         )
+
+        val labelBaseline = labelPlaceable[FirstBaseline].let {
+            if (it == AlignmentLine.Unspecified) labelPlaceable.height else it
+        }
+        val fieldBaseline = fieldPlaceable[FirstBaseline].let {
+            if (it == AlignmentLine.Unspecified) fieldPlaceable.height else it
+        }
+
+        // Keep the label fixed and place the field using its measured, real first baseline.
+        // The outer height follows the field's line count, but does not grow for a 1–2 px
+        // baseline-metric difference between an empty field and its first entered character.
+        val fieldY = labelBaseline - fieldBaseline
+        val layoutWidth = constraints.constrainWidth(
+            if (constraints.hasBoundedWidth) constraints.maxWidth
+            else labelPlaceable.width + fieldPlaceable.width
+        )
+        val layoutHeight = constraints.constrainHeight(
+            maxOf(28.dp.roundToPx(), labelPlaceable.height, fieldPlaceable.height)
+        )
+
+        layout(layoutWidth, layoutHeight) {
+            labelPlaceable.placeRelative(0, 0)
+            fieldPlaceable.placeRelative(labelPlaceable.width, fieldY)
+        }
     }
 }
 
