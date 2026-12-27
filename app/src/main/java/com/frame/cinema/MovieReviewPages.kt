@@ -305,13 +305,13 @@ private fun MovieReviewBodyEditorField(
     value: String,
     onValueChange: (String) -> Unit
 ) {
+    val stableBaseline = with(LocalDensity.current) { 20.dp.roundToPx() }
     Row(
-        Modifier.fillMaxWidth().height(28.dp),
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().heightIn(min = 28.dp)
     ) {
         Text(
             label,
-            modifier = Modifier.alignByBaseline(),
+            modifier = Modifier.alignBy { stableBaseline },
             fontSize = 16.sp,
             lineHeight = 28.sp,
             letterSpacing = 0.sp,
@@ -320,7 +320,7 @@ private fun MovieReviewBodyEditorField(
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).alignByBaseline().height(28.dp),
+            modifier = Modifier.weight(1f).alignBy { stableBaseline }.heightIn(min = 28.dp),
             textStyle = TextStyle.Default.copy(
                 fontSize = 16.sp,
                 lineHeight = 28.sp,
