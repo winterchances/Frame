@@ -305,28 +305,32 @@ private fun MovieReviewBodyEditorField(
     value: String,
     onValueChange: (String) -> Unit
 ) {
-    val stableBaseline = with(LocalDensity.current) { 20.dp.roundToPx() }
+    val bodyTextStyle = TextStyle.Default.copy(
+        fontSize = 16.sp,
+        lineHeight = 28.sp,
+        letterSpacing = 0.sp,
+        color = MainText,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+            includeFontPadding = false
+        ),
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+            alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+            trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
+        )
+    )
     Row(
         Modifier.fillMaxWidth().heightIn(min = 28.dp)
     ) {
         Text(
             label,
-            modifier = Modifier.alignBy { stableBaseline },
-            fontSize = 16.sp,
-            lineHeight = 28.sp,
-            letterSpacing = 0.sp,
-            color = MainText
+            modifier = Modifier.alignByBaseline(),
+            style = bodyTextStyle
         )
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f).alignBy { stableBaseline }.heightIn(min = 28.dp),
-            textStyle = TextStyle.Default.copy(
-                fontSize = 16.sp,
-                lineHeight = 28.sp,
-                letterSpacing = 0.sp,
-                color = MainText
-            )
+            modifier = Modifier.weight(1f).alignByBaseline().heightIn(min = 28.dp),
+            textStyle = bodyTextStyle
         )
     }
 }
