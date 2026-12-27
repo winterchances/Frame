@@ -365,13 +365,19 @@ private fun MovieReviewBodyEditorField(
         // The outer height follows the field's line count, but does not grow for a 1–2 px
         // baseline-metric difference between an empty field and its first entered character.
         val fieldY = labelBaseline - fieldBaseline
-        val layoutWidth = constraints.constrainWidth(
-            if (constraints.hasBoundedWidth) constraints.maxWidth
-            else labelPlaceable.width + fieldPlaceable.width
+        val desiredWidth = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            (labelPlaceable.width + fieldPlaceable.width).coerceAtLeast(constraints.minWidth)
+        }
+        val layoutWidth = desiredWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val desiredHeight = maxOf(
+            28.dp.roundToPx(),
+            labelPlaceable.height,
+            fieldPlaceable.height,
+            constraints.minHeight
         )
-        val layoutHeight = constraints.constrainHeight(
-            maxOf(28.dp.roundToPx(), labelPlaceable.height, fieldPlaceable.height)
-        )
+        val layoutHeight = desiredHeight.coerceAtMost(constraints.maxHeight)
 
         layout(layoutWidth, layoutHeight) {
             labelPlaceable.placeRelative(0, 0)
