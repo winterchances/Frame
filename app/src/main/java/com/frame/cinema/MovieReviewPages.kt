@@ -343,13 +343,16 @@ private fun MovieReviewBodyEditorField(
         } else {
             Constraints.Infinity
         }
-        val fieldPlaceable = measurables[1].measure(
+        val fieldConstraints = if (constraints.hasBoundedWidth) {
             constraints.copy(
                 minWidth = fieldWidth,
                 maxWidth = fieldWidth,
                 minHeight = 0
             )
-        )
+        } else {
+            constraints.copy(minWidth = 0, minHeight = 0)
+        }
+        val fieldPlaceable = measurables[1].measure(fieldConstraints)
 
         val labelBaseline = labelPlaceable[FirstBaseline].let {
             if (it == AlignmentLine.Unspecified) labelPlaceable.height else it
