@@ -217,6 +217,44 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun seasonAnchoredFolderKeepsNumericEpisodeOrderAndMovesSpecialsAfterRegularEpisodes() {
+        fun file(id: Long, name: String, folder: String) = VideoItem(
+            id = id,
+            uri = "content://video/$id",
+            name = name,
+            originalFileName = name,
+            size = "",
+            date = "",
+            addedAt = id
+        )
+
+        val videos = listOf(
+            file(1, "EP13 加长版.mp4", "夜之回响/第一季"),
+            file(2, "EP14 加长版.mp4", "夜之回响/第一季"),
+            file(3, "EP15 加长版.mp4", "夜之回响/第一季"),
+            file(4, "第一季.mp4", "夜之回响"),
+            file(5, "EP01.mp4", "夜之回响/第二季"),
+            file(6, "番外2.mp4", "夜之回响/第二季"),
+            file(7, "EP02.mp4", "夜之回响/第二季"),
+            file(8, "第二季.mp4", "夜之回响")
+        )
+        val sources = videos.associate { video ->
+            video.id to VideoFolderSource("tree://series", when (video.id) {
+                1L, 2L, 3L -> "夜之回响/第一季"
+                5L, 6L, 7L -> "夜之回响/第二季"
+                else -> "夜之回响"
+            })
+        }
+
+        val series = groupLibraryDisplayItems(videos, sources).single() as LibraryDisplayItem.Series
+
+        assertEquals(
+            listOf(4L, 1L, 2L, 3L, 8L, 5L, 7L, 6L),
+            series.videos.map { it.id }
+        )
+    }
+
+    @Test
     fun keepsDifferentWorkFoldersUnderOneProductionFolderSeparate() {
         val first = video(1, "EP01.mp4", "1").copy(filenameMetadataJson = null)
         val second = video(2, "EP02.mp4", "2").copy(filenameMetadataJson = null)
