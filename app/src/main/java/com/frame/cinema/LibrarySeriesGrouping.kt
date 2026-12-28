@@ -216,6 +216,7 @@ internal fun groupLibraryDisplayItemsAutomatically(
                 .thenBy {
                     val metadata = episodeMetadataByVideoId[it.id]
                     when {
+                        standaloneSeasonByVideoId[it.id] != null -> -1
                         metadata?.episodeStart == null -> 2
                         !metadata.episodeType.isNullOrBlank() -> 1
                         else -> 0
