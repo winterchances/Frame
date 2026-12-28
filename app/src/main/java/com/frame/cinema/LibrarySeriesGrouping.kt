@@ -218,7 +218,7 @@ internal fun groupLibraryDisplayItemsAutomatically(
                     when {
                         standaloneSeasonByVideoId[it.id] != null -> -1
                         metadata?.episodeStart == null -> 2
-                        !metadata.episodeType.isNullOrBlank() -> 1
+                        !metadata?.episodeType.isNullOrBlank() -> 1
                         else -> 0
                     }
                 }
@@ -264,7 +264,7 @@ internal fun groupLibraryDisplayItemsAutomatically(
                     val metadata = episodeMetadataForVideo(it.video)
                     when {
                         metadata?.episodeStart == null -> 2
-                        !metadata.episodeType.isNullOrBlank() -> 1
+                        !metadata?.episodeType.isNullOrBlank() -> 1
                         else -> 0
                     }
                 }
