@@ -218,7 +218,7 @@ class LibrarySeriesGroupingTest {
 
     @Test
     fun seasonAnchoredFolderKeepsNumericEpisodeOrderAndMovesSpecialsAfterRegularEpisodes() {
-        fun file(id: Long, name: String, folder: String) = VideoItem(
+        fun file(id: Long, name: String) = VideoItem(
             id = id,
             uri = "content://video/$id",
             name = name,
@@ -229,14 +229,14 @@ class LibrarySeriesGroupingTest {
         )
 
         val videos = listOf(
-            file(1, "EP13 加长版.mp4", "夜之回响/第一季"),
-            file(2, "EP14 加长版.mp4", "夜之回响/第一季"),
-            file(3, "EP15 加长版.mp4", "夜之回响/第一季"),
-            file(4, "第一季.mp4", "夜之回响"),
-            file(5, "EP01.mp4", "夜之回响/第二季"),
-            file(6, "番外2.mp4", "夜之回响/第二季"),
-            file(7, "EP02.mp4", "夜之回响/第二季"),
-            file(8, "第二季.mp4", "夜之回响")
+            file(1, "EP13.mp4"),
+            file(2, "EP14.mp4"),
+            file(3, "EP15.mp4"),
+            file(4, "第一季.mp4"),
+            file(5, "EP01.mp4"),
+            file(6, "番外2.mp4"),
+            file(7, "EP02.mp4"),
+            file(8, "第二季.mp4")
         )
         val sources = videos.associate { video ->
             video.id to VideoFolderSource("tree://series", when (video.id) {
