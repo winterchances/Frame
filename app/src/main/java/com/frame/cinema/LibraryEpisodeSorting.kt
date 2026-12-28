@@ -128,7 +128,8 @@ internal fun sortLibrarySeriesEpisodesForDrawer(videos: List<VideoItem>): List<V
         val season: Int,
         val episodeStart: Double,
         val episodeEnd: Double,
-        val originalIndex: Int
+        val originalIndex: Int,
+        val orderClass: Int
     )
 
     return videos.mapIndexed { index, video ->
@@ -142,9 +143,15 @@ internal fun sortLibrarySeriesEpisodesForDrawer(videos: List<VideoItem>): List<V
             ?: Double.POSITIVE_INFINITY
         val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0.0 }
             ?: start
-        DrawerEpisode(video, season, start, end, index)
+        val orderClass = when {
+            metadata?.episodeStart == null -> 2
+            !metadata?.episodeType.isNullOrBlank() -> 1
+            else -> 0
+        }
+        DrawerEpisode(video, season, start, end, index, orderClass)
     }.sortedWith(
         compareBy<DrawerEpisode> { it.season }
+            .thenBy { it.orderClass }
             .thenBy { it.episodeStart }
             .thenBy { it.episodeEnd }
             .thenBy { it.originalIndex }
