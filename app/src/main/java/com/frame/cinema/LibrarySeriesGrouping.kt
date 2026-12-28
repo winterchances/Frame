@@ -209,17 +209,25 @@ internal fun groupLibraryDisplayItemsAutomatically(
 
         val ordered = groupedEntries.sortedWith(
             compareBy<VideoItem> {
-                standaloneSeasonByVideoId[it.id]
-                    ?: episodeMetadataByVideoId[it.id]?.season
-                    ?: 1
+                if (isSeasonAnchoredCollection) {
+                    when {
+                        standaloneSeasonByVideoId[it.id] != null -> 0
+                        episodeMetadataByVideoId[it.id]?.episodeStart != null -> 1
+                        else -> 2
+                    }
+                } else {
+                    when {
+                        episodeMetadataByVideoId[it.id]?.episodeStart == null -> 2
+                        !episodeMetadataByVideoId[it.id]?.episodeType.isNullOrBlank() -> 1
+                        else -> 0
+                    }
+                }
             }
                 .thenBy {
-                    val metadata = episodeMetadataByVideoId[it.id]
-                    when {
-                        standaloneSeasonByVideoId[it.id] != null -> -1
-                        metadata?.episodeStart == null -> 2
-                        !metadata?.episodeType.isNullOrBlank() -> 1
-                        else -> 0
+                    if (isSeasonAnchoredCollection && standaloneSeasonByVideoId[it.id] != null) {
+                        standaloneSeasonByVideoId[it.id] ?: Int.MAX_VALUE
+                    } else {
+                        episodeMetadataByVideoId[it.id]?.season ?: Int.MAX_VALUE
                     }
                 }
                 .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
