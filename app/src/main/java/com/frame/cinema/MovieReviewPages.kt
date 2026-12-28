@@ -203,24 +203,13 @@ internal fun MovieReviewDetailPage(
                     Spacer(Modifier.height(28.dp))
                     MovieReviewBodyEditorField("制作：", productionText, { productionText = it })
                     Spacer(Modifier.height(28.dp))
-                    BasicTextField(
+                    MovieReviewBodyEditorTextField(
+                        label = "其他：",
                         value = textFieldValue,
                         onValueChange = { textFieldValue = it },
                         modifier = Modifier.fillMaxWidth()
-                            .defaultMinSize(minHeight = 260.dp)
                             .bringIntoViewRequester(bodyBringIntoViewRequester),
-                        onTextLayout = { textLayoutResult = it },
-                        textStyle = TextStyle.Default.copy(
-                            fontSize = 16.sp,
-                            lineHeight = 28.sp,
-                            letterSpacing = 0.sp,
-                            color = MainText,
-                        ),
-                        decorationBox = { inner ->
-                            Box(Modifier.fillMaxWidth()) {
-                                inner()
-                            }
-                        }
+                        onTextLayout = { textLayoutResult = it }
                     )
                 } else {
                     Text(
@@ -379,6 +368,85 @@ private fun MovieReviewBodyEditorField(
         )
         val layoutHeight = desiredHeight.coerceAtMost(constraints.maxHeight)
 
+        layout(layoutWidth, layoutHeight) {
+            labelPlaceable.placeRelative(0, 0)
+            fieldPlaceable.placeRelative(labelPlaceable.width, fieldY)
+        }
+    }
+}
+
+@Composable
+private fun MovieReviewBodyEditorTextField(
+    label: String,
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    modifier: Modifier = Modifier,
+    onTextLayout: (TextLayoutResult) -> Unit
+) {
+    val bodyTextStyle = TextStyle.Default.copy(
+        fontSize = 16.sp,
+        lineHeight = 28.sp,
+        letterSpacing = 0.sp,
+        color = MainText,
+        platformStyle = androidx.compose.ui.text.PlatformTextStyle(
+            includeFontPadding = false
+        ),
+        lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+            alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+            trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
+        )
+    )
+
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(label, style = bodyTextStyle)
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.defaultMinSize(minHeight = 260.dp),
+                onTextLayout = onTextLayout,
+                textStyle = bodyTextStyle,
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxWidth()) { inner() }
+                }
+            )
+        }
+    ) { measurables, constraints ->
+        val labelPlaceable = measurables[0].measure(
+            constraints.copy(minWidth = 0, minHeight = 0)
+        )
+        val fieldWidth = if (constraints.hasBoundedWidth) {
+            (constraints.maxWidth - labelPlaceable.width).coerceAtLeast(0)
+        } else {
+            Constraints.Infinity
+        }
+        val fieldConstraints = if (constraints.hasBoundedWidth) {
+            constraints.copy(minWidth = fieldWidth, maxWidth = fieldWidth, minHeight = 0)
+        } else {
+            constraints.copy(minWidth = 0, minHeight = 0)
+        }
+        val fieldPlaceable = measurables[1].measure(fieldConstraints)
+        val labelBaseline = labelPlaceable[FirstBaseline].let {
+            if (it == AlignmentLine.Unspecified) labelPlaceable.height else it
+        }
+        val fieldBaseline = fieldPlaceable[FirstBaseline].let {
+            if (it == AlignmentLine.Unspecified) fieldPlaceable.height else it
+        }
+        val fieldY = labelBaseline - fieldBaseline
+        val desiredWidth = if (constraints.hasBoundedWidth) {
+            constraints.maxWidth
+        } else {
+            (labelPlaceable.width + fieldPlaceable.width).coerceAtLeast(constraints.minWidth)
+        }
+        val layoutWidth = desiredWidth.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val desiredHeight = maxOf(
+            260.dp.roundToPx(),
+            labelPlaceable.height,
+            fieldPlaceable.height,
+            constraints.minHeight
+        )
+        val layoutHeight = desiredHeight.coerceAtMost(constraints.maxHeight)
         layout(layoutWidth, layoutHeight) {
             labelPlaceable.placeRelative(0, 0)
             fieldPlaceable.placeRelative(labelPlaceable.width, fieldY)
