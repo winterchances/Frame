@@ -176,9 +176,9 @@ internal fun LibrarySeriesDrawer(
         ) {
             val currentSeries = series
             if (currentSeries != null) {
-                val sortedEpisodes = androidx.compose.runtime.remember(currentSeries.videos) {
-                    sortLibrarySeriesEpisodesForDrawer(currentSeries.videos)
-                }
+                // Series grouping already publishes season/episode order with folder context.
+                // Re-sorting here would discard folder-derived seasons and move specials between episodes.
+                val sortedEpisodes = currentSeries.videos
                 BoxWithConstraints(
                     Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
                 ) {
