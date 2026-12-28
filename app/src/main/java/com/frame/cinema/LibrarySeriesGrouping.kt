@@ -207,19 +207,24 @@ internal fun groupLibraryDisplayItemsAutomatically(
         }
         if (groupedEntries.size < 2) return@mapNotNull null
 
-        val ordered = if (isSeasonAnchoredCollection) {
-            groupedEntries.sortedWith(
-                compareBy<VideoItem> { standaloneSeasonByVideoId[it.id] ?: Int.MAX_VALUE }
-                    .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
-            )
-        } else {
-            groupedEntries.sortedWith(
-                compareBy<VideoItem> { episodeMetadataByVideoId[it.id]?.season ?: 1 }
-                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
-                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
-                    .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
-            )
-        }
+        val ordered = groupedEntries.sortedWith(
+            compareBy<VideoItem> {
+                standaloneSeasonByVideoId[it.id]
+                    ?: episodeMetadataByVideoId[it.id]?.season
+                    ?: 1
+            }
+                .thenBy {
+                    val metadata = episodeMetadataByVideoId[it.id]
+                    when {
+                        metadata?.episodeStart == null -> 2
+                        !metadata.episodeType.isNullOrBlank() -> 1
+                        else -> 0
+                    }
+                }
+                .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
+                .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
+        )
         val identity = "folder:${key.treeUri}:${key.relativePath}"
         identity to LibraryDisplayItem.Series(
             title = directoryTitle,
@@ -254,6 +259,14 @@ internal fun groupLibraryDisplayItemsAutomatically(
         if (entries.size < 2) return@mapNotNull null
         val ordered = entries.sortedWith(
             compareBy<SeriesEpisode> { it.season }
+                .thenBy {
+                    val metadata = episodeMetadataForVideo(it.video)
+                    when {
+                        metadata?.episodeStart == null -> 2
+                        !metadata.episodeType.isNullOrBlank() -> 1
+                        else -> 0
+                    }
+                }
                 .thenBy { it.start ?: Double.POSITIVE_INFINITY }
                 .thenBy { it.end ?: Double.POSITIVE_INFINITY }
                 .thenBy { it.sourceIndex }
