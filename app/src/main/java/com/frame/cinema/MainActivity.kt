@@ -1093,8 +1093,10 @@ private fun FrameNativeApp(
     }
     val backdropBlur = maxOf(5.dp * maxOf(sheetProgress, clearDialogProgress, importDialogProgress, categoryDrawerProgress, seriesDrawerProgress), 5.dp * contextMenuBackdropProgress)
     var displayedSheet by remember { mutableStateOf(SheetType.NONE) }
-    LaunchedEffect(displayedSheet) {
-        if (displayedSheet == SheetType.SEARCH) {
+    LaunchedEffect(sheet) {
+        if (sheet == SheetType.SEARCH) {
+            // Key this effect to every SEARCH opening, not displayedSheet:
+            // displayedSheet intentionally retains the last visible sheet after close.
             withFrameNanos { }
             searchFocusRequester.requestFocus()
             searchKeyboardController?.show()
