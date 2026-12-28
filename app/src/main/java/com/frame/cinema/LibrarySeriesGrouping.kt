@@ -69,7 +69,7 @@ internal fun applyManualSeriesGroups(
         if (members.size < 2) null
         else group to LibraryDisplayItem.Series(
             title = group.title,
-            videos = members,
+            videos = sortLibrarySeriesEpisodesForDrawer(members),
             identityKey = "manual:${group.id}",
             allVideos = members
         )
