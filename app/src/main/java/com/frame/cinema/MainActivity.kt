@@ -1588,7 +1588,16 @@ private fun FrameNativeApp(
         if (isLandscape) { isLandscape = false; onOrientation(false) }
     }
 
-    val importPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    val importPicker = rememberLauncherForActivityResult(
+        object : androidx.activity.result.contract.ActivityResultContract<Array<String>, List<Uri>>() {
+            private val delegate = ActivityResultContracts.OpenMultipleDocuments()
+            override fun createIntent(context: Context, input: Array<String>): Intent =
+                delegate.createIntent(context, input).addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+
+            override fun parseResult(resultCode: Int, intent: Intent?): List<Uri> =
+                delegate.parseResult(resultCode, intent)
+        }
+    ) { uris ->
         scope.launch {
             val result = runCatching {
                 withContext(Dispatchers.IO) {
