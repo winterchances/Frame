@@ -460,25 +460,20 @@ private fun MovieReviewWorkHeader(displayTitle: String, scoreJson: String?) {
         Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.Start
     ) {
-        Box(
-            Modifier.fillMaxWidth().height(56.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            VideoCardTitle(
-                name = displayTitle,
-                modifier = Modifier.fillMaxWidth(),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-                fontSize = 20.sp,
-                color = if (displayVideoName(displayTitle) == "未命名") MutedText else MainText,
-                englishFontSize = 15.sp,
-                englishColor = MutedText,
-                lineHeight = 26.sp,
-                englishSpacing = 2.dp,
-                maxLines = 2,
-                showEnglish = true,
-                textAlign = TextAlign.Start
-            )
-        }
+        VideoCardTitle(
+            name = displayTitle,
+            modifier = Modifier.fillMaxWidth(),
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+            fontSize = 20.sp,
+            color = if (displayVideoName(displayTitle) == "未命名") MutedText else MainText,
+            englishFontSize = 15.sp,
+            englishColor = MutedText,
+            lineHeight = 26.sp,
+            englishSpacing = 2.dp,
+            maxLines = Int.MAX_VALUE,
+            showEnglish = true,
+            textAlign = TextAlign.Start
+        )
         Spacer(Modifier.height(8.dp))
         val averageScore = movieReviewAverageScore(scoreJson)
         Row(
