@@ -4490,9 +4490,23 @@ if (playing == null) {
                                                 Log.e("Frame", "Unable to delete MediaStore video", error)
                                                 notify("无法删除本地视频")
                                             }
+                                        } else if (repository.hasWritableDirectDocument(videoId)) {
+                                            if (repository.deleteDirectDocument(videoId)) {
+                                                if (repository.markLocalVideoDeleted(videoId)) {
+                                                    pendingLocalVideoDeleteId = null
+                                                    refreshVideo(videoId)
+                                                    notify("本地视频已删除，观影记录已保留")
+                                                } else {
+                                                    pendingLocalVideoDeleteId = null
+                                                    notify("原视频已删除，但记录状态更新失败")
+                                                }
+                                            } else {
+                                                pendingLocalVideoDeleteId = null
+                                                notify("文件提供方未能删除原视频，记录未更改")
+                                            }
                                         } else {
                                             pendingLocalVideoDeleteId = null
-                                            notify("当前文件来源不支持删除，未对原视频或记录作任何更改")
+                                            notify("该文件未授予直接删除权限。请重新导入时通过文件选择器授予写入权限，或扫描所在文件夹后再删除")
                                         }
                                     }
                                 }
