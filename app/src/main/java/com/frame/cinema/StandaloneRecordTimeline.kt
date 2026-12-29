@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.PlatformTextStyle
@@ -71,11 +70,12 @@ internal fun StandaloneRecordTimeline(
         Column(Modifier.fillMaxWidth()) {
             timelineEntries.forEachIndexed { index, timelineEntry ->
                 val timelineAccent = ActiveAccent
-                val dateRowCenterY = remember(timelineEntry.id) { mutableFloatStateOf(0f) }
+                val timelineRowTopRootY = remember(timelineEntry.id) { mutableFloatStateOf(0f) }
+                val dateRowCenterRootY = remember(timelineEntry.id) { mutableFloatStateOf(0f) }
                 Row(
                     Modifier.fillMaxWidth().drawBehind {
                         val axisX = 7.dp.toPx()
-                        val dotCenterY = dateRowCenterY.floatValue
+                        val dotCenterY = dateRowCenterRootY.floatValue - timelineRowTopRootY.floatValue
                         val lineWidth = 0.8.dp.toPx()
                         val lineColor = timelineAccent.copy(alpha = 0.32f)
                         val dotColor = timelineAccent.copy(alpha = 0.48f)
@@ -104,6 +104,9 @@ internal fun StandaloneRecordTimeline(
                             center = Offset(axisX, dotCenterY)
                         )
                     }
+                    .onGloballyPositioned { coordinates ->
+                        timelineRowTopRootY.floatValue = coordinates.positionInRoot().y
+                    }
                 ) {
                     Spacer(Modifier.width(14.dp))
                     Column(
@@ -123,7 +126,7 @@ internal fun StandaloneRecordTimeline(
                             lineHeight = 14.sp,
                             style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false)),
                             modifier = Modifier.onGloballyPositioned { coordinates ->
-                                dateRowCenterY.floatValue = coordinates.positionInParent().y + coordinates.size.height / 2f
+                                dateRowCenterRootY.floatValue = coordinates.positionInRoot().y + coordinates.size.height / 2f
                             }
                         )
                         Text(
