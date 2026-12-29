@@ -208,40 +208,41 @@ internal fun groupLibraryDisplayItemsAutomatically(
         if (groupedEntries.size < 2) return@mapNotNull null
 
         val ordered = groupedEntries.sortedWith(
-            compareBy<VideoItem> {
-                if (isSeasonAnchoredCollection) {
-                    val metadata = episodeMetadataByVideoId[it.id]
-                    val sourceName = it.originalFileName?.takeIf { name -> name.isNotBlank() } ?: it.name
-                    val parsedTitle = sourceMetadataByVideoId[it.id]?.displayTitle
-                    when {
-                        standaloneSeasonByVideoId[it.id] != null -> 0
-                        metadata?.episodeStart != null &&
-                            metadata.episodeType.isNullOrBlank() &&
-                            !isLikelyAuxiliaryVideo(sourceName, parsedTitle, directoryTitle) -> 1
-                        metadata?.episodeStart != null -> 2
-                        else -> 3
+            if (isSeasonAnchoredCollection) {
+                compareBy<VideoItem> {
+                    standaloneSeasonByVideoId[it.id]
+                        ?: episodeMetadataByVideoId[it.id]?.season
+                        ?: Int.MAX_VALUE
+                }
+                    .thenBy {
+                        val metadata = episodeMetadataByVideoId[it.id]
+                        val sourceName = it.originalFileName?.takeIf { name -> name.isNotBlank() } ?: it.name
+                        val parsedTitle = sourceMetadataByVideoId[it.id]?.displayTitle
+                        when {
+                            standaloneSeasonByVideoId[it.id] != null -> 0
+                            metadata?.episodeStart != null &&
+                                metadata.episodeType.isNullOrBlank() &&
+                                !isLikelyAuxiliaryVideo(sourceName, parsedTitle, directoryTitle) -> 1
+                            metadata?.episodeStart != null -> 2
+                            else -> 3
+                        }
                     }
-                } else {
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
+                    .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
+            } else {
+                compareBy<VideoItem> {
                     when {
                         episodeMetadataByVideoId[it.id]?.episodeStart == null -> 2
                         !episodeMetadataByVideoId[it.id]?.episodeType.isNullOrBlank() -> 1
                         else -> 0
                     }
                 }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.season ?: Int.MAX_VALUE }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
+                    .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
             }
-                // In season-anchored folders, each season label is followed by
-                // that season's episodes. Sorting by content type first moved
-                // every season label ahead of every episode.
-                .thenBy {
-                    if (isSeasonAnchoredCollection && standaloneSeasonByVideoId[it.id] != null) {
-                        standaloneSeasonByVideoId[it.id] ?: Int.MAX_VALUE
-                    } else {
-                        episodeMetadataByVideoId[it.id]?.season ?: Int.MAX_VALUE
-                    }
-                }
-                .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
-                .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
-                .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
         )
         val identity = "folder:${key.treeUri}:${key.relativePath}"
         identity to LibraryDisplayItem.Series(
