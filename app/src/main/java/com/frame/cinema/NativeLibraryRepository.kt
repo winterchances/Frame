@@ -828,10 +828,15 @@ class NativeLibraryRepository(context: Context) {
             if (!hasPersistedRead) {
                 runCatching {
                     app.contentResolver.takePersistableUriPermission(
+                        grantUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                }.recoverCatching {
+                    app.contentResolver.takePersistableUriPermission(
                         grantUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
                     )
                 }.onFailure {
-                    Log.e("Frame", "Unable to persist read access for imported video", it)
+                    Log.e("Frame", "Unable to persist access for imported video", it)
                 }
             }
             val permissionConfirmed = app.contentResolver.persistedUriPermissions.any {
@@ -1465,6 +1470,33 @@ class NativeLibraryRepository(context: Context) {
         val mediaId = documentId.takeIf { it.startsWith("video:") }
             ?.substringAfter(':')?.toLongOrNull() ?: return null
         return ContentUris.withAppendedId(MediaStore.Video.Media.getContentUri("external"), mediaId)
+    }
+
+    fun hasWritableDirectDocument(id: Long): Boolean {
+        val item = store.videoById(id) ?: return false
+        val uri = Uri.parse(item.uri)
+        if (!runCatching { DocumentsContract.isDocumentUri(app, uri) }.getOrDefault(false)) return false
+        return app.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isWritePermission
+        }
+    }
+
+    fun deleteDirectDocument(id: Long): Boolean = withMutation {
+        val item = store.videoById(id) ?: return@withMutation false
+        val uri = Uri.parse(item.uri)
+        if (!runCatching { DocumentsContract.isDocumentUri(app, uri) }.getOrDefault(false)) {
+            return@withMutation false
+        }
+        val hasWriteGrant = app.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isWritePermission
+        }
+        if (!hasWriteGrant) {
+            Log.w("Frame", "Direct document delete denied: missing persisted write grant, videoId=$id")
+            return@withMutation false
+        }
+        runCatching { DocumentsContract.deleteDocument(app.contentResolver, uri) }
+            .onFailure { Log.e("Frame", "Direct document delete failed, videoId=$id", it) }
+            .getOrDefault(false)
     }
 
     fun deleteFolderVideo(id: Long): Boolean = withMutation {
