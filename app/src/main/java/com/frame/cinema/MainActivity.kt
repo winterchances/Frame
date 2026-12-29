@@ -768,8 +768,10 @@ private fun FrameNativeApp(
             withContext(Dispatchers.IO) { repository.saveCategories(orderedCategories) }
         }
     }
-    LaunchedEffect(page) {
-        if (page != MainPage.RECORDS || recordsDataLoaded || recordsDataLoading) return@LaunchedEffect
+    // Prepare records in the background after the shared startup library snapshot,
+    // rather than waiting until the user opens the Records page.
+    LaunchedEffect(libraryVideosLoaded) {
+        if (!libraryVideosLoaded || recordsDataLoaded || recordsDataLoading) return@LaunchedEffect
         recordsDataLoading = true
         recordsDataLoadError = false
         val requestGeneration = ++recordsDataRequestGeneration
