@@ -822,26 +822,41 @@ class NativeLibraryRepository(context: Context) {
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
                 ?: existingTreeUri?.let(Uri::parse)
                 ?: uri
-            val hasPersistedRead = app.contentResolver.persistedUriPermissions.any {
-                it.uri == grantUri && it.isReadPermission
+            val persistedBefore = app.contentResolver.persistedUriPermissions.firstOrNull {
+                it.uri == grantUri
             }
-            if (!hasPersistedRead) {
-                runCatching {
+            // A previous read-only grant must not prevent a later import from
+            // upgrading the same document to read/write access.
+            if (persistedBefore?.isWritePermission != true) {
+                val readWritePersisted = runCatching {
                     app.contentResolver.takePersistableUriPermission(
                         grantUri,
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
-                }.recoverCatching {
-                    app.contentResolver.takePersistableUriPermission(
-                        grantUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                }.onFailure {
-                    Log.e("Frame", "Unable to persist access for imported video", it)
+                    true
+                }.getOrElse {
+                    Log.w("Frame", "Unable to persist read/write access for imported video", it)
+                    false
+                }
+                if (!readWritePersisted && persistedBefore?.isReadPermission != true) {
+                    runCatching {
+                        app.contentResolver.takePersistableUriPermission(
+                            grantUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                    }.onFailure {
+                        Log.e("Frame", "Unable to persist read access for imported video", it)
+                    }
                 }
             }
-            val permissionConfirmed = app.contentResolver.persistedUriPermissions.any {
-                it.uri == grantUri && it.isReadPermission
+            val persistedAfter = app.contentResolver.persistedUriPermissions.firstOrNull {
+                it.uri == grantUri
             }
+            Log.i(
+                "Frame",
+                "Imported video permission: read=${persistedAfter?.isReadPermission == true}, " +
+                    "write=${persistedAfter?.isWritePermission == true}, authority=${grantUri.authority}"
+            )
+            val permissionConfirmed = persistedAfter?.isReadPermission == true
             if (!permissionConfirmed) {
                 Log.e("Frame", "Skipping video without persistent read permission")
                 return@forEach
