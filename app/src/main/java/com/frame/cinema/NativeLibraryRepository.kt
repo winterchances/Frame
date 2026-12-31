@@ -772,8 +772,11 @@ class NativeLibraryRepository(context: Context) {
     fun importUris(
         uris: List<Uri>,
         onMetadataReady: (List<Long>) -> Unit = {},
-        folderSources: Map<String, VideoFolderSource> = emptyMap()
+        folderSources: Map<String, VideoFolderSource> = emptyMap(),
+        onProgress: (String) -> Unit = {}
     ): NativeLibraryImportResult = importLock.withLock {
+        val importStartedAt = SystemClock.elapsedRealtime()
+        FrameDiagnosticLogger.event("folder_import", "import_begin", mapOf("incoming_count" to uris.size.toString()))
         val knownVideos = dataMutationLock.write {
             if (!beginImport()) return@withLock NativeLibraryImportResult(0, emptyList())
             try {
@@ -782,29 +785,40 @@ class NativeLibraryRepository(context: Context) {
                 finishImport()
             }
         }
-        importUrisInternal(uris, onMetadataReady, folderSources, knownVideos)
+        FrameDiagnosticLogger.event("folder_import", "existing_videos_loaded",
+            mapOf("existing_count" to knownVideos.size.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - importStartedAt).toString()))
+        importUrisInternal(uris, onMetadataReady, folderSources, knownVideos, onProgress)
     }
 
     private fun importUrisInternal(
         uris: List<Uri>,
         onMetadataReady: (List<Long>) -> Unit,
         folderSources: Map<String, VideoFolderSource>,
-        knownVideos: MutableList<VideoItem>
+        knownVideos: MutableList<VideoItem>,
+        onProgress: (String) -> Unit
     ): NativeLibraryImportResult {
+        val importStartedAt = SystemClock.elapsedRealtime()
         var added = 0
         val changedVideos = mutableListOf<VideoItem>()
         val metadataReadyIds = mutableListOf<Long>()
         val scheduledThumbnailIds = mutableListOf<Long>()
+        val identityStartedAt = SystemClock.elapsedRealtime()
         val identityIndex = VideoImportIdentityIndex(app.contentResolver, knownVideos)
+        FrameDiagnosticLogger.event("folder_import", "identity_index_ready",
+            mapOf("existing_count" to knownVideos.size.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - identityStartedAt).toString()))
         val usedIds = knownVideos.mapTo(mutableSetOf()) { it.id }
         // Resolve category inheritance from series membership, not folder
         // identity: one scanned directory can contain multiple independent works.
         // Resolve each incoming URI once. The same pass also lets this scan
         // supply folder provenance for existing videos that were originally
         // imported through the file picker and therefore have no stored source.
-        val existingByUri = uris.associate { uri ->
-            uri.toString() to identityIndex.find(uri)
-        }
+        val matchingStartedAt = SystemClock.elapsedRealtime()
+        val existingByUri = uris.associate { uri -> uri.toString() to identityIndex.find(uri) }
+        FrameDiagnosticLogger.event("folder_import", "existing_matches_ready",
+            mapOf("incoming_count" to uris.size.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - matchingStartedAt).toString()))
         val incomingFolderSourcesByVideoId = buildMap {
             uris.forEach { uri ->
                 val existing = existingByUri[uri.toString()] ?: return@forEach
@@ -816,7 +830,14 @@ class NativeLibraryRepository(context: Context) {
         val storedFolderSourcesByVideoId = knownVideos.mapNotNull { video ->
             store.videoFolderSource(video.id)?.let { video.id to it }
         }.toMap()
+        var processedUris = 0
         uris.forEach { uri ->
+            processedUris++
+            if (processedUris == 1 || processedUris % 10 == 0 || processedUris == uris.size) {
+                onProgress("正在导入：$processedUris/${uris.size} 个视频")
+                FrameDiagnosticLogger.event("folder_import", "video_import_progress",
+                    mapOf("processed" to processedUris.toString(), "total" to uris.size.toString()))
+            }
             val existing = existingByUri[uri.toString()]
             val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
@@ -1007,12 +1028,18 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
+        FrameDiagnosticLogger.event("folder_import", "import_complete",
+            mapOf("incoming_count" to uris.size.toString(), "added_count" to added.toString(),
+                "changed_count" to changedVideos.size.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - importStartedAt).toString()))
+        onProgress("正在完成导入…")
         return NativeLibraryImportResult(added, changedVideos)
     }
 
     fun importFolder(
         treeUri: Uri,
-        onMetadataReady: (List<Long>) -> Unit = {}
+        onMetadataReady: (List<Long>) -> Unit = {},
+        onProgress: (String) -> Unit = {}
     ): NativeLibraryImportResult {
         val requestedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val readWritePersisted = runCatching {
@@ -1042,10 +1069,25 @@ class NativeLibraryRepository(context: Context) {
         )
         val root = DocumentFile.fromTreeUri(app, treeUri)
             ?: return NativeLibraryImportResult(0, emptyList())
+        val scanStartedAt = SystemClock.elapsedRealtime()
         val files = mutableListOf<Uri>()
         val folderSources = mutableMapOf<String, VideoFolderSource>()
+        var scannedDirectories = 0
+        var lastProgressAt = scanStartedAt
+        FrameDiagnosticLogger.event("folder_scan", "scan_begin")
+        onProgress("正在扫描文件夹…")
         fun collect(directory: DocumentFile, relativePath: String) {
-            val children = runCatching { directory.listFiles().toList() }.getOrNull() ?: return
+            val directoryStartedAt = SystemClock.elapsedRealtime()
+            scannedDirectories++
+            val children = try {
+                directory.listFiles().toList()
+            } catch (error: Exception) {
+                FrameDiagnosticLogger.event("folder_scan", "directory_read_failed",
+                    mapOf("depth" to relativePath.count { it == '/' }.plus(if (relativePath.isBlank()) 0 else 1).toString(),
+                        "error_type" to error.javaClass.simpleName,
+                        "directory_index" to scannedDirectories.toString()))
+                emptyList()
+            }
             children.forEach { child ->
                 runCatching {
                     if (child.isDirectory) {
@@ -1056,14 +1098,32 @@ class NativeLibraryRepository(context: Context) {
                         files += child.uri
                         folderSources[child.uri.toString()] = VideoFolderSource(treeUri.toString(), relativePath)
                     }
+                }.onFailure { error ->
+                    FrameDiagnosticLogger.event("folder_scan", "entry_read_failed",
+                        mapOf("error_type" to error.javaClass.simpleName))
                 }
+            }
+            val duration = SystemClock.elapsedRealtime() - directoryStartedAt
+            FrameDiagnosticLogger.event("folder_scan", "directory_read_complete",
+                mapOf("directory_index" to scannedDirectories.toString(),
+                    "depth" to relativePath.count { it == '/' }.plus(if (relativePath.isBlank()) 0 else 1).toString(),
+                    "child_count" to children.size.toString(), "video_count" to files.size.toString(),
+                    "duration_ms" to duration.toString()))
+            val now = SystemClock.elapsedRealtime()
+            if (scannedDirectories == 1 || scannedDirectories % 5 == 0 || now - lastProgressAt >= 2000L) {
+                lastProgressAt = now
+                onProgress("正在扫描：已检查 $scannedDirectories 个文件夹，发现 ${files.size} 个视频")
             }
         }
         // Keep the selected root name in provenance so selecting a work folder
         // itself still provides a grouping title. Delete/subtitle lookup strips
         // this optional root prefix before traversing from the tree root.
         collect(root, root.name.orEmpty())
-        return importUris(files, onMetadataReady, folderSources)
+        FrameDiagnosticLogger.event("folder_scan", "scan_complete",
+            mapOf("directory_count" to scannedDirectories.toString(), "video_count" to files.size.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - scanStartedAt).toString()))
+        onProgress("扫描完成，发现 ${files.size} 个视频，正在导入…")
+        return importUris(files, onMetadataReady, folderSources, onProgress)
     }
 
     /**
