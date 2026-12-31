@@ -1640,7 +1640,11 @@ private fun FrameNativeApp(
             scope.launch {
                 val result = runCatching {
                     withContext(Dispatchers.IO) {
-                        repository.importFolder(uri) { videoIds -> refreshVideos(videoIds) }
+                        repository.importFolder(
+                            uri,
+                            onMetadataReady = { videoIds -> refreshVideos(videoIds) },
+                            onProgress = { message -> runOnUiThread { notify(message) } }
+                        )
                     }
                 }
                 result.onSuccess { imported ->
