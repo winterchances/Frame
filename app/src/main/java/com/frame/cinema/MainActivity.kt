@@ -1643,7 +1643,7 @@ private fun FrameNativeApp(
                         repository.importFolder(
                             uri,
                             onMetadataReady = { videoIds -> refreshVideos(videoIds) },
-                            onProgress = { message -> runOnUiThread { notify(message) } }
+                            onProgress = { message -> android.os.Handler(android.os.Looper.getMainLooper()).post { notify(message) } }
                         )
                     }
                 }
