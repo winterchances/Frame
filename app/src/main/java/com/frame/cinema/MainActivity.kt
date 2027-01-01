@@ -652,6 +652,7 @@ private fun FrameNativeApp(
     var videoDetailsSeriesKey by remember { mutableStateOf<String?>(null) }
     var videoDetailsSeriesTitle by remember { mutableStateOf<String?>(null) }
     var videoDetailsSeriesDetailsJson by remember { mutableStateOf<String?>(null) }
+    var videoDetailsSeriesDetailsByIdentityKey by remember { mutableStateOf<Map<String, String?>>(emptyMap()) }
     var videoDetailsSeriesByRepresentativeId by remember { mutableStateOf<Map<Long, LibraryDisplayItem.Series>>(emptyMap()) }
     var videoDetailsGroupVideos by videoDetailsUiState.groupVideos
     val videoDetailsSwipeOffset = videoDetailsUiState.swipeOffset
@@ -1450,9 +1451,11 @@ private fun FrameNativeApp(
         videoDetailsDraft = VideoDetailsDraft()
         scope.launch {
             val memberIds = series.allVideos.mapTo(mutableSetOf()) { it.id }
-            val savedDetails = withContext(Dispatchers.IO) {
+            val seriesKeys = (videoDetailsSeriesByRepresentativeId.values.map { it.identityKey } + series.identityKey)
+                .distinct()
+            val loadedDetails = withContext(Dispatchers.IO) {
                 repository.clearVideoDetails(memberIds)
-                repository.seriesDetails(series.identityKey)
+                seriesKeys.associateWith { key -> repository.seriesDetails(key) }
             }
             // Remove only the legacy detail fields; preserve all other video data.
             videos = videos.map { item ->
@@ -1463,7 +1466,9 @@ private fun FrameNativeApp(
                     if (item.id in memberIds) item.copy(detailsJson = null) else item
                 }
             }
+            videoDetailsSeriesDetailsByIdentityKey = loadedDetails
             if (videoDetailsSeriesKey == series.identityKey) {
+                val savedDetails = loadedDetails[series.identityKey]
                 videoDetailsSeriesDetailsJson = savedDetails
                 videoDetailsDraft = VideoDetailsDraft.fromJson(savedDetails)
             }
@@ -4723,8 +4728,12 @@ if (playing == null) {
                                     )
                             ) {
                                 if (swipeNeighbor != null && kotlin.math.abs(swipeOffset) > .5f) {
+                                    val swipeNeighborSeries = videoDetailsSeriesByRepresentativeId[swipeNeighbor.id]
                                     VideoDetailsSwipePreview(
                                         video = swipeNeighbor,
+                                        detailsJson = swipeNeighborSeries?.let {
+                                            videoDetailsSeriesDetailsByIdentityKey[it.identityKey]
+                                        },
                                         modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset((swipeNeighborBaseOffset + swipeOffset).roundToInt(), 0) }.fillMaxSize(),
                                         posterBackground = PosterBrush(swipeNeighbor.bgIndex),
                                         surfaceColor = MaterialTheme.colorScheme.surface,
