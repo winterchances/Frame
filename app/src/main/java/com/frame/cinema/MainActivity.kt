@@ -4731,8 +4731,10 @@ if (playing == null) {
                                     val swipeNeighborSeries = videoDetailsSeriesByRepresentativeId[swipeNeighbor.id]
                                     VideoDetailsSwipePreview(
                                         video = swipeNeighbor,
-                                        detailsJson = swipeNeighborSeries?.let {
-                                            videoDetailsSeriesDetailsByIdentityKey[it.identityKey]
+                                        detailsJson = if (swipeNeighborSeries != null) {
+                                            videoDetailsSeriesDetailsByIdentityKey[swipeNeighborSeries.identityKey]
+                                        } else {
+                                            swipeNeighbor.detailsJson
                                         },
                                         modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset((swipeNeighborBaseOffset + swipeOffset).roundToInt(), 0) }.fillMaxSize(),
                                         posterBackground = PosterBrush(swipeNeighbor.bgIndex),
