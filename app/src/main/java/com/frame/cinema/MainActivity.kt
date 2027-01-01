@@ -1425,8 +1425,22 @@ private fun FrameNativeApp(
         videoDetailsStandaloneReviewId = null
         videoDetailsSeriesKey = series.identityKey
         videoDetailsSeriesTitle = series.title
-        videoDetailsGroupVideos = navigationVideos?.takeIf { it.isNotEmpty() } ?: listOf(representative)
-        videoDetailsSeriesByRepresentativeId = navigationSeriesByRepresentativeId + (representative.id to series)
+        val contextNavigationItems = contextMenuDetailNavigationItems
+        val resolvedNavigationVideos = navigationVideos?.takeIf { it.isNotEmpty() }
+            ?: contextNavigationItems.mapNotNull { item ->
+                when (item) {
+                    is LibraryDisplayItem.Single -> item.video
+                    is LibraryDisplayItem.Series -> item.videos.firstOrNull()
+                }
+            }.takeIf { it.isNotEmpty() }
+        val contextSeriesByRepresentativeId = contextNavigationItems.mapNotNull { item ->
+            (item as? LibraryDisplayItem.Series)?.let { navigationSeries ->
+                navigationSeries.videos.firstOrNull()?.let { it.id to navigationSeries }
+            }
+        }.toMap()
+        videoDetailsGroupVideos = resolvedNavigationVideos ?: listOf(representative)
+        videoDetailsSeriesByRepresentativeId =
+            navigationSeriesByRepresentativeId + contextSeriesByRepresentativeId + (representative.id to series)
         videoDetailsTarget = representative
         videoDetailsSwipeSettling = false
         scope.launch { videoDetailsSwipeOffset.snapTo(0f) }
