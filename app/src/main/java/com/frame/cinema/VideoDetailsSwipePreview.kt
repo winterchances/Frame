@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun VideoDetailsSwipePreview(
     video: VideoItem,
+    detailsJson: String? = video.detailsJson,
     modifier: Modifier = Modifier,
     posterBackground: Brush,
     surfaceColor: Color,
@@ -42,8 +43,8 @@ internal fun VideoDetailsSwipePreview(
     posterContent: @Composable (VideoItem, Modifier) -> Unit,
     titleContent: @Composable (String, Modifier) -> Unit
 ) {
-    val details = remember(video.id, video.detailsJson) {
-        VideoDetailsDraft.fromJson(video.detailsJson)
+    val details = remember(video.id, detailsJson) {
+        VideoDetailsDraft.fromJson(detailsJson)
     }
     val bodyStyle = TextStyle(
         fontFamily = FontFamily.SansSerif,
