@@ -1413,6 +1413,48 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                 "SELECT DISTINCT group_id FROM manual_series_members WHERE video_id IN ($placeholders)",
                 orderedIds.map { it.toString() }.toTypedArray()
             ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
+
+            // Preserve member details before changing the manual-series membership.
+            // Details from fully absorbed automatic/manual groups are included as well.
+            val selectedIds = orderedIds.toSet()
+            val inheritedDetailDrafts = mutableListOf<VideoDetailsDraft>()
+            orderedIds.forEach { videoId ->
+                db.rawQuery(
+                    "SELECT details_json FROM videos WHERE id=?",
+                    arrayOf(videoId.toString())
+                ).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(0)?.let { inheritedDetailDrafts += VideoDetailsDraft.fromJson(it) }
+                    }
+                }
+            }
+            automaticRecordIdentityKeys.filter { it.isNotBlank() }.distinct().forEach { identityKey ->
+                db.rawQuery(
+                    "SELECT details_json FROM series_details WHERE identity_key=?",
+                    arrayOf(identityKey)
+                ).use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        cursor.getString(0)?.let { inheritedDetailDrafts += VideoDetailsDraft.fromJson(it) }
+                    }
+                }
+            }
+            oldGroupIds.forEach { oldGroupId ->
+                val oldMemberIds = db.rawQuery(
+                    "SELECT video_id FROM manual_series_members WHERE group_id=? ORDER BY position",
+                    arrayOf(oldGroupId)
+                ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
+                if (oldMemberIds.isNotEmpty() && oldMemberIds.all { it in selectedIds }) {
+                    db.rawQuery(
+                        "SELECT details_json FROM series_details WHERE identity_key=?",
+                        arrayOf("manual:$oldGroupId")
+                    ).use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            cursor.getString(0)?.let { inheritedDetailDrafts += VideoDetailsDraft.fromJson(it) }
+                        }
+                    }
+                }
+            }
+            val inheritedDetailsJson = VideoDetailsDraft.toJson(VideoDetailsDraft.merge(inheritedDetailDrafts))
             val aliases = automaticRecordIdentityKeys.filter { it.isNotBlank() }.toMutableSet()
             oldGroupIds.forEach { oldGroupId ->
                 val oldMemberIds = db.rawQuery(
@@ -1461,6 +1503,18 @@ class VideoStore(context: Context) : SQLiteOpenHelper(context, "frame_library.db
                     put("group_id", groupId)
                     put("series_key", seriesKey)
                 })
+            }
+            if (inheritedDetailsJson != null) {
+                db.insertOrThrow("series_details", null, ContentValues().apply {
+                    put("identity_key", "manual:$groupId")
+                    put("details_json", inheritedDetailsJson)
+                })
+                db.update(
+                    "videos",
+                    ContentValues().apply { putNull("details_json") },
+                    "id IN ($placeholders)",
+                    orderedIds.map { it.toString() }.toTypedArray()
+                )
             }
             db.setTransactionSuccessful()
             return ManualSeriesGroup(groupId, cleanTitle, orderedIds, aliases.toList(), createdAt)
