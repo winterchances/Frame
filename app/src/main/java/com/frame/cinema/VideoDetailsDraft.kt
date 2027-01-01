@@ -30,7 +30,7 @@ internal data class VideoDetailsDraft(
                 platform = firstValue { it.platform },
                 tips = nonEmpty.asSequence().map { it.tips.trim() }
                     .filter { it.isNotBlank() }.distinct().joinToString("\n\n"),
-                tags = nonEmpty.flatMap { it.tags }.map { it.trim() }
+                tags = nonEmpty.flatMap { it.tags.orEmpty() }.map { it.trim() }
                     .filter { it.isNotBlank() }.distinct()
             )
         }
