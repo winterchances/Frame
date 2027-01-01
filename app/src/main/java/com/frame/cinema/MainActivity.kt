@@ -719,6 +719,7 @@ private fun FrameNativeApp(
     var movieReviewDraftContent by movieReviewUiState.draftContent
     var weeklyWatchTimeMs by remember { mutableLongStateOf(0L) }
     var diagnosticsEnabled by remember { mutableStateOf(FrameDiagnosticLogger.isEnabled()) }
+    var folderImportProgress by remember { mutableStateOf<String?>(null) }
     var detailedDiagnosticsEnabled by remember { mutableStateOf(FrameDiagnosticLogger.isDetailedEnabled()) }
     LaunchedEffect(detailedDiagnosticsEnabled) {
         if (detailedDiagnosticsEnabled) {
@@ -1643,15 +1644,21 @@ private fun FrameNativeApp(
                         repository.importFolder(
                             uri,
                             onMetadataReady = { videoIds -> refreshVideos(videoIds) },
-                            onProgress = { message -> android.os.Handler(android.os.Looper.getMainLooper()).post { notify(message) } }
+                            onProgress = { message ->
+                                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                    folderImportProgress = message
+                                }
+                            }
                         )
                     }
                 }
                 result.onSuccess { imported ->
+                    folderImportProgress = null
                     applyCachedVideoUpdates(imported.videos)
                     updateFolderSources(imported.videos.map { it.id })
                     notify("已扫描并导入 ${imported.addedCount} 个视频")
                 }.onFailure { error ->
+                    folderImportProgress = null
                     if (error is kotlinx.coroutines.CancellationException) throw error
                     Log.e("Frame", "Unable to scan selected video folder", error)
                     notify("扫描失败，请重试")
@@ -5020,6 +5027,32 @@ if (playing == null) {
                                 }
                             )
                         }
+                    }
+                }
+            }
+            if (folderImportProgress != null) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(horizontal = 20.dp, vertical = 24.dp)
+                        .navigationBarsPadding()
+                        .zIndex(30f),
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    shadowElevation = 8.dp
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = folderImportProgress.orEmpty(),
+                            color = MainText,
+                            fontSize = 14.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
