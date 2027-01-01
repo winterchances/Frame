@@ -18,5 +18,21 @@ internal data class VideoDetailsDraft(
 
         fun toJson(draft: VideoDetailsDraft): String? =
             if (draft.isEmpty()) null else com.google.gson.Gson().toJson(draft)
+
+        fun merge(drafts: List<VideoDetailsDraft>): VideoDetailsDraft {
+            val nonEmpty = drafts.filterNot { it.isEmpty() }
+            fun firstValue(selector: (VideoDetailsDraft) -> String): String =
+                nonEmpty.asSequence().map(selector).firstOrNull { it.isNotBlank() }.orEmpty()
+
+            return VideoDetailsDraft(
+                genre = firstValue { it.genre },
+                production = firstValue { it.production },
+                platform = firstValue { it.platform },
+                tips = nonEmpty.asSequence().map { it.tips.trim() }
+                    .filter { it.isNotBlank() }.distinct().joinToString("\n\n"),
+                tags = nonEmpty.flatMap { it.tags }.map { it.trim() }
+                    .filter { it.isNotBlank() }.distinct()
+            )
+        }
     }
 }
