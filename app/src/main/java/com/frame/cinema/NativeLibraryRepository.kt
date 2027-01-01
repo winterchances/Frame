@@ -1055,10 +1055,10 @@ class NativeLibraryRepository(context: Context) {
         // Automatically grouped series inherit an explicitly chosen custom cover.
         // Newly imported videos may not have extracted thumbnails yet; assigning
         // the shared cover now also prevents the async thumbnail job overwriting it.
-        val folderSourcesByVideoId = buildMap<Long, VideoFolderSource> {
-            putAll(storedFolderSourcesByVideoId)
-            putAll(incomingFolderSourcesByVideoId)
-        }
+        val folderSourcesByVideoId = knownVideos.mapNotNull { video ->
+            (folderSources[video.uri] ?: storedFolderSourcesByVideoId[video.id])
+                ?.let { video.id to it }
+        }.toMap()
         val groupedItems = groupLibraryDisplayItems(
             knownVideos,
             folderSourcesByVideoId,
@@ -1069,6 +1069,8 @@ class NativeLibraryRepository(context: Context) {
                 .mapNotNull { it.thumbPath }
                 .firstOrNull { it.substringAfterLast('/').contains("-custom-") }
                 ?: return@forEach
+            val oldPaths = series.allVideos.mapNotNull { it.thumbPath }
+                .filter { it != sharedCustomCover }.distinct()
             series.allVideos.forEach { member ->
                 if (member.thumbPath != sharedCustomCover) {
                     store.updateMetadata(member.copy(thumbPath = sharedCustomCover))
@@ -1079,6 +1081,9 @@ class NativeLibraryRepository(context: Context) {
                     if (changedIndex >= 0) changedVideos[changedIndex] = updated
                     else changedVideos += updated
                 }
+            }
+            oldPaths.forEach { oldPath ->
+                if (!store.isAssetPathReferenced(oldPath)) ThumbnailStore.delete(app, oldPath)
             }
         }
 
