@@ -330,7 +330,7 @@ object VideoFilenameParser {
 
     private val chineseNumberMarkerRegex = Regex("""第([零〇一二两三四五六七八九十百]+)(集|季)""")
     private val seasonPattern = Regex("""(?i)(?:第\s*(\d{1,2})\s*季|Season\s*(\d{1,2})|S(\d{1,2}))(?![A-Za-z0-9])""")
-    private val specialEpisodePattern = Regex("""(?i)(?<![A-Za-z0-9])(?:SP|OVA|OAD)\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?|番外篇?(?:\\s*0*(\\d{1,3}(?:\\.\\d{1,2})?)(?:\\s*[-~–—至]\\s*0*(\\d{1,3}(?:\\.\\d{1,2})?))?)?|特别篇\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?""")
+    private val specialEpisodePattern = Regex("""(?i)(?<![A-Za-z0-9])(?:SP|OVA|OAD)\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?|番外篇?(?:\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?)?|特别篇\s*0*(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*0*(\d{1,3}(?:\.\d{1,2})?))?""")
     private val numericSuffixEpisodePattern = Regex("""(?<![\p{L}\p{N}])(?:[\(\[\{]\s*)?(\d{1,3}(?:\.\d{1,2})?)(?:\s*[-~–—至]\s*(\d{1,3}(?:\.\d{1,2})?))?(?:\s*[\)\]\}])?$""")
     private val contextTitleNoiseRegex = Regex("""[^\p{L}\p{N}]""")
     private val episodePatterns = listOf(
