@@ -112,13 +112,20 @@ private fun LibrarySeriesPosterCardContent(
         Thumbnail(representative, Modifier.fillMaxSize(), showEpisodeBadge = false)
         Text(
             text = "${series.videos.size} 个视频",
-            modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color.Black.copy(alpha = .62f))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
             color = Color.White,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium
+            fontSize = 10.sp,
+            lineHeight = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = androidx.compose.ui.text.TextStyle(
+                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)
+            ),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(Color.Black.copy(alpha = 0.68f))
+                .padding(horizontal = 5.dp, vertical = 3.dp)
         )
     }
     VideoCardTitleWithEnglishFallback(
