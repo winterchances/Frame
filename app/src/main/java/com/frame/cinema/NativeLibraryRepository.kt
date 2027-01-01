@@ -830,6 +830,9 @@ class NativeLibraryRepository(context: Context) {
         val storedFolderSourcesByVideoId = knownVideos.mapNotNull { video ->
             store.videoFolderSource(video.id)?.let { video.id to it }
         }.toMap()
+        // Folder scans share one persisted tree grant across all child videos.
+        // Resolve/upgrade that grant once instead of querying it for every URI.
+        val permissionByGrantUri = mutableMapOf<String, Boolean>()
         var processedUris = 0
         uris.forEach { uri ->
             processedUris++
@@ -839,45 +842,47 @@ class NativeLibraryRepository(context: Context) {
                     mapOf("processed" to processedUris.toString(), "total" to uris.size.toString()))
             }
             val existing = existingByUri[uri.toString()]
-            val existingTreeUri = existing?.let { store.videoFolderSource(it.id)?.treeUri }
+            val existingSource = existing?.let { storedFolderSourcesByVideoId[it.id] }
             val grantUri = folderSources[uri.toString()]?.treeUri?.let(Uri::parse)
-                ?: existingTreeUri?.let(Uri::parse)
+                ?: existingSource?.treeUri?.let(Uri::parse)
                 ?: uri
-            val persistedBefore = app.contentResolver.persistedUriPermissions.firstOrNull {
-                it.uri == grantUri
-            }
-            // A previous read-only grant must not prevent a later import from
-            // upgrading the same document to read/write access.
-            if (persistedBefore?.isWritePermission != true) {
-                val readWritePersisted = runCatching {
-                    app.contentResolver.takePersistableUriPermission(
-                        grantUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    )
-                    true
-                }.getOrElse {
-                    Log.w("Frame", "Unable to persist read/write access for imported video", it)
-                    false
+            val permissionConfirmed = permissionByGrantUri.getOrPut(grantUri.toString()) {
+                val persistedBefore = app.contentResolver.persistedUriPermissions.firstOrNull {
+                    it.uri == grantUri
                 }
-                if (!readWritePersisted && persistedBefore?.isReadPermission != true) {
-                    runCatching {
+                // Preserve read-only -> read/write upgrades, but perform them once
+                // per selected tree/document grant rather than once per child video.
+                if (persistedBefore?.isWritePermission != true) {
+                    val readWritePersisted = runCatching {
                         app.contentResolver.takePersistableUriPermission(
-                            grantUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            grantUri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         )
-                    }.onFailure {
-                        Log.e("Frame", "Unable to persist read access for imported video", it)
+                        true
+                    }.getOrElse {
+                        Log.w("Frame", "Unable to persist read/write access for imported video", it)
+                        false
+                    }
+                    if (!readWritePersisted && persistedBefore?.isReadPermission != true) {
+                        runCatching {
+                            app.contentResolver.takePersistableUriPermission(
+                                grantUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            )
+                        }.onFailure {
+                            Log.e("Frame", "Unable to persist read access for imported video", it)
+                        }
                     }
                 }
+                val persistedAfter = app.contentResolver.persistedUriPermissions.firstOrNull {
+                    it.uri == grantUri
+                }
+                Log.i(
+                    "Frame",
+                    "Imported folder grant: read=${persistedAfter?.isReadPermission == true}, " +
+                        "write=${persistedAfter?.isWritePermission == true}, authority=${grantUri.authority}"
+                )
+                persistedAfter?.isReadPermission == true
             }
-            val persistedAfter = app.contentResolver.persistedUriPermissions.firstOrNull {
-                it.uri == grantUri
-            }
-            Log.i(
-                "Frame",
-                "Imported video permission: read=${persistedAfter?.isReadPermission == true}, " +
-                    "write=${persistedAfter?.isWritePermission == true}, authority=${grantUri.authority}"
-            )
-            val permissionConfirmed = persistedAfter?.isReadPermission == true
             if (!permissionConfirmed) {
                 Log.e("Frame", "Skipping video without persistent read permission")
                 return@forEach
@@ -895,11 +900,22 @@ class NativeLibraryRepository(context: Context) {
                         it
                     )
                 }
+                val shouldRestoreFromSnapshot = existing.isInLibrary == false || existing.fileDeleted
+                val nextCategoryFromSnapshot = if (existing.category == "全部分类") {
+                    inheritedCategory ?: existing.category
+                } else {
+                    existing.category
+                }
+                val sourceChanged = source != null && source != existingSource
+                val categoryChangedFromSnapshot = nextCategoryFromSnapshot != existing.category
+                if (!shouldRestoreFromSnapshot && !categoryChangedFromSnapshot && !sourceChanged) {
+                    return@forEach
+                }
                 val updateResult = dataMutationLock.write {
                     if (!beginImport()) return@write null
                     try {
                         val current = store.videoById(existing.id) ?: return@write null
-                        source?.let { store.saveVideoFolderSource(current.id, it) }
+                        if (sourceChanged) source?.let { store.saveVideoFolderSource(current.id, it) }
                         val shouldRestore = current.isInLibrary == false || current.fileDeleted
                         val nextCategory = if (current.category == "全部分类") {
                             inheritedCategory ?: current.category
@@ -913,7 +929,7 @@ class NativeLibraryRepository(context: Context) {
                         if (categoryChanged) {
                             store.updateMetadata(current.copy(category = nextCategory))
                         }
-                        if (shouldRestore || categoryChanged || source != null) {
+                        if (shouldRestore || categoryChanged || sourceChanged) {
                             current.copy(
                                 isInLibrary = if (shouldRestore) true else current.isInLibrary,
                                 fileDeleted = if (shouldRestore) false else current.fileDeleted,
