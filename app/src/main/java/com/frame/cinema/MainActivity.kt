@@ -2125,7 +2125,8 @@ private fun FrameNativeApp(
                                     selectedLibrarySeries = it.copy(videos = it.allVideos)
                                     showCategoryDrawer = false
                                 },
-                                onLongSeries = { series, bounds ->
+                                onLongSeries = { series, bounds, navigationItems ->
+                                    contextMenuDetailNavigationItems = navigationItems
                                     val fullSeries = series.copy(videos = series.allVideos)
                                     val representative = fullSeries.videos.firstOrNull() ?: return@LibraryPage
                                     selected = representative
