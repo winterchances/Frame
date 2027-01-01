@@ -864,6 +864,8 @@ class NativeLibraryRepository(context: Context) {
         // Folder scans share one persisted tree grant across all child videos.
         // Resolve/upgrade that grant once instead of querying it for every URI.
         val permissionByGrantUri = mutableMapOf<String, Boolean>()
+        var categoryInheritanceCount = 0
+        var categoryInheritanceTotalMs = 0L
         var processedUris = 0
         uris.forEach { uri ->
             processedUris++
@@ -934,6 +936,7 @@ class NativeLibraryRepository(context: Context) {
                     existing.category == "全部分类" &&
                     (sourceChanged || shouldRestoreFromSnapshot)
                 ) {
+                    categoryInheritanceCount++
                     inheritedCategoryForSeriesCandidate(
                         knownVideos,
                         storedFolderSourcesByVideoId,
@@ -943,6 +946,7 @@ class NativeLibraryRepository(context: Context) {
                     )
                 } else null
                 val inheritanceDuration = SystemClock.elapsedRealtime() - inheritanceStartedAt
+                categoryInheritanceTotalMs += inheritanceDuration
                 if (inheritanceDuration >= 250L) {
                     FrameDiagnosticLogger.event(
                         "folder_import",
@@ -1037,15 +1041,19 @@ class NativeLibraryRepository(context: Context) {
                 filenameMetadataJson = parsedFilename?.let { com.google.gson.Gson().toJson(it.metadata) },
                 nameManuallyEdited = false
             )
-            val inheritedCategory = source?.let {
+            val inheritedCategory = if (source != null) {
+                categoryInheritanceCount++
+                val inheritanceStartedAt = SystemClock.elapsedRealtime()
                 inheritedCategoryForSeriesCandidate(
                     knownVideos,
                     storedFolderSourcesByVideoId,
                     incomingFolderSourcesByVideoId,
                     candidate,
-                    it
-                )
-            }
+                    source
+                ).also {
+                    categoryInheritanceTotalMs += SystemClock.elapsedRealtime() - inheritanceStartedAt
+                }
+            } else null
             val item = candidate.copy(
                 size = querySize(uri),
                 category = inheritedCategory ?: "全部分类"
@@ -1147,6 +1155,8 @@ class NativeLibraryRepository(context: Context) {
         FrameDiagnosticLogger.event("folder_import", "import_complete",
             mapOf("incoming_count" to uris.size.toString(), "added_count" to added.toString(),
                 "changed_count" to changedVideos.size.toString(),
+                "category_inheritance_count" to categoryInheritanceCount.toString(),
+                "category_inheritance_total_ms" to categoryInheritanceTotalMs.toString(),
                 "duration_ms" to (SystemClock.elapsedRealtime() - importStartedAt).toString()))
         onProgress("正在完成导入…")
         return NativeLibraryImportResult(added, changedVideos)
