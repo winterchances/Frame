@@ -847,9 +847,20 @@ class NativeLibraryRepository(context: Context) {
                 }
             }
         }
-        val storedFolderSourcesByVideoId = knownVideos.mapNotNull { video ->
-            store.videoFolderSource(video.id)?.let { video.id to it }
-        }.toMap()
+        val folderSourceLoadStartedAt = SystemClock.elapsedRealtime()
+        // Load provenance in one batched query instead of issuing one SQLite
+        // query per existing video during every folder scan.
+        val storedFolderSourcesByVideoId = store.folderSources(knownVideos.map { it.id })
+            .associate { it.videoId to it.source }
+        FrameDiagnosticLogger.event(
+            "folder_import",
+            "stored_folder_sources_ready",
+            mapOf(
+                "existing_count" to knownVideos.size.toString(),
+                "source_count" to storedFolderSourcesByVideoId.size.toString(),
+                "duration_ms" to (SystemClock.elapsedRealtime() - folderSourceLoadStartedAt).toString()
+            )
+        )
         // Folder scans share one persisted tree grant across all child videos.
         // Resolve/upgrade that grant once instead of querying it for every URI.
         val permissionByGrantUri = mutableMapOf<String, Boolean>()
@@ -911,27 +922,50 @@ class NativeLibraryRepository(context: Context) {
             val source = folderSources[uri.toString()]
 
             if (existing != null) {
-                val inheritedCategory = source?.let {
+                val shouldRestoreFromSnapshot = existing.isInLibrary == false || existing.fileDeleted
+                val sourceChanged = source != null && source != existingSource
+                // Category inheritance is needed only when an existing picker-imported
+                // video first receives folder provenance, or when it is restored.
+                // Rebuilding the full series grouping for every unchanged URI made
+                // large folder scans repeatedly regroup the entire library.
+                val inheritanceStartedAt = SystemClock.elapsedRealtime()
+                val inheritedCategory = if (
+                    source != null &&
+                    existing.category == "全部分类" &&
+                    (sourceChanged || shouldRestoreFromSnapshot)
+                ) {
                     inheritedCategoryForSeriesCandidate(
                         knownVideos,
                         storedFolderSourcesByVideoId,
                         incomingFolderSourcesByVideoId,
                         existing,
-                        it
+                        source
+                    )
+                } else null
+                val inheritanceDuration = SystemClock.elapsedRealtime() - inheritanceStartedAt
+                if (inheritanceDuration >= 250L) {
+                    FrameDiagnosticLogger.event(
+                        "folder_import",
+                        "slow_category_inheritance",
+                        mapOf(
+                            "video_index" to processedUris.toString(),
+                            "duration_ms" to inheritanceDuration.toString()
+                        )
                     )
                 }
-                val shouldRestoreFromSnapshot = existing.isInLibrary == false || existing.fileDeleted
                 val nextCategoryFromSnapshot = if (existing.category == "全部分类") {
                     inheritedCategory ?: existing.category
                 } else {
                     existing.category
                 }
-                val sourceChanged = source != null && source != existingSource
                 val categoryChangedFromSnapshot = nextCategoryFromSnapshot != existing.category
                 if (!shouldRestoreFromSnapshot && !categoryChangedFromSnapshot && !sourceChanged) {
                     return@forEach
                 }
+                val lockRequestedAt = SystemClock.elapsedRealtime()
+                var lockAcquiredAt = lockRequestedAt
                 val updateResult = dataMutationLock.write {
+                    lockAcquiredAt = SystemClock.elapsedRealtime()
                     if (!beginImport()) return@write null
                     try {
                         val current = store.videoById(existing.id) ?: return@write null
@@ -959,6 +993,17 @@ class NativeLibraryRepository(context: Context) {
                     } finally {
                         finishImport()
                     }
+                }
+                val lockWaitDuration = lockAcquiredAt - lockRequestedAt
+                if (lockWaitDuration >= 250L) {
+                    FrameDiagnosticLogger.event(
+                        "folder_import",
+                        "slow_database_lock_wait",
+                        mapOf(
+                            "video_index" to processedUris.toString(),
+                            "duration_ms" to lockWaitDuration.toString()
+                        )
+                    )
                 }
                 if (updateResult != null) {
                     val (updated, wasRestored) = updateResult
