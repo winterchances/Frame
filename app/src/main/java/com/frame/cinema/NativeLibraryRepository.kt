@@ -390,8 +390,28 @@ class NativeLibraryRepository(context: Context) {
     fun saveSeriesDetails(identityKey: String, detailsJson: String?) = withMutation { store.saveSeriesDetails(identityKey, detailsJson) }
     fun clearVideoDetails(videoIds: Collection<Long>): Int = withMutation { store.clearVideoDetails(videoIds) }
     fun manualSeriesGroups(): List<ManualSeriesGroup> = store.manualSeriesGroups()
-    fun mergeManualSeries(title: String, videoIds: List<Long>, automaticRecordIdentityKeys: List<String>) =
-        withMutation { store.mergeManualSeries(title, videoIds, automaticRecordIdentityKeys) }
+    fun mergeManualSeries(title: String, videoIds: List<Long>, automaticRecordIdentityKeys: List<String>) = withMutation {
+        val orderedIds = videoIds.distinct()
+        // A custom cover is identifiable by its persisted filename. Prefer the
+        // first explicitly customized member and make it the new group's cover.
+        val selectedCover = orderedIds.asSequence()
+            .mapNotNull(store::videoById)
+            .mapNotNull { it.thumbPath }
+            .firstOrNull { it.substringAfterLast('/').contains("-custom-") }
+        val group = store.mergeManualSeries(title, orderedIds, automaticRecordIdentityKeys)
+        if (selectedCover != null) {
+            val oldPaths = orderedIds.mapNotNull(store::videoById).mapNotNull { it.thumbPath }.distinct()
+            orderedIds.forEach { id ->
+                store.videoById(id)?.takeIf { it.thumbPath != selectedCover }?.let {
+                    store.updateMetadata(it.copy(thumbPath = selectedCover))
+                }
+            }
+            oldPaths.filter { it != selectedCover }.forEach { oldPath ->
+                if (!store.isAssetPathReferenced(oldPath)) ThumbnailStore.delete(app, oldPath)
+            }
+        }
+        group
+    }
     fun renameManualSeries(groupId: String, title: String) =
         withMutation { store.renameManualSeries(groupId, title) }
     fun dissolveManualSeries(groupId: String) =
@@ -1032,6 +1052,36 @@ class NativeLibraryRepository(context: Context) {
                 if (metadataWasStored) metadataReadyIds += id
             }
         }
+        // Automatically grouped series inherit an explicitly chosen custom cover.
+        // Newly imported videos may not have extracted thumbnails yet; assigning
+        // the shared cover now also prevents the async thumbnail job overwriting it.
+        val folderSourcesByVideoId = buildMap<Long, VideoFolderSource> {
+            putAll(storedFolderSourcesByVideoId)
+            putAll(incomingFolderSourcesByVideoId)
+        }
+        val groupedItems = groupLibraryDisplayItems(
+            knownVideos,
+            folderSourcesByVideoId,
+            store.manualSeriesGroups()
+        )
+        groupedItems.filterIsInstance<LibraryDisplayItem.Series>().forEach { series ->
+            val sharedCustomCover = series.allVideos.asSequence()
+                .mapNotNull { it.thumbPath }
+                .firstOrNull { it.substringAfterLast('/').contains("-custom-") }
+                ?: return@forEach
+            series.allVideos.forEach { member ->
+                if (member.thumbPath != sharedCustomCover) {
+                    store.updateMetadata(member.copy(thumbPath = sharedCustomCover))
+                    val updated = member.copy(thumbPath = sharedCustomCover)
+                    val knownIndex = knownVideos.indexOfFirst { it.id == member.id }
+                    if (knownIndex >= 0) knownVideos[knownIndex] = updated
+                    val changedIndex = changedVideos.indexOfFirst { it.id == member.id }
+                    if (changedIndex >= 0) changedVideos[changedIndex] = updated
+                    else changedVideos += updated
+                }
+            }
+        }
+
         // All thumbnail jobs for this import are queued on the same single-thread executor.
         // Notify the UI once after the batch finishes, not once per imported video.
         if (scheduledThumbnailIds.isNotEmpty()) {
