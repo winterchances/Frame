@@ -173,7 +173,7 @@ internal fun episodeBadgeText(video: VideoItem): String? {
 
     val metadata = episodeMetadataForVideo(video)
     val start = metadata?.episodeStart?.takeIf { it > 0 }
-    if (start == null) {
+    if (start == null && metadata?.episodeType != "番外") {
         cacheEpisodeBadge(cacheKey, "")
         return null
     }
