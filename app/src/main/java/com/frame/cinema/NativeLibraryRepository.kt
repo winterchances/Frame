@@ -1140,6 +1140,37 @@ class NativeLibraryRepository(context: Context) {
             }
         }
 
+        // Folder-based automatic series use their normalized folder identity as
+        // a direct cover-inheritance path, independent of full-library regrouping.
+        fun folderSeriesKey(source: VideoFolderSource): String {
+            val segments = source.relativePath.replace('\\', '/')
+                .split('/').filter { it.isNotBlank() }.toMutableList()
+            val seasonOrExtras = Regex("""(?i)(?:(?:season|series|disc|disk|cd)\s*\d*|第?\s*[零〇一二两三四五六七八九十百\d]+\s*季|s\d{1,2}|extras?|bonus|specials?|trailers?|番外|番外篇|特别篇|特典|花絮|预告|预告片|幕后|sp|ova|ncop|nced)""")
+            while (segments.size > 1 && seasonOrExtras.matches(segments.last())) {
+                segments.removeAt(segments.lastIndex)
+            }
+            return source.treeUri + "|" + segments.joinToString("/")
+        }
+        val customCoverByFolder = knownVideos.mapNotNull { video ->
+            val source = folderSources[video.uri] ?: storedFolderSourcesByVideoId[video.id]
+            val cover = video.thumbPath?.takeIf {
+                it.substringAfterLast('/').contains("-custom-")
+            }
+            if (source == null || cover == null) null
+            else folderSeriesKey(source) to cover
+        }.toMap()
+        knownVideos.forEachIndexed { index, video ->
+            if (video.id !in scheduledThumbnailIds) return@forEachIndexed
+            val source = folderSources[video.uri] ?: storedFolderSourcesByVideoId[video.id] ?: return@forEachIndexed
+            val inheritedCover = customCoverByFolder[folderSeriesKey(source)] ?: return@forEachIndexed
+            if (video.thumbPath != inheritedCover) {
+                store.updateMetadata(video.copy(thumbPath = inheritedCover))
+                knownVideos[index] = video.copy(thumbPath = inheritedCover)
+                val changedIndex = changedVideos.indexOfFirst { it.id == video.id }
+                if (changedIndex >= 0) changedVideos[changedIndex] = knownVideos[index]
+            }
+        }
+
         // All thumbnail jobs for this import are queued on the same single-thread executor.
         // Notify the UI once after the batch finishes, not once per imported video.
         if (scheduledThumbnailIds.isNotEmpty()) {
