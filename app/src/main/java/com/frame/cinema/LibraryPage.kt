@@ -191,7 +191,7 @@ internal fun LibraryPage(
     onSortModeChange: (SortMode) -> Unit, onSortDirectionChange: (SortDirection) -> Unit,
     onCompactChange: (Boolean) -> Unit,
     onStatus: (String) -> Unit, onCategory: (String) -> Unit,
-    categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onOpenSeries: (LibraryDisplayItem.Series) -> Unit, onLongSeries: (LibraryDisplayItem.Series, Rect) -> Unit, onLongVideo: (VideoItem, Rect, List<LibraryDisplayItem>) -> Unit, onPlay: (VideoItem) -> Unit,
+    categoryDrawerVisible: Boolean, playerActive: Boolean, onOpenCategoryDrawer: () -> Unit, onOpenSeries: (LibraryDisplayItem.Series) -> Unit, onLongSeries: (LibraryDisplayItem.Series, Rect, List<LibraryDisplayItem>) -> Unit, onLongVideo: (VideoItem, Rect, List<LibraryDisplayItem>) -> Unit, onPlay: (VideoItem) -> Unit,
     contextMenuVideo: VideoItem?, contextMenuSeriesId: String?, contextMenuReturnProgress: Float, onContextMenuBoundsChanged: (Rect) -> Unit,
     onViewportBoundsChanged: (Rect) -> Unit, onStickyHeaderBoundsChanged: (Rect) -> Unit,
     multiSelectMode: Boolean, onMultiSelectModeChange: (Boolean) -> Unit
@@ -511,7 +511,7 @@ internal fun LibraryPage(
                                             }
                                         } else onOpenSeries(displayItem)
                                     },
-                                    onLongClick = { bounds -> onLongSeries(displayItem, bounds) },
+                                    onLongClick = { bounds -> onLongSeries(displayItem, bounds, displayItems) },
                                     onBoundsChanged = if (contextMenuSeriesId == displayItem.stableId) onContextMenuBoundsChanged else null
                                 )
                                 if (multiSelectMode) {
