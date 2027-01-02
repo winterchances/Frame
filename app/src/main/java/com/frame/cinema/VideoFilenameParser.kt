@@ -544,7 +544,10 @@ object VideoFilenameParser {
         var episodeType: String? = null
         remaining = normalizeChineseNumberMarkers(remaining)
 
-        val specialMatch = specialEpisodePattern.find(remaining)
+        val specialMatches = specialEpisodePattern.findAll(remaining).toList()
+        val specialMatch = specialMatches.firstOrNull { match ->
+            match.groupValues.drop(1).any { it.isNotBlank() }
+        } ?: specialMatches.firstOrNull()
         if (specialMatch != null) {
             val token = specialMatch.value.uppercase(Locale.ROOT)
             episodeType = when {
@@ -559,7 +562,9 @@ object VideoFilenameParser {
                 .mapNotNull(String::toDoubleOrNull)
             episodeStart = numbers.firstOrNull()
             episodeEnd = numbers.getOrNull(1) ?: episodeStart
-            remaining = specialEpisodePattern.replace(remaining, " ")
+            // Remove only the selected marker. An unnumbered word such as
+            // "番外" may be part of the work title before an explicit SP1 token.
+            remaining = remaining.replaceRange(specialMatch.range, " ")
         } else {
             for ((index, pattern) in episodePatterns.withIndex()) {
                 val match = pattern.find(remaining) ?: continue
