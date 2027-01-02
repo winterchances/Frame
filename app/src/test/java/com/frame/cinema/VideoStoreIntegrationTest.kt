@@ -722,6 +722,8 @@ class VideoStoreIntegrationTest {
         try {
             val deleted = video(87L).copy(isInLibrary = false, fileDeleted = true)
             store.upsert(deleted)
+            // upsert persists the library flag but not the separate deleted-source flag.
+            store.updateLibraryState(deleted.id, inLibrary = false, fileDeleted = true)
             val uri = android.net.Uri.parse(deleted.uri)
             // A file-picker result arrives with a transient URI grant. Robolectric does
             // not model that activity-result grant, so seed the equivalent persisted
