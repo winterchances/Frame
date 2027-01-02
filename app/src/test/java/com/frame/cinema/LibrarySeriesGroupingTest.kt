@@ -321,6 +321,33 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun folderDrawerKeepsUnnumberedBonusNextToNumberedBonusEpisodes() {
+        val videos = listOf(
+            video(1, "EP02.mp4", "2").copy(originalFileName = "EP02.mp4"),
+            video(2, "番外1.mp4", "1").copy(
+                originalFileName = "番外1.mp4",
+                filenameMetadataJson = null
+            ),
+            video(3, "番外.mp4", "1").copy(
+                originalFileName = "番外.mp4",
+                filenameMetadataJson = null
+            ),
+            video(4, "EP01.mp4", "1").copy(originalFileName = "EP01.mp4"),
+            video(5, "番外2.mp4", "2").copy(
+                originalFileName = "番外2.mp4",
+                filenameMetadataJson = null
+            )
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://series", "夜之回响")
+        }
+
+        val series = groupLibraryDisplayItems(videos, sources).single() as LibraryDisplayItem.Series
+
+        assertEquals(listOf(4L, 1L, 3L, 2L, 5L), series.videos.map { it.id })
+    }
+
+    @Test
     fun doesNotGroupDifferentMoviesMerelyBecauseTheyShareAFolder() {
         val first = VideoItem(
             id = 101L, uri = "content://video/101", name = "Arrival (2016).mp4",
