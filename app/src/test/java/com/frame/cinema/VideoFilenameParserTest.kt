@@ -379,6 +379,14 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun numberedSpecialMarkerDoesNotConsumeBonusWordInWorkTitle() {
+        val parsed = VideoFilenameParser.parse("王储狂想曲番外 SP1.mkv")!!
+        assertEquals("王储狂想曲番外", parsed.displayTitle)
+        assertEquals("SP", parsed.metadata.episodeType)
+        assertEquals(1.0, parsed.metadata.episodeStart)
+    }
+
+    @Test
     fun explicitEpisodeMarkersStillWinForBilingualTitles() {
         val parsed = VideoFilenameParser.parse(
             "王子的黑手党骑士2 Royal Blood & Mafia Knight EP02.mkv"
