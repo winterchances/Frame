@@ -91,6 +91,22 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun sourceSpMarkerOverridesStaleBonusTypeFromOlderMetadata() {
+        val video = VideoItem(
+            id = 91L,
+            uri = "content://video/91",
+            name = "SP1.mp4",
+            originalFileName = "SP1.mp4",
+            size = "",
+            date = "",
+            addedAt = 91L,
+            filenameMetadataJson = """{"episodeType":"番外"}"""
+        )
+        assertEquals("SP1", episodeBadgeText(video, "王储狂想曲番外"))
+        assertEquals("SP1", episodeDrawerTitle(video, "王储狂想曲番外"))
+    }
+
+    @Test
     fun unnumberedStandaloneBonusMarkerRemainsRecognizable() {
         val parsed = VideoFilenameParser.parseWithWorkTitle("番外.mp4", "王储狂想曲番外")!!
         assertEquals("番外", parsed.metadata.episodeType)
