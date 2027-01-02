@@ -122,36 +122,51 @@ internal fun sortLibraryDisplayItemsByName(
  * Reorders the rows in a series drawer from the current editable episode metadata.
  * Unnumbered extras stay after numbered episodes, retaining their source order.
  */
-internal fun sortLibrarySeriesEpisodesForDrawer(videos: List<VideoItem>): List<VideoItem> {
+internal fun sortLibrarySeriesEpisodesForDrawer(
+    videos: List<VideoItem>,
+    fallbackWorkTitle: String? = null
+): List<VideoItem> {
     data class DrawerEpisode(
         val video: VideoItem,
         val season: Int,
+        val orderClass: Int,
+        val episodeType: String,
         val episodeStart: Double,
         val episodeEnd: Double,
-        val originalIndex: Int,
-        val orderClass: Int
+        val originalIndex: Int
     )
 
     return videos.mapIndexed { index, video ->
-        val metadata = episodeMetadataForVideo(video)
         val sourceName = if (video.nameManuallyEdited) video.name
             else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+        val storedMetadata = episodeMetadataForVideo(video)
+        // Resolve ambiguous/stale special metadata against the source filename,
+        // using the series title only as display context, never as parse input.
+        val metadata = if (!fallbackWorkTitle.isNullOrBlank()) {
+            VideoFilenameParser.parseWithWorkTitle(sourceName, fallbackWorkTitle)?.metadata
+                ?: storedMetadata
+        } else {
+            storedMetadata
+        }
         val season = metadata?.season
             ?: VideoFilenameParser.standaloneSeasonNumber(sourceName)
             ?: 1
+        val episodeType = metadata?.episodeType.orEmpty()
+        val hasNumber = metadata?.episodeStart?.let { it > 0.0 } == true
         val start = metadata?.episodeStart?.takeIf { it > 0.0 }
-            ?: Double.POSITIVE_INFINITY
+            ?: if (episodeType == "番外") 0.0 else Double.POSITIVE_INFINITY
         val end = metadata?.episodeEnd?.takeIf { it >= start && it > 0.0 }
             ?: start
         val orderClass = when {
-            metadata?.episodeStart == null -> 2
-            !metadata?.episodeType.isNullOrBlank() -> 1
-            else -> 0
+            hasNumber && episodeType.isBlank() -> 0
+            !episodeType.isBlank() -> 1
+            else -> 2
         }
-        DrawerEpisode(video, season, start, end, index, orderClass)
+        DrawerEpisode(video, season, orderClass, episodeType, start, end, index)
     }.sortedWith(
         compareBy<DrawerEpisode> { it.season }
             .thenBy { it.orderClass }
+            .thenBy { it.episodeType }
             .thenBy { it.episodeStart }
             .thenBy { it.episodeEnd }
             .thenBy { it.originalIndex }
