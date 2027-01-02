@@ -789,6 +789,13 @@ class NativeLibraryRepository(context: Context) {
         }
     }
 
+    private fun isReadableVideoSource(uri: Uri): Boolean =
+        runCatching {
+            app.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                descriptor.statSize >= 0L
+            } ?: false
+        }.getOrDefault(false)
+
     fun importUris(
         uris: List<Uri>,
         onMetadataReady: (List<Long>) -> Unit = {},
@@ -925,6 +932,20 @@ class NativeLibraryRepository(context: Context) {
 
             if (existing != null) {
                 val shouldRestoreFromSnapshot = existing.isInLibrary == false || existing.fileDeleted
+                // A stored URI is only a historical source reference. Folder providers can
+                // still enumerate stale document entries, so never restore a deleted library
+                // record until the actual video document can be opened for reading.
+                if (shouldRestoreFromSnapshot && !isReadableVideoSource(uri)) {
+                    FrameDiagnosticLogger.event(
+                        "folder_import",
+                        "skip_restore_unreadable_source",
+                        mapOf(
+                            "video_id" to existing.id.toString(),
+                            "authority" to (uri.authority ?: "unknown")
+                        )
+                    )
+                    return@forEach
+                }
                 val sourceChanged = source != null && source != existingSource
                 // Category inheritance is needed only when an existing picker-imported
                 // video first receives folder provenance, or when it is restored.
