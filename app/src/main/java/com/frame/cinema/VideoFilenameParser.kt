@@ -406,26 +406,99 @@ object VideoFilenameParser {
         return normalized.substring(0, bare.range.first).isNotBlank()
     }
 
-    /** Uses a known work title only when the numeric suffix is an exact continuation of that title. */
+    /**
+     * Resolves an episode-only filename for display inside an already established
+     * series. The work title is applied only as the display title; it is never
+     * prepended to the source filename before parsing episode markers.
+     */
     internal fun parseWithWorkTitle(fileName: String, workTitle: String): ParsedVideoFilename? {
         val title = workTitle.trim().takeIf { it.isNotBlank() } ?: return parse(fileName)
         val parsed = parse(fileName)
         if (parsed?.metadata?.episodeStart != null) return parsed
 
         val baseName = extensionRegex.replace(fileName.trim(), "")
+            .trim()
+            .trim { it.isWhitespace() || it in "._-–—()[]{}" }
+
+        // A filename consisting solely of a special marker (SP1, OVA2,
+        // 番外篇3, or unnumbered 番外) must be parsed independently of the work title.
+        val special = specialEpisodePattern.matchEntire(baseName)
+        if (special != null) {
+            val token = special.value.uppercase(Locale.ROOT)
+            val type = when {
+                token.startsWith("OVA") -> "OVA"
+                token.startsWith("OAD") -> "OAD"
+                token.startsWith("SP") -> "SP"
+                token.startsWith("番外") -> "番外"
+                else -> "特别篇"
+            }
+            val numbers = special.groupValues.drop(1)
+                .filter { it.isNotBlank() }
+                .mapNotNull(String::toDoubleOrNull)
+            val titleParts = splitTitle(title) ?: (title to null)
+            val metadata = ParsedFilenameMetadata(
+                chineseTitle = titleParts.first,
+                englishTitle = titleParts.second,
+                episodeStart = numbers.firstOrNull(),
+                episodeEnd = numbers.getOrNull(1) ?: numbers.firstOrNull(),
+                episodeType = type
+            )
+            return ParsedVideoFilename(metadata.displayTitle, metadata)
+        }
+
+        // Also support episode-only EP01 / S01E02 filenames without allowing
+        // unrelated title text to participate in marker detection.
+        val explicitEpisode = episodePatterns.firstNotNullOfOrNull { pattern ->
+            pattern.matchEntire(baseName)?.let { match ->
+                val groups = match.groupValues
+                val season = if (groups.size >= 4 && groups[1].isNotBlank() &&
+                    groups[2].isNotBlank() && pattern.pattern.contains("S(")) {
+                    groups[1].toIntOrNull()
+                } else null
+                val start = when {
+                    groups.size >= 3 && groups[1].isNotBlank() && groups[2].isNotBlank() &&
+                        (pattern.pattern.contains("S(") || pattern.pattern.contains("x(")) -> groups[2].toDoubleOrNull()
+                    else -> groups.getOrNull(1)?.toDoubleOrNull()
+                }
+                val end = when {
+                    pattern.pattern.contains("S(") || pattern.pattern.contains("x(") ->
+                        groups.getOrNull(3)?.toDoubleOrNull() ?: start
+                    else -> groups.getOrNull(2)?.toDoubleOrNull() ?: start
+                }
+                Triple(season, start, end)
+            }
+        }
+        if (explicitEpisode != null) {
+            val titleParts = splitTitle(title) ?: (title to null)
+            val metadata = ParsedFilenameMetadata(
+                chineseTitle = titleParts.first,
+                englishTitle = titleParts.second,
+                season = explicitEpisode.first,
+                episodeStart = explicitEpisode.second,
+                episodeEnd = explicitEpisode.third
+            )
+            return ParsedVideoFilename(metadata.displayTitle, metadata)
+        }
+
         val bare = numericSuffixEpisodePattern.find(baseName)
         if (bare != null) {
             val prefix = baseName.substring(0, bare.range.first)
                 .trim()
                 .trim { it.isWhitespace() || it in "._-–—()[]{}" }
             if (prefix.isBlank() || normalizeEpisodeContextTitle(prefix) == normalizeEpisodeContextTitle(title)) {
-                val start = bare.groupValues[1]
-                val end = bare.groupValues.getOrNull(2)?.takeIf { it.isNotBlank() }
-                val range = if (end == null) start else "$start-$end"
-                return parse("$title EP$range")
+                val start = bare.groupValues[1].toDoubleOrNull()
+                val end = bare.groupValues.getOrNull(2)?.toDoubleOrNull() ?: start
+                val titleParts = splitTitle(title) ?: (title to null)
+                val metadata = ParsedFilenameMetadata(
+                    chineseTitle = titleParts.first,
+                    englishTitle = titleParts.second,
+                    episodeStart = start,
+                    episodeEnd = end
+                )
+                return ParsedVideoFilename(metadata.displayTitle, metadata)
             }
         }
-        return parse("$title $fileName")
+        return null
     }
 
     internal fun episodeDrawerTitle(video: VideoItem, fallbackWorkTitle: String? = null): String {
