@@ -448,25 +448,26 @@ object VideoFilenameParser {
 
         // Also support episode-only EP01 / S01E02 filenames without allowing
         // unrelated title text to participate in marker detection.
-        val explicitEpisode = episodePatterns.firstNotNullOfOrNull { pattern ->
-            pattern.matchEntire(baseName)?.let { match ->
-                val groups = match.groupValues
-                val season = if (groups.size >= 4 && groups[1].isNotBlank() &&
-                    groups[2].isNotBlank() && pattern.pattern.contains("S(")) {
-                    groups[1].toIntOrNull()
-                } else null
-                val start = when {
-                    groups.size >= 3 && groups[1].isNotBlank() && groups[2].isNotBlank() &&
-                        (pattern.pattern.contains("S(") || pattern.pattern.contains("x(")) -> groups[2].toDoubleOrNull()
-                    else -> groups.getOrNull(1)?.toDoubleOrNull()
-                }
-                val end = when {
-                    pattern.pattern.contains("S(") || pattern.pattern.contains("x(") ->
-                        groups.getOrNull(3)?.toDoubleOrNull() ?: start
-                    else -> groups.getOrNull(2)?.toDoubleOrNull() ?: start
-                }
-                Triple(season, start, end)
+        var explicitEpisode: Triple<Int?, Double?, Double?>? = null
+        for ((index, pattern) in episodePatterns.withIndex()) {
+            val match = pattern.matchEntire(baseName) ?: continue
+            val groups = match.groupValues
+            explicitEpisode = if (index == 0 || index == 1) {
+                val start = groups.getOrNull(2)?.toDoubleOrNull()
+                Triple(
+                    groups.getOrNull(1)?.toIntOrNull(),
+                    start,
+                    groups.getOrNull(3)?.toDoubleOrNull() ?: start
+                )
+            } else {
+                val start = groups.getOrNull(1)?.toDoubleOrNull()
+                Triple(
+                    null,
+                    start,
+                    groups.getOrNull(2)?.toDoubleOrNull() ?: start
+                )
             }
+            break
         }
         if (explicitEpisode != null) {
             val titleParts = splitTitle(title) ?: (title to null)
