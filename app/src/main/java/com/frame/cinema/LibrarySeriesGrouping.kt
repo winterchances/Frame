@@ -29,6 +29,7 @@ private data class SeriesEpisode(
     val season: Int,
     val start: Double?,
     val end: Double?,
+    val episodeType: String?,
     val sourceIndex: Int
 )
 
@@ -280,6 +281,7 @@ internal fun groupLibraryDisplayItemsAutomatically(
             season = metadata.season ?: 1,
             start = start,
             end = end,
+            episodeType = metadata.episodeType,
             sourceIndex = index
         )
     }
@@ -288,14 +290,8 @@ internal fun groupLibraryDisplayItemsAutomatically(
         if (entries.size < 2) return@mapNotNull null
         val ordered = entries.sortedWith(
             compareBy<SeriesEpisode> { it.season }
-                .thenBy {
-                    val metadata = episodeMetadataForVideo(it.video)
-                    when {
-                        metadata?.episodeStart == null -> 2
-                        !metadata?.episodeType.isNullOrBlank() -> 1
-                        else -> 0
-                    }
-                }
+                .thenBy { if (it.episodeType.isNullOrBlank()) 0 else 1 }
+                .thenBy { it.episodeType.orEmpty() }
                 .thenBy { it.start ?: Double.POSITIVE_INFINITY }
                 .thenBy { it.end ?: Double.POSITIVE_INFINITY }
                 .thenBy { it.sourceIndex }
