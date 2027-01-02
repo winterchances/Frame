@@ -798,7 +798,8 @@ class NativeLibraryRepository(context: Context) {
         uris: List<Uri>,
         onMetadataReady: (List<Long>) -> Unit = {},
         folderSources: Map<String, VideoFolderSource> = emptyMap(),
-        onProgress: (String) -> Unit = {}
+        onProgress: (String) -> Unit = {},
+        allowRestoreDeletedSource: Boolean = true
     ): NativeLibraryImportResult = importLock.withLock {
         val importStartedAt = SystemClock.elapsedRealtime()
         FrameDiagnosticLogger.event("folder_import", "import_begin", mapOf("incoming_count" to uris.size.toString()))
@@ -813,7 +814,10 @@ class NativeLibraryRepository(context: Context) {
         FrameDiagnosticLogger.event("folder_import", "existing_videos_loaded",
             mapOf("existing_count" to knownVideos.size.toString(),
                 "duration_ms" to (SystemClock.elapsedRealtime() - importStartedAt).toString()))
-        importUrisInternal(uris, onMetadataReady, folderSources, knownVideos, onProgress)
+        importUrisInternal(
+            uris, onMetadataReady, folderSources, knownVideos, onProgress,
+            allowRestoreDeletedSource
+        )
     }
 
     private fun importUrisInternal(
@@ -821,7 +825,8 @@ class NativeLibraryRepository(context: Context) {
         onMetadataReady: (List<Long>) -> Unit,
         folderSources: Map<String, VideoFolderSource>,
         knownVideos: MutableList<VideoItem>,
-        onProgress: (String) -> Unit
+        onProgress: (String) -> Unit,
+        allowRestoreDeletedSource: Boolean
     ): NativeLibraryImportResult {
         val importStartedAt = SystemClock.elapsedRealtime()
         var added = 0
@@ -929,11 +934,25 @@ class NativeLibraryRepository(context: Context) {
             val source = folderSources[uri.toString()]
 
             if (existing != null) {
-                val shouldRestoreFromSnapshot = existing.isInLibrary == false || existing.fileDeleted
-                // A stored URI is only a historical source reference. Folder providers can
-                // still enumerate stale document entries, so never restore a deleted library
-                // record until the actual video document can be opened for reading.
-                if (shouldRestoreFromSnapshot && !isReadableVideoSource(uri)) {
+                // A folder scan is passive discovery, not an explicit request to
+                // restore a source the user previously deleted. A file-picker import keeps
+                // the default opt-in behavior and can restore that existing record.
+                if (existing.fileDeleted && !allowRestoreDeletedSource) {
+                    FrameDiagnosticLogger.event(
+                        "folder_import",
+                        "skip_restore_explicitly_deleted_source",
+                        mapOf(
+                            "video_id" to existing.id.toString(),
+                            "authority" to (uri.authority ?: "unknown")
+                        )
+                    )
+                    return@forEach
+                }
+                val shouldRestoreFromSnapshot =
+                    existing.isInLibrary == false || (existing.fileDeleted && allowRestoreDeletedSource)
+                // A stored URI is only a historical source reference. Validate it before
+                // restoring records that were merely removed from the library.
+                if (existing.isInLibrary == false && !existing.fileDeleted && !isReadableVideoSource(uri)) {
                     FrameDiagnosticLogger.event(
                         "folder_import",
                         "skip_restore_unreadable_source",
@@ -993,7 +1012,8 @@ class NativeLibraryRepository(context: Context) {
                     try {
                         val current = store.videoById(existing.id) ?: return@write null
                         if (sourceChanged) source?.let { store.saveVideoFolderSource(current.id, it) }
-                        val shouldRestore = current.isInLibrary == false || current.fileDeleted
+                        val shouldRestore =
+                            current.isInLibrary == false || (current.fileDeleted && allowRestoreDeletedSource)
                         val nextCategory = if (current.category == "全部分类") {
                             inheritedCategory ?: current.category
                         } else {
@@ -1299,7 +1319,13 @@ class NativeLibraryRepository(context: Context) {
             mapOf("directory_count" to scannedDirectories.toString(), "video_count" to files.size.toString(),
                 "duration_ms" to (SystemClock.elapsedRealtime() - scanStartedAt).toString()))
         onProgress("扫描完成，发现 ${files.size} 个视频，正在导入…")
-        return importUris(files, onMetadataReady, folderSources, onProgress)
+        return importUris(
+            files,
+            onMetadataReady,
+            folderSources,
+            onProgress,
+            allowRestoreDeletedSource = false
+        )
     }
 
     /**
