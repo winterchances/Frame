@@ -63,6 +63,41 @@ class VideoFilenameParserTest {
     }
 
     @Test
+    fun episodeOnlySpecialMarkersAreParsedWithoutReadingWordsFromTheWorkTitle() {
+        val cases = listOf(
+            "SP1.mp4" to ("SP" to 1.0),
+            "SP2.mp4" to ("SP" to 2.0),
+            "SP3.mp4" to ("SP" to 3.0),
+            "SP4.mp4" to ("SP" to 4.0)
+        )
+        cases.forEachIndexed { index, (fileName, expected) ->
+            val parsed = VideoFilenameParser.parseWithWorkTitle(fileName, "王储狂想曲番外")!!
+            assertEquals("王储狂想曲番外", parsed.displayTitle)
+            assertEquals(expected.first, parsed.metadata.episodeType)
+            assertEquals(expected.second, parsed.metadata.episodeStart)
+
+            val video = VideoItem(
+                id = index + 1L,
+                uri = "content://video/${index + 1}",
+                name = fileName,
+                originalFileName = fileName,
+                size = "",
+                date = "",
+                addedAt = index + 1L
+            )
+            assertEquals("SP${index + 1}", episodeBadgeText(video, "王储狂想曲番外"))
+            assertEquals("SP${index + 1}", episodeDrawerTitle(video, "王储狂想曲番外"))
+        }
+    }
+
+    @Test
+    fun unnumberedStandaloneBonusMarkerRemainsRecognizable() {
+        val parsed = VideoFilenameParser.parseWithWorkTitle("番外.mp4", "王储狂想曲番外")!!
+        assertEquals("番外", parsed.metadata.episodeType)
+        assertNull(parsed.metadata.episodeStart)
+    }
+
+    @Test
     fun standaloneSeasonFileIsShownAsCardAndNotificationSubtitle() {
         val video = VideoItem(
             id = 11L,
