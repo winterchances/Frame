@@ -791,9 +791,7 @@ class NativeLibraryRepository(context: Context) {
 
     private fun isReadableVideoSource(uri: Uri): Boolean =
         runCatching {
-            app.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
-                descriptor.statSize >= 0L
-            } ?: false
+            app.contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
         }.getOrDefault(false)
 
     fun importUris(
