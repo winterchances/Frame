@@ -297,6 +297,30 @@ class LibrarySeriesGroupingTest {
     }
 
     @Test
+    fun groupsStandaloneSpFilesWhenFolderTitleContainsBonusWord() {
+        val videos = listOf(
+            video(1, "SP1.mp4", "1").copy(originalFileName = "SP1.mp4", filenameMetadataJson = null),
+            video(2, "SP2.mp4", "2").copy(originalFileName = "SP2.mp4", filenameMetadataJson = null),
+            video(3, "SP3.mp4", "3").copy(originalFileName = "SP3.mp4", filenameMetadataJson = null),
+            video(4, "SP4.mp4", "4").copy(originalFileName = "SP4.mp4", filenameMetadataJson = null)
+        )
+        val sources = videos.associate {
+            it.id to VideoFolderSource("tree://library", "王储狂想曲番外")
+        }
+
+        val result = groupLibraryDisplayItems(videos, sources)
+
+        assertEquals(1, result.size)
+        val series = result.single() as LibraryDisplayItem.Series
+        assertEquals("王储狂想曲番外", series.title)
+        assertEquals(listOf(1L, 2L, 3L, 4L), series.videos.map { it.id })
+        assertEquals(
+            listOf("SP1", "SP2", "SP3", "SP4"),
+            series.videos.map { video -> episodeBadgeText(video, series.title) }
+        )
+    }
+
+    @Test
     fun doesNotGroupDifferentMoviesMerelyBecauseTheyShareAFolder() {
         val first = VideoItem(
             id = 101L, uri = "content://video/101", name = "Arrival (2016).mp4",
