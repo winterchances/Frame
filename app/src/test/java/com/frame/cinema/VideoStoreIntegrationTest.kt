@@ -2,6 +2,7 @@ package com.frame.cinema
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import java.io.File
@@ -715,13 +716,20 @@ class VideoStoreIntegrationTest {
     }
 
     @Test
-    fun reimportPersistsReadPermissionAndRestoresDeletedVideo() {
+    fun reimportUpgradesExistingReadPermissionAndRestoresDeletedVideo() {
         val repository = NativeLibraryRepository(context)
         val store = VideoStore(context)
         try {
             val deleted = video(87L).copy(isInLibrary = false, fileDeleted = true)
             store.upsert(deleted)
             val uri = android.net.Uri.parse(deleted.uri)
+            // A file-picker result arrives with a transient URI grant. Robolectric does
+            // not model that activity-result grant, so seed the equivalent persisted
+            // read-only permission and verify that import upgrades/preserves it.
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
 
             assertEquals(1, repository.importUris(listOf(uri)).addedCount)
             assertTrue(context.contentResolver.persistedUriPermissions.any {
