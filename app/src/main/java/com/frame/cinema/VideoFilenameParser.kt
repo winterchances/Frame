@@ -193,9 +193,11 @@ internal fun episodeBadgeText(video: VideoItem, fallbackWorkTitle: String?): Str
     // previously mistaken for the episode type.
     if (workTitle != null) {
         val contextual = VideoFilenameParser.parseWithWorkTitle(sourceName, workTitle)?.metadata
-        if (contextual?.episodeType in setOf("SP", "OVA", "OAD", "番外", "特别篇") &&
-            (contextual.episodeStart != null || contextual.episodeType == "番外")
-        ) {
+        val isContextualSpecial = contextual?.let {
+            it.episodeType in setOf("SP", "OVA", "OAD", "番外", "特别篇") &&
+                (it.episodeStart != null || it.episodeType == "番外")
+        } == true
+        if (isContextualSpecial) {
             return formatEpisodeBadge(contextual)
         }
     }
