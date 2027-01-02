@@ -83,6 +83,57 @@ class LibraryEpisodeSortingTest {
     }
 
     @Test
+    fun unnumberedBonusStaysAdjacentToNumberedBonusEpisodes() {
+        val videos = listOf(
+            video(1, "作品 EP01", 10, 1, 1),
+            video(2, "番外2.mp4", 30, 2, 2).copy(
+                originalFileName = "番外2.mp4",
+                filenameMetadataJson = gson.toJson(
+                    ParsedFilenameMetadata(chineseTitle = "作品", episodeStart = 2.0, episodeEnd = 2.0, episodeType = "番外")
+                )
+            ),
+            video(3, "番外.mp4", 40).copy(
+                originalFileName = "番外.mp4",
+                filenameMetadataJson = gson.toJson(
+                    ParsedFilenameMetadata(chineseTitle = "作品", episodeType = "番外")
+                )
+            ),
+            video(4, "番外1.mp4", 20, 1, 1).copy(
+                originalFileName = "番外1.mp4",
+                filenameMetadataJson = gson.toJson(
+                    ParsedFilenameMetadata(chineseTitle = "作品", episodeStart = 1.0, episodeEnd = 1.0, episodeType = "番外")
+                )
+            )
+        )
+
+        val sorted = sortLibrarySeriesEpisodesForDrawer(videos, "作品")
+
+        assertEquals(listOf(1L, 3L, 4L, 2L), sorted.map { it.id })
+    }
+
+    @Test
+    fun seriesTitleContextCorrectsStaleBonusMetadataBeforeSortingSpEpisodes() {
+        val videos = listOf(
+            video(1, "SP1.mp4", 10).copy(
+                originalFileName = "SP1.mp4",
+                filenameMetadataJson = gson.toJson(
+                    ParsedFilenameMetadata(chineseTitle = "作品", episodeType = "番外")
+                )
+            ),
+            video(2, "番外.mp4", 20).copy(
+                originalFileName = "番外.mp4",
+                filenameMetadataJson = gson.toJson(
+                    ParsedFilenameMetadata(chineseTitle = "作品", episodeType = "番外")
+                )
+            )
+        )
+
+        val sorted = sortLibrarySeriesEpisodesForDrawer(videos, "作品番外")
+
+        assertEquals(listOf(1L, 2L), sorted.map { it.id })
+    }
+
+    @Test
     fun videosWithoutEpisodesRemainStandaloneAndDifferentWorksDoNotMerge() {
         val videos = listOf(
             video(1, "作品甲 EP3", 40, 3, 3, title = "作品甲"),
