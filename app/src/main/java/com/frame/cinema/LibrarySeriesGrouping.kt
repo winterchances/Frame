@@ -69,7 +69,7 @@ internal fun applyManualSeriesGroups(
         if (members.size < 2) null
         else group to LibraryDisplayItem.Series(
             title = group.title,
-            videos = sortLibrarySeriesEpisodesForDrawer(members),
+            videos = sortLibrarySeriesEpisodesForDrawer(members, group.title),
             identityKey = "manual:${group.id}",
             allVideos = members
         )
@@ -223,23 +223,33 @@ internal fun groupLibraryDisplayItemsAutomatically(
                             metadata?.episodeStart != null &&
                                 metadata.episodeType.isNullOrBlank() &&
                                 !isLikelyAuxiliaryVideo(sourceName, parsedTitle, directoryTitle) -> 1
-                            metadata?.episodeStart != null -> 2
-                            else -> 3
+                            !metadata?.episodeType.isNullOrBlank() -> 2
+                            metadata?.episodeStart != null -> 3
+                            else -> 4
                         }
                     }
-                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeType.orEmpty() }
+                    .thenBy {
+                        val metadata = episodeMetadataByVideoId[it.id]
+                        metadata?.episodeStart ?: if (metadata?.episodeType == "番外") 0.0 else Double.POSITIVE_INFINITY
+                    }
                     .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
                     .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
             } else {
                 compareBy<VideoItem> {
+                    val metadata = episodeMetadataByVideoId[it.id]
                     when {
-                        episodeMetadataByVideoId[it.id]?.episodeStart == null -> 2
-                        !episodeMetadataByVideoId[it.id]?.episodeType.isNullOrBlank() -> 1
-                        else -> 0
+                        metadata?.episodeStart != null && metadata.episodeType.isNullOrBlank() -> 0
+                        !metadata?.episodeType.isNullOrBlank() -> 1
+                        else -> 2
                     }
                 }
                     .thenBy { episodeMetadataByVideoId[it.id]?.season ?: Int.MAX_VALUE }
-                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeStart ?: Double.POSITIVE_INFINITY }
+                    .thenBy { episodeMetadataByVideoId[it.id]?.episodeType.orEmpty() }
+                    .thenBy {
+                        val metadata = episodeMetadataByVideoId[it.id]
+                        metadata?.episodeStart ?: if (metadata?.episodeType == "番外") 0.0 else Double.POSITIVE_INFINITY
+                    }
                     .thenBy { episodeMetadataByVideoId[it.id]?.episodeEnd ?: Double.POSITIVE_INFINITY }
                     .thenBy { sourceIndex[it.id] ?: Int.MAX_VALUE }
             }
