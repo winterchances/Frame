@@ -184,10 +184,24 @@ internal fun episodeBadgeText(video: VideoItem): String? {
 
 /** Resolves episode-only filenames using the known series title as context. */
 internal fun episodeBadgeText(video: VideoItem, fallbackWorkTitle: String?): String? {
-    episodeBadgeText(video)?.let { return it }
-    val workTitle = fallbackWorkTitle?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    val workTitle = fallbackWorkTitle?.trim()?.takeIf { it.isNotBlank() }
     val sourceName = if (video.nameManuallyEdited) video.name
         else video.originalFileName?.takeIf { it.isNotBlank() } ?: video.name
+
+    // Prefer the source filename for standalone special markers. This also
+    // corrects stale metadata where a work-title word such as "番外" was
+    // previously mistaken for the episode type.
+    if (workTitle != null) {
+        val contextual = VideoFilenameParser.parseWithWorkTitle(sourceName, workTitle)?.metadata
+        if (contextual?.episodeType in setOf("SP", "OVA", "OAD", "番外", "特别篇") &&
+            (contextual.episodeStart != null || contextual.episodeType == "番外")
+        ) {
+            return formatEpisodeBadge(contextual)
+        }
+    }
+
+    episodeBadgeText(video)?.let { return it }
+    if (workTitle == null) return null
     val metadata = VideoFilenameParser.parseWithWorkTitle(sourceName, workTitle)?.metadata ?: return null
     return formatEpisodeBadge(metadata)
 }
